@@ -1,0 +1,298 @@
+/* Two A4 papers. Table: four A6 cards, 105mm × 148.5mm.
+   Bill: nine pocket cards, 70mm × 99mm, so the code stays large enough to scan. */
+
+body.is-print {
+  margin: 0;
+  padding: 0;
+  background: #e7e1d8;
+  color: #1c1916;
+}
+
+.sheet.print-mode {
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 22px 16px 48px;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.print-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(218mm, 100%);
+  margin: 0 auto 18px;
+}
+
+.print-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.print-hint {
+  max-width: 58ch;
+  margin: 6px 0 0;
+  color: #5e564e;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.print-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+}
+
+.print-back {
+  color: #1c1916;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.print-go {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #1c1916;
+  color: #fffdfb;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.print-papers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.paper-label {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6f675f;
+}
+
+.print-sheet {
+  display: flex;
+  justify-content: center;
+}
+
+.counter-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 105mm;
+  height: 148.5mm;
+  overflow: hidden;
+  background: #141311;
+  color: #f6f1ea;
+  box-shadow: 0 16px 36px rgba(55, 32, 12, 0.18);
+}
+
+.counter-card.is-copy { display: none; }
+
+.card-photo {
+  position: relative;
+  height: 54mm;
+  background: #2a241f;
+}
+
+.card-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
+}
+
+.card-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgba(12, 10, 8, 0.55) 0%, rgba(12, 10, 8, 0.05) 36%, rgba(20, 19, 17, 0.35) 70%, #141311 100%);
+}
+
+.card-photo .card-name {
+  position: absolute;
+  z-index: 1;
+  top: 5mm;
+  right: 6mm;
+  left: 6mm;
+  margin: 0;
+  color: #f6f1ea;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 15pt;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  line-height: 1;
+  text-align: center;
+  text-indent: 0.24em;
+  text-transform: uppercase;
+}
+
+.counter-card.is-pocket {
+  width: 70mm;
+  height: 99mm;
+}
+
+.is-pocket .card-body {
+  justify-content: center;
+  padding: 5mm 6mm;
+}
+
+.is-pocket .card-name {
+  margin: 0;
+  color: #f6f1ea;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 13pt;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  line-height: 1;
+  text-indent: 0.22em;
+  text-transform: uppercase;
+}
+
+.is-pocket .card-line {
+  margin-top: 2.5mm;
+  font-size: 9pt;
+}
+
+.is-pocket .qr-frame {
+  width: 58mm;
+  height: 58mm;
+  margin-top: 4mm;
+}
+
+.card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 1mm 8mm 7mm;
+  text-align: center;
+}
+
+.card-headline {
+  max-width: 86mm;
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 20pt;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.card-line {
+  margin: 3mm 0 0;
+  color: #e7d3b0;
+  font-size: 10.5pt;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.qr-frame {
+  width: 48mm;
+  height: 48mm;
+  margin-top: auto;
+  background: #fff;
+}
+
+.qr-frame svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.demo-tools {
+  margin: 14px 0 0;
+  text-align: center;
+}
+
+.demo-tools a {
+  color: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+@media screen and (max-width: 720px) {
+  .print-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .print-actions { justify-content: space-between; }
+}
+
+@media screen and (max-width: 430px) {
+  .counter-card:not(.is-pocket) {
+    width: min(105mm, 100%);
+    height: auto;
+    aspect-ratio: 105 / 148.5;
+  }
+
+  .counter-card.is-pocket {
+    width: min(70mm, 100%);
+    height: auto;
+    aspect-ratio: 70 / 99;
+  }
+
+  .card-photo { height: 36%; }
+  .counter-card:not(.is-pocket) .qr-frame { width: 46%; height: auto; aspect-ratio: 1; }
+  .is-pocket .qr-frame { width: 82%; height: auto; aspect-ratio: 1; }
+}
+
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+
+  body.is-print { background: #fff; }
+
+  .print-bar,
+  .paper-label { display: none; }
+
+  .sheet.print-mode { padding: 0; }
+
+  .print-papers { display: block; }
+
+  .paper { break-after: page; }
+  .paper:last-child { break-after: auto; }
+
+  .paper-table .print-sheet {
+    display: grid;
+    grid-template-columns: 105mm 105mm;
+    grid-template-rows: 148.5mm 148.5mm;
+    width: 210mm;
+    height: 297mm;
+    gap: 0;
+  }
+
+  .paper-bill .print-sheet {
+    display: grid;
+    grid-template-columns: 70mm 70mm 70mm;
+    grid-template-rows: 99mm 99mm 99mm;
+    width: 210mm;
+    height: 297mm;
+    gap: 0;
+  }
+
+  .counter-card,
+  .counter-card.is-copy {
+    display: flex;
+    box-shadow: none;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

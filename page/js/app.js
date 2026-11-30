@@ -1,0 +1,1097 @@
+// Guest page. Brand content lives in brands/<id>.js.
+// Café / restaurant: ?brand=cafe&entry=menu  (table) or &entry=review (bill)
+// Extrablatt sample: ?brand=extrablatt&entry=menu
+// Add &lang=en for English, when the brand defines locales.en.
+// Add &at=10:00 or &at=19:30 to preview the clock when the brand allows it.
+// Print sheet: ?brand=cafe&print=cards
+
+const DEFAULT_BRAND = "cafe";
+const WEEKDAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+const app = document.querySelector("#app");
+const params = new URLSearchParams(window.location.search);
+const brandId = (params.get("brand") || DEFAULT_BRAND).toLowerCase();
+const entry = params.get("entry") === "review" ? "review" : "menu";
+
+boot();
+
+function boot() {
+  if (!/^[a-z0-9-]+$/.test(brandId)) {
+    showError("This brand id is not valid.");
+    return;
+  }
+
+  const script = document.createElement("script");
+  script.src = `brands/${brandId}.js`;
+  script.onload = () => {
+    if (!window.BRAND || window.BRAND.id !== brandId) {
+      showError("The brand file did not load.");
+      return;
+    }
+    render(window.BRAND, entry);
+  };
+  script.onerror = () => showError("No brand file was found for this link.");
+  document.head.appendChild(script);
+}
+
+function render(source, mode) {
+  const lang = resolveLang(source);
+  const brand = localize(source, lang);
+  const ui = brand.ui || {};
+  document.documentElement.lang = ui.lang || lang;
+  document.title = [brand.name, brand.place].filter(Boolean).join(" ");
+  const theme = document.querySelector('meta[name="theme-color"]');
+  if (theme && brand.colors) {
+    const themeColor = brand.layout === "dining" ? brand.colors.paper : brand.colors.accentStrong;
+    if (themeColor) theme.setAttribute("content", themeColor);
+  }
+  applyColors(brand.colors || {});
+  const printing = params.get("print") === "cards";
+  document.body.classList.toggle("is-dining", brand.layout === "dining" && !printing);
+  document.body.classList.toggle("is-print", printing);
+  app.classList.toggle("dining", brand.layout === "dining" && !printing);
+  app.classList.toggle("print-mode", printing);
+
+  if (printing) {
+    if (theme) theme.setAttribute("content", "#f4f1ec");
+    loadScript("js/qrcode.js", () => renderPrintCards(brand, ui));
+    return;
+  }
+
+  const now = resolveNow(brand);
+  const clock = clockInBerlin(now);
+  const openBlock = matchingWindow(brand.hours || [], clock.day, clock.minutes);
+  const upcomingOpen = openBlock ? null : nextWindow(brand.hours || [], clock.day, clock.minutes);
+  const noticeState = pickNotice(brand.notices || [], clock.day, clock.minutes);
+
+  if (brand.layout === "dining") {
+    renderDining(brand, ui, mode, openBlock, upcomingOpen, now, lang, availableLangs(source), noticeState);
+    return;
+  }
+
+  app.replaceChildren();
+
+  app.append(renderMasthead(brand, ui, openBlock, upcomingOpen, now, lang, availableLangs(source)));
+
+  if (mode === "review" && brand.reviewIntro) {
+    app.append(renderIntro(brand.reviewIntro));
+  }
+
+  if (mode === "menu" && noticeState) {
+    app.append(renderNotice(noticeState, ui));
+  }
+
+  if (mode === "menu") {
+    app.append(renderMenus(brand, ui, false));
+  }
+
+  const actions = renderActions(brand, mode);
+  if (actions) app.append(actions);
+
+  if (mode === "review") {
+    const menus = renderMenus(brand, ui, true);
+    if (menus) app.append(menus);
+  }
+
+  if (mode === "review" && noticeState) {
+    app.append(renderNotice(noticeState, ui));
+  }
+
+  const hours = renderHours(brand, ui);
+  if (hours) app.append(hours);
+
+  const about = renderAbout(brand, ui);
+  if (about) app.append(about);
+
+  const footer = renderFooter(brand, ui, mode, now);
+  if (footer) app.append(footer);
+}
+
+function renderMasthead(brand, ui, openBlock, upcomingOpen, now, lang, langs) {
+  const header = el("header", "masthead");
+  const top = el("div", "mast-top");
+  if (brand.kicker) top.append(el("p", "brand-kicker", brand.kicker));
+  const languageSwitch = renderLanguages(brand, ui, lang, langs);
+  if (languageSwitch) top.append(languageSwitch);
+  if (top.childNodes.length) header.append(top);
+
+  const title = el("h1", "wordmark", brand.wordmark || brand.name || "Karte");
+  header.append(title);
+
+  if (brand.slogan) header.append(el("p", "slogan", brand.slogan));
+  if (brand.place) header.append(el("p", "place", brand.place));
+
+  const directions = safeUrl(brand.directionsUrl);
+  if (brand.address) {
+    if (directions) {
+      const link = el("a", "address", brand.address);
+      link.href = directions;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      header.append(link);
+    } else {
+      header.append(el("p", "address", brand.address));
+    }
+  }
+
+  const status = el("p", openBlock ? "status is-open" : "status");
+  const dot = el("i");
+  dot.setAttribute("aria-hidden", "true");
+  status.append(dot);
+  status.append(document.createTextNode(statusLabel(ui, openBlock, upcomingOpen)));
+  header.append(status);
+
+  if (brand.allowTimePreview && params.get("at")) {
+    header.append(el("p", "preview-clock", `${ui.clockPreview || "Preview"} ${formatClock(now)}`));
+  }
+
+  return header;
+}
+
+function renderLanguages(brand, ui, lang, langs) {
+  if (!langs || langs.length < 2) return null;
+  const nav = el("nav", "langs");
+  nav.setAttribute("aria-label", ui.languageLabel || "Language");
+  langs.forEach((code) => {
+    const link = el("a", "", code.toUpperCase());
+    const next = new URLSearchParams(window.location.search);
+    next.set("brand", brand.id);
+    next.set("lang", code);
+    link.href = `?${next.toString()}`;
+    link.hreflang = code;
+    link.lang = code;
+    if (code === lang) link.setAttribute("aria-current", "true");
+    nav.append(link);
+  });
+  return nav;
+}
+
+function resolveLang(brand) {
+  const available = availableLangs(brand);
+  const requested = (params.get("lang") || "").toLowerCase();
+  if (available.includes(requested)) return requested;
+  return available[0];
+}
+
+function availableLangs(brand) {
+  const base = (brand.ui && brand.ui.lang) || "de";
+  const extra = Object.keys(brand.locales || {}).filter((code) => /^[a-z]{2}$/.test(code));
+  return [base, ...extra.filter((code) => code !== base)];
+}
+
+function localize(brand, lang) {
+  const base = (brand.ui && brand.ui.lang) || "de";
+  const locale = lang === base ? null : brand.locales && brand.locales[lang];
+  if (!locale) return brand;
+
+  const next = {
+    ...brand,
+    ui: { ...brand.ui, ...(locale.ui || {}), lang },
+  };
+  ["about", "sampleNote", "slogan", "kicker", "place", "address", "name", "wordmark", "headline", "lede"].forEach((key) => {
+    if (locale[key]) next[key] = locale[key];
+  });
+  if (locale.heroAlt && brand.hero) next.hero = { ...brand.hero, alt: locale.heroAlt };
+  if (locale.highlights) {
+    next.highlights = (brand.highlights || []).map((item, index) => ({
+      ...item,
+      ...(locale.highlights[index] || {}),
+      src: item.src,
+      group: item.group,
+    }));
+  }
+  if (locale.menuGroups) {
+    next.menuGroups = (brand.menuGroups || []).map((group, index) => {
+      const copy = locale.menuGroups[index] || {};
+      return {
+        ...group,
+        title: copy.title || group.title,
+        note: copy.note ?? group.note,
+        items: (group.items || []).map((item, itemIndex) => {
+          const itemCopy = (copy.items && copy.items[itemIndex]) || {};
+          return {
+            ...item,
+            name: itemCopy.name || item.name,
+            detail: itemCopy.detail ?? item.detail,
+          };
+        }),
+      };
+    });
+  }
+  if (locale.reviewIntro) next.reviewIntro = { ...brand.reviewIntro, ...locale.reviewIntro };
+  if (locale.facts) next.facts = locale.facts.slice();
+  if (locale.actions) {
+    next.actions = (brand.actions || []).map((action) => {
+      const copy = locale.actions[action.id] || {};
+      return { ...action, label: copy.label || action.label, hint: copy.hint ?? action.hint };
+    });
+  }
+  if (locale.hours) {
+    next.hours = (brand.hours || []).map((row, index) => ({
+      ...row,
+      label: (locale.hours[index] && locale.hours[index].label) || row.label,
+    }));
+  }
+  if (locale.notices) {
+    next.notices = (brand.notices || []).map((notice, index) => ({
+      ...notice,
+      ...(locale.notices[index] || {}),
+      days: notice.days,
+      start: notice.start,
+      end: notice.end,
+    }));
+  }
+  if (locale.menus) {
+    next.menus = (brand.menus || []).map((item, index) => {
+      const copy = locale.menus[index] || {};
+      return {
+        ...item,
+        title: copy.title || item.title,
+        detail: copy.detail ?? item.detail,
+        pin: copy.pin ?? item.pin,
+      };
+    });
+  }
+  if (Number.isInteger(locale.menuLead) && next.menus[locale.menuLead]) {
+    const menus = next.menus.slice();
+    const [lead] = menus.splice(locale.menuLead, 1);
+    menus.unshift({ ...lead, pin: true });
+    next.menus = menus;
+  }
+  if (locale.links) {
+    next.links = (brand.links || []).map((item, index) => ({
+      ...item,
+      label: (locale.links[index] && locale.links[index].label) || item.label,
+    }));
+  }
+  return next;
+}
+
+function renderIntro(copy) {
+  const block = el("section", "intro");
+  if (copy.title) block.append(el("h2", "", copy.title));
+  if (copy.text) block.append(el("p", "", copy.text));
+  return block;
+}
+
+function renderNotice(state, ui) {
+  const { notice, upcoming } = state;
+  const block = el("section", "notice");
+  const eyebrow = upcoming ? ui.next || "Next" : notice.eyebrow || ui.now || "Now";
+  block.append(el("p", "eyebrow", eyebrow));
+  block.append(el("h2", "", notice.title || ""));
+  if (notice.price) block.append(el("p", "price", notice.price));
+  if (notice.when) block.append(el("p", "when", notice.when));
+  if (notice.note) block.append(el("p", "note", notice.note));
+  return block;
+}
+
+function renderMenus(brand, ui, collapsed) {
+  const menus = (brand.menus || []).filter((item) => safeUrl(item.href));
+  if (!menus.length) return null;
+
+  if (collapsed) {
+    const details = el("details", "more");
+    const summary = el("summary");
+    summary.append(document.createTextNode(ui.menus || "Menus"));
+    details.append(summary);
+    const stack = el("div", "stack");
+    menus.forEach((item) => stack.append(renderMenuLink(item, ui, false)));
+    details.append(stack);
+    return details;
+  }
+
+  const pinned = menus.filter((item) => item.pin);
+  const rest = menus.filter((item) => !item.pin);
+  const visible = pinned.length ? pinned : menus.slice(0, 1);
+  const hidden = pinned.length ? rest : menus.slice(1);
+  const wrap = el("div", "stack");
+  visible.forEach((item, index) => wrap.append(renderMenuLink(item, ui, index === 0)));
+
+  if (hidden.length) {
+    const details = el("details", "more");
+    const summary = el("summary");
+    summary.append(document.createTextNode(ui.moreMenus || "More"));
+    details.append(summary);
+    const stack = el("div", "stack");
+    hidden.forEach((item) => stack.append(renderMenuLink(item, ui, false)));
+    details.append(stack);
+    wrap.append(details);
+  }
+
+  return wrap;
+}
+
+function renderMenuLink(item, ui, featured) {
+  const link = el("a", featured ? "menu-link featured" : "menu-link");
+  link.href = safeUrl(item.href);
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  const text = el("span");
+  text.append(el("strong", "", item.title || "Menu"));
+  if (item.detail) text.append(el("small", "", item.detail));
+  link.append(text);
+  link.append(el("span", "tag", item.tag || ui.pdf || "PDF"));
+  return link;
+}
+
+function renderActions(brand, mode) {
+  const actions = (brand.actions || []).filter((item) => safeUrl(item.href));
+  if (!actions.length) return null;
+  const stack = el("div", "stack");
+  const quiet = [];
+
+  actions.forEach((action) => {
+    const tone = actionTone(action, mode);
+    if (tone === "quiet") {
+      quiet.push(action);
+      return;
+    }
+    stack.append(renderAction(action, tone));
+  });
+
+  if (quiet.length) {
+    const row = el("div", quiet.length > 1 ? "pair" : "stack");
+    quiet.forEach((action) => row.append(renderAction(action, "quiet")));
+    stack.append(row);
+  }
+
+  return stack;
+}
+
+function renderAction(action, tone) {
+  const link = el("a", `action ${tone}`);
+  link.href = safeUrl(action.href);
+  if (!link.href.startsWith("tel:") && !link.href.startsWith("mailto:")) {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  const text = el("span");
+  text.append(el("strong", "", action.label || ""));
+  if (action.hint) text.append(el("small", "", action.hint));
+  link.append(text);
+  return link;
+}
+
+function actionTone(action, mode) {
+  if (action.id === "review") return mode === "review" ? "primary" : "secondary";
+  if (action.id === "reserve" || action.id === "message") {
+    return mode === "review" ? "secondary" : "quiet";
+  }
+  return "quiet";
+}
+
+function renderHours(brand, ui) {
+  const rows = brand.hours || [];
+  if (!rows.length) return null;
+  const section = el("section", "panel");
+  section.append(el("h2", "section-label", ui.hours || "Hours"));
+  const list = el("ul", "hours");
+  rows.forEach((row) => {
+    const item = el("li");
+    item.append(el("span", "", row.label || ""));
+    item.append(el("span", "", `${formatHM(toMinutes(row.open))}–${formatHM(toMinutes(row.close))}`));
+    list.append(item);
+  });
+  section.append(list);
+  return section;
+}
+
+function renderAbout(brand, ui) {
+  const facts = brand.facts || [];
+  const links = (brand.links || []).filter((item) => safeUrl(item.href));
+  if (!brand.about && !facts.length && !links.length) return null;
+
+  const section = el("section", "panel about");
+  section.append(el("h2", "section-label", ui.about || "About"));
+  if (brand.about) section.append(el("p", "", brand.about));
+
+  if (facts.length) {
+    const list = el("ul", "facts");
+    facts.forEach((fact) => list.append(el("li", "", fact)));
+    section.append(list);
+  }
+
+  if (links.length) {
+    const row = el("div", "links");
+    links.forEach((item) => {
+      const link = el("a", "", item.label || "Link");
+      link.href = safeUrl(item.href);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      row.append(link);
+    });
+    section.append(row);
+  }
+
+  return section;
+}
+
+function renderFooter(brand, ui, mode) {
+  const footer = el("footer");
+  if (brand.sampleNote) footer.append(el("p", "fineprint", brand.sampleNote));
+
+  if (brand.showEntrySwitch) {
+    const nav = el("nav", "switch");
+    nav.append(switchLink(brand, ui.tableCard || "Table", "menu", mode));
+    nav.append(switchLink(brand, ui.billCard || "Bill", "review", mode));
+    footer.append(nav);
+    footer.append(printLink(brand, ui));
+  }
+
+  return footer.childNodes.length ? footer : null;
+}
+
+function switchLink(brand, label, mode, current) {
+  const link = el("a", "", label);
+  const next = new URLSearchParams(window.location.search);
+  next.set("brand", brand.id);
+  next.set("entry", mode);
+  next.delete("print");
+  link.href = `?${next.toString()}`;
+  if (mode === current) link.setAttribute("aria-current", "page");
+  return link;
+}
+
+function printLink(brand, ui) {
+  const row = el("p", "demo-tools");
+  const link = el("a", "", ui.printCards || "Druckkarten");
+  const next = new URLSearchParams(window.location.search);
+  next.set("brand", brand.id);
+  next.set("print", "cards");
+  next.delete("entry");
+  next.delete("at");
+  link.href = `?${next.toString()}`;
+  row.append(link);
+  return row;
+}
+
+function renderPrintCards(brand, ui) {
+  app.replaceChildren();
+  const page = el("div", "print-page");
+  const bar = el("header", "print-bar");
+  const copy = el("div", "print-copy");
+  copy.append(el("p", "print-title", ui.printTitle || "Zwei Karten für den Tresen"));
+  copy.append(el("p", "print-hint", ui.printHint || "Im Druckdialog 100 % wählen."));
+  bar.append(copy);
+  const actions = el("div", "print-actions");
+  const back = el("a", "print-back", ui.printBack || "Zur Seite");
+  const backParams = new URLSearchParams(window.location.search);
+  backParams.delete("print");
+  backParams.set("brand", brand.id);
+  back.href = `?${backParams.toString()}`;
+  const button = el("button", "print-go", ui.printAction || "Drucken");
+  button.type = "button";
+  button.addEventListener("click", () => window.print());
+  actions.append(back, button);
+  bar.append(actions);
+  page.append(bar);
+
+  const papers = el("div", "print-papers");
+  papers.append(printPaper(brand, ui, "menu"));
+  papers.append(printPaper(brand, ui, "review"));
+  page.append(papers);
+  app.append(page);
+}
+
+function printPaper(brand, ui, mode) {
+  const bill = mode === "review";
+  const paper = el("section", bill ? "paper paper-bill" : "paper paper-table");
+  paper.append(el("p", "paper-label", bill ? ui.billPaper || "Rechnung" : ui.tablePaper || "Tisch"));
+  const sheet = el("div", "print-sheet");
+  const count = bill ? 9 : 4;
+  for (let i = 0; i < count; i += 1) sheet.append(counterCard(brand, ui, mode, i > 0));
+  paper.append(sheet);
+  return paper;
+}
+
+function counterCard(brand, ui, mode, copy) {
+  const review = mode === "review";
+  const card = el("article", "counter-card" + (review ? " is-pocket" : "") + (copy ? " is-copy" : ""));
+  const body = el("div", "card-body");
+  if (review) {
+    body.append(el("p", "card-name", brand.wordmark || brand.name || ""));
+  } else {
+    const photo = el("div", "card-photo");
+    if (brand.hero && brand.hero.src) {
+      const image = el("img");
+      image.src = brand.hero.src;
+      image.alt = "";
+      photo.append(image);
+    }
+    photo.append(el("p", "card-name", brand.wordmark || brand.name || ""));
+    card.append(photo);
+    body.append(el("h1", "card-headline", brand.headline || brand.name || ""));
+  }
+  body.append(
+    el(
+      "p",
+      "card-line",
+      review ? ui.billInstruction || "Bewertung auf dem Handy" : ui.tableInstruction || "Menü auf dem Handy"
+    )
+  );
+  const url = cardUrl(brand, mode);
+  const frame = el("div", "qr-frame");
+  frame.dataset.url = url;
+  frame.insertAdjacentHTML("beforeend", qrSvg(url));
+  const svg = frame.querySelector("svg");
+  if (svg) svg.setAttribute("role", "img");
+  body.append(frame);
+  card.append(body);
+  return card;
+}
+
+function cardUrl(brand, mode) {
+  const url = new URL(window.location.href);
+  const next = new URLSearchParams();
+  next.set("brand", brand.id);
+  next.set("entry", mode);
+  const lang = params.get("lang");
+  if (lang) next.set("lang", lang);
+  url.search = next.toString();
+  url.hash = "";
+  return url.href;
+}
+
+function qrSvg(text) {
+  const qr = qrcode(0, "Q");
+  qr.addData(text);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 2, margin: 8, scalable: true });
+}
+
+function loadScript(src, done) {
+  if (typeof qrcode === "function") {
+    done();
+    return;
+  }
+  const script = document.createElement("script");
+  script.src = src;
+  script.onload = done;
+  script.onerror = () => showError("The print sheet could not be prepared.");
+  document.body.appendChild(script);
+}
+
+function statusLabel(ui, openBlock, upcoming) {
+  if (openBlock) {
+    return `${ui.open || "Open"} · ${ui.until || "until"} ${formatHM(toMinutes(openBlock.close))}`;
+  }
+  if (!upcoming) return ui.closed || "Closed";
+  const clock = formatHM(upcoming.open);
+  if (upcoming.inDays === 0) return `${ui.closed || "Closed"} · ${ui.opens || "opens"} ${ui.at || "at"} ${clock}`;
+  if (upcoming.inDays === 1) {
+    return `${ui.closed || "Closed"} · ${ui.opens || "opens"} ${ui.tomorrow || "tomorrow"} ${ui.at || "at"} ${clock}`;
+  }
+  const dayName = (ui.weekdays || [])[upcoming.day] || "";
+  return `${ui.closed || "Closed"} · ${ui.opens || "opens"} ${dayName} ${ui.at || "at"} ${clock}`;
+}
+
+function pickNotice(notices, day, mins) {
+  const active = notices.filter((notice) => windowMatches(notice, day, mins));
+  if (active.length) {
+    active.sort((a, b) => toMinutes(b.start) - toMinutes(a.start));
+    return { notice: active[0], upcoming: false };
+  }
+  for (let add = 0; add < 8; add += 1) {
+    const candidateDay = (day + add) % 7;
+    const upcoming = notices
+      .filter((notice) => (notice.days || []).includes(candidateDay))
+      .filter((notice) => add > 0 || toMinutes(notice.start) > mins)
+      .sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+    if (upcoming.length) return { notice: upcoming[0], upcoming: true };
+  }
+  return null;
+}
+
+function matchingWindow(blocks, day, mins) {
+  return blocks.find((block) => windowMatches(block, day, mins)) || null;
+}
+
+function nextWindow(blocks, day, mins) {
+  for (let add = 0; add < 7; add += 1) {
+    const candidateDay = (day + add) % 7;
+    const openings = blocks
+      .filter((block) => (block.days || []).includes(candidateDay))
+      .map((block) => toMinutes(block.open))
+      .filter((open) => add > 0 || open > mins)
+      .sort((a, b) => a - b);
+    if (openings.length) return { open: openings[0], inDays: add, day: candidateDay };
+  }
+  return null;
+}
+
+function windowMatches(block, day, mins) {
+  const start = toMinutes(block.start || block.open);
+  const end = toMinutes(block.end || block.close);
+  const days = block.days || [];
+  if (days.includes(day) && mins >= start && mins < Math.min(end, 1440)) return true;
+  if (end > 1440) {
+    const previous = (day + 6) % 7;
+    if (days.includes(previous) && mins < end - 1440) return true;
+  }
+  return false;
+}
+
+function resolveNow(brand) {
+  if (!brand.allowTimePreview) return new Date();
+  const at = params.get("at");
+  if (!at) return new Date();
+  const clockMatch = at.match(/^(\d{2}):(\d{2})$/);
+  if (clockMatch) {
+    return berlinLocalToDate(berlinDateISO(new Date()), Number(clockMatch[1]), Number(clockMatch[2]));
+  }
+  const fullMatch = at.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/);
+  if (fullMatch) return berlinLocalToDate(fullMatch[1], Number(fullMatch[2]), Number(fullMatch[3]));
+  return new Date();
+}
+
+function berlinLocalToDate(isoDate, hour, minute) {
+  const guess = new Date(`${isoDate}T${pad(hour)}:${pad(minute)}:00Z`);
+  const firstOffset = berlinOffsetMs(guess);
+  const corrected = new Date(guess.getTime() - firstOffset);
+  const secondOffset = berlinOffsetMs(corrected);
+  return secondOffset === firstOffset ? corrected : new Date(guess.getTime() - secondOffset);
+}
+
+function berlinOffsetMs(date) {
+  const part = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Berlin",
+    timeZoneName: "longOffset",
+  })
+    .formatToParts(date)
+    .find((item) => item.type === "timeZoneName");
+  const match = (part ? part.value : "").match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/i);
+  if (!match) return 0;
+  const sign = match[1] === "-" ? -1 : 1;
+  return sign * (Number(match[2]) * 60 + Number(match[3] || 0)) * 60 * 1000;
+}
+
+function berlinDateISO(date) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function clockInBerlin(date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Berlin",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const map = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  let hour = Number(map.hour);
+  if (hour === 24) hour = 0;
+  return { day: WEEKDAY_INDEX[map.weekday], minutes: hour * 60 + Number(map.minute) };
+}
+
+function formatClock(date) {
+  const clock = clockInBerlin(date);
+  return formatHM(clock.minutes);
+}
+
+function toMinutes(value) {
+  const [hour, minute] = String(value || "0:00").split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+function formatHM(totalMinutes) {
+  const mins = ((totalMinutes % 1440) + 1440) % 1440;
+  return `${Math.floor(mins / 60)}:${pad(mins % 60)}`;
+}
+
+function pad(value) {
+  return String(value).padStart(2, "0");
+}
+
+function applyColors(colors) {
+  const root = document.documentElement;
+  const map = {
+    bg: "--bg",
+    paper: "--paper",
+    ink: "--ink",
+    muted: "--muted",
+    line: "--line",
+    accent: "--accent",
+    accentStrong: "--accent-strong",
+  };
+  Object.entries(map).forEach(([key, variable]) => {
+    if (colors[key]) root.style.setProperty(variable, colors[key]);
+  });
+}
+
+function safeUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const url = new URL(value, window.location.href);
+    if (["http:", "https:", "tel:", "mailto:"].includes(url.protocol)) return url.href;
+  } catch (error) {
+    return "";
+  }
+  return "";
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function renderDining(brand, ui, mode, openBlock, upcomingOpen, now, lang, langs, noticeState) {
+  app.replaceChildren();
+  app.append(renderDiningBar(brand, ui, lang, langs));
+  app.append(renderDiningHero(brand));
+  app.append(renderDiningStory(brand, ui, mode, openBlock, upcomingOpen, now, noticeState));
+  const menu = renderDiningMenu(brand, ui);
+  if (menu) app.append(menu);
+  const footer = renderFooter(brand, ui, mode, now);
+  if (footer) {
+    footer.classList.add("dining-foot");
+    app.append(footer);
+  }
+  app.append(renderDiningDrawer(brand, ui, openBlock, upcomingOpen));
+  bindDining(app);
+}
+
+function renderDiningBar(brand, ui, lang, langs) {
+  const bar = el("header", "topbar");
+  bar.append(el("p", "logo", brand.wordmark || brand.name || "Café"));
+  const actions = el("div", "top-actions");
+  const languageSwitch = renderLanguages(brand, ui, lang, langs);
+  if (languageSwitch) actions.append(languageSwitch);
+  const menuButton = el("button", "icon-button");
+  menuButton.type = "button";
+  menuButton.setAttribute("aria-expanded", "false");
+  menuButton.setAttribute("aria-controls", "visit-drawer");
+  menuButton.setAttribute("data-drawer-open", "");
+  menuButton.setAttribute("aria-label", ui.visit || "Visit");
+  const mark = el("span");
+  mark.setAttribute("aria-hidden", "true");
+  menuButton.append(mark);
+  actions.append(menuButton);
+  bar.append(actions);
+  return bar;
+}
+
+function renderDiningHero(brand) {
+  const hero = el("div", "hero");
+  const media = el("div", "hero-media");
+  const image = brand.hero || {};
+  if (image.src) {
+    const photo = el("img");
+    photo.src = image.src;
+    photo.alt = image.alt || "";
+    media.append(photo);
+  }
+  media.append(el("div", "hero-shade"));
+  hero.append(media);
+
+  const highlights = brand.highlights || [];
+  if (highlights.length) {
+    const list = el("ul", "highlights");
+    highlights.slice(0, 3).forEach((item) => {
+      const entry = el("li");
+      const button = el("button");
+      button.type = "button";
+      button.setAttribute("data-group", item.group || "");
+      button.setAttribute("aria-label", item.title || item.alt || "Dish");
+      const photo = el("img");
+      photo.src = item.src;
+      photo.alt = "";
+      button.append(photo);
+      entry.append(button);
+      list.append(entry);
+    });
+    hero.append(list);
+  }
+  return hero;
+}
+
+function renderDiningStory(brand, ui, mode, openBlock, upcomingOpen, now, noticeState) {
+  const story = el("section", "story");
+  const status = el("p", openBlock ? "status is-open" : "status");
+  const dot = el("i");
+  dot.setAttribute("aria-hidden", "true");
+  status.append(dot);
+  status.append(document.createTextNode(statusLabel(ui, openBlock, upcomingOpen)));
+  story.append(status);
+
+  if (noticeState && noticeState.notice) {
+    const chip = el("p", "chip");
+    chip.append(document.createTextNode(noticeState.upcoming ? ui.next || "Next" : ui.now || "Now"));
+    chip.append(el("b", "", noticeState.notice.title || ""));
+    story.append(chip);
+  }
+
+  const reserve = findAction(brand, "reserve");
+  const review = findAction(brand, "review");
+  const cta = el("div", "cta");
+  if (mode === "review" && review) {
+    cta.append(diningButton(review, "primary"));
+    if (reserve) cta.append(diningButton(reserve, "ghost"));
+  } else {
+    if (reserve) cta.append(diningButton(reserve, "primary"));
+    const explore = el("a", "btn ghost");
+    explore.href = "#menu";
+    const label = el("span");
+    label.append(el("strong", "", ui.explore || "Menu"));
+    explore.append(label);
+    explore.append(arrowIcon());
+    cta.append(explore);
+    if (review) cta.append(textLink(review, "review-link"));
+  }
+
+  const headline = el("h2", "", brand.headline || brand.name || "");
+  const lede = brand.lede ? el("p", "lede", brand.lede) : null;
+  if (mode === "review" && brand.reviewIntro) {
+    story.append(renderIntro(brand.reviewIntro));
+    story.append(cta);
+    story.append(headline);
+    if (lede) story.append(lede);
+  } else {
+    story.append(headline);
+    if (lede) story.append(lede);
+    story.append(cta);
+  }
+
+  if (brand.allowTimePreview && params.get("at")) {
+    story.append(el("p", "preview-clock", `${ui.clockPreview || "Preview"} ${formatClock(now)}`));
+  }
+  return story;
+}
+
+function renderDiningMenu(brand, ui) {
+  const groups = brand.menuGroups || [];
+  if (!groups.length) return null;
+  const section = el("section", "menu-board");
+  section.id = "menu";
+  const head = el("div", "menu-head");
+  const ornament = el("div", "ornament");
+  ornament.setAttribute("aria-hidden", "true");
+  ornament.append(el("i"));
+  head.append(ornament);
+  head.append(el("h2", "", ui.menuTitle || "Menu"));
+  if (ui.menuLede) head.append(el("p", "", ui.menuLede));
+  section.append(head);
+
+  const list = el("div", "groups");
+  groups.forEach((group) => {
+    const block = el("section", "group");
+    block.id = group.id ? `group-${group.id}` : "";
+    const button = el("button", "group-toggle");
+    button.type = "button";
+    button.setAttribute("aria-expanded", "false");
+    const badge = el("span", "badge");
+    badge.setAttribute("aria-hidden", "true");
+    badge.append(groupIcon(group.icon));
+    button.append(badge);
+    const copy = el("span", "group-copy");
+    copy.append(el("strong", "", group.title || ""));
+    if (group.note) copy.append(el("span", "group-note", group.note));
+    button.append(copy);
+    button.append(chevronIcon());
+    block.append(button);
+
+    const panel = el("div", "dishes");
+    panel.setAttribute("aria-hidden", "true");
+    const inner = el("div", "dishes-inner");
+    (group.items || []).forEach((item) => {
+      const row = el("div", "dish");
+      const text = el("div");
+      text.append(el("strong", "", item.name || ""));
+      if (item.detail) text.append(el("small", "", item.detail));
+      row.append(text);
+      if (item.price) row.append(el("b", "", item.price));
+      inner.append(row);
+    });
+    panel.append(inner);
+    block.append(panel);
+    list.append(block);
+  });
+  section.append(list);
+  return section;
+}
+
+function renderDiningDrawer(brand, ui, openBlock, upcomingOpen) {
+  const drawer = el("div", "drawer");
+  drawer.id = "visit-drawer";
+  const backdrop = el("button", "backdrop");
+  backdrop.type = "button";
+  backdrop.setAttribute("data-drawer-close", "");
+  backdrop.setAttribute("aria-label", ui.close || "Close");
+  drawer.append(backdrop);
+
+  const sheet = el("div", "panel-sheet");
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", ui.visit || "Visit");
+  const top = el("div", "panel-top");
+  top.append(el("h2", "", brand.name || ""));
+  const close = el("button", "icon-button close-mark", "×");
+  close.type = "button";
+  close.setAttribute("data-drawer-close", "");
+  close.setAttribute("aria-label", ui.close || "Close");
+  top.append(close);
+  sheet.append(top);
+
+  const status = el("p", openBlock ? "status is-open" : "status");
+  const dot = el("i");
+  dot.setAttribute("aria-hidden", "true");
+  status.append(dot);
+  status.append(document.createTextNode(statusLabel(ui, openBlock, upcomingOpen)));
+  sheet.append(status);
+
+  const hours = renderHours(brand, ui);
+  if (hours) sheet.append(hours);
+
+  const about = renderAbout(brand, ui);
+  if (about) sheet.append(about);
+
+  const call = findAction(brand, "call");
+  if (call) {
+    const row = el("div", "cta");
+    row.append(diningButton(call, "ghost"));
+    sheet.append(row);
+  }
+
+  drawer.append(sheet);
+  return drawer;
+}
+
+function bindDining(root) {
+  root.querySelectorAll("[data-drawer-open]").forEach((button) => {
+    button.addEventListener("click", () => setDrawer(root, true));
+  });
+  root.querySelectorAll("[data-drawer-close]").forEach((button) => {
+    button.addEventListener("click", () => setDrawer(root, false));
+  });
+  root.querySelectorAll(".group-toggle").forEach((button) => {
+    button.addEventListener("click", () => toggleGroup(button));
+  });
+  root.querySelectorAll("[data-group]").forEach((button) => {
+    button.addEventListener("click", () => openGroup(root, button.getAttribute("data-group")));
+  });
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setDrawer(root, false);
+  });
+}
+
+function setDrawer(root, open) {
+  const drawer = root.querySelector(".drawer");
+  const trigger = root.querySelector("[data-drawer-open]");
+  if (!drawer) return;
+  drawer.classList.toggle("is-open", open);
+  if (trigger) trigger.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) {
+    const close = drawer.querySelector("[data-drawer-close].icon-button");
+    if (close) close.focus();
+  } else if (trigger) {
+    trigger.focus();
+  }
+}
+
+function toggleGroup(button, forceOpen) {
+  const open = forceOpen === true ? true : button.getAttribute("aria-expanded") !== "true" && forceOpen !== false;
+  button.setAttribute("aria-expanded", open ? "true" : "false");
+  const panel = button.nextElementSibling;
+  if (panel) panel.setAttribute("aria-hidden", open ? "false" : "true");
+}
+
+function openGroup(root, id) {
+  if (!id) return;
+  const group = root.querySelector(`#group-${id}`);
+  if (!group) return;
+  const button = group.querySelector(".group-toggle");
+  if (button) toggleGroup(button, true);
+  group.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+}
+
+function diningButton(action, tone) {
+  const link = el("a", `btn ${tone}`);
+  link.href = safeUrl(action.href);
+  if (!link.href.startsWith("tel:") && !link.href.startsWith("mailto:")) {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  const text = el("span");
+  text.append(el("strong", "", action.label || ""));
+  if (action.hint) text.append(el("small", "", action.hint));
+  link.append(text);
+  link.append(arrowIcon());
+  return link;
+}
+
+function textLink(action, className) {
+  const link = el("a", className, action.label || "");
+  link.href = safeUrl(action.href);
+  if (!link.href.startsWith("tel:") && !link.href.startsWith("mailto:")) {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  return link;
+}
+
+function findAction(brand, id) {
+  return (brand.actions || []).find((action) => action.id === id && safeUrl(action.href)) || null;
+}
+
+function arrowIcon() {
+  const wrap = el("span", "arrow");
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML =
+    '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 12 L12 4 M6 4 H12 V10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return wrap;
+}
+
+function chevronIcon() {
+  const wrap = el("span", "chevron");
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML =
+    '<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 7 L9 12 L14 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return wrap;
+}
+
+function groupIcon(name) {
+  const paths = {
+    cup: '<path d="M7 7 H17 V12 A4 4 0 0 1 13 16 H11 A4 4 0 0 1 7 12 Z" /><path d="M17 8 H19 A2 2 0 0 1 19 12 H17" /><path d="M9 19 H15" />',
+    plate: '<circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="3" />',
+    glass: '<path d="M8 4 H16 L14 12 A4 4 0 0 1 10 12 Z" /><path d="M12 16 V20" /><path d="M9 20 H15" />',
+    sweet: '<path d="M12 14 C8 14 7 11 9 9 C8 6 12 5 12 8 C12 5 16 6 15 9 C17 11 16 14 12 14 Z" /><path d="M12 14 V19" />',
+  };
+  const wrap = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  wrap.setAttribute("width", "22");
+  wrap.setAttribute("height", "22");
+  wrap.setAttribute("viewBox", "0 0 24 24");
+  wrap.setAttribute("fill", "none");
+  wrap.setAttribute("stroke", "currentColor");
+  wrap.setAttribute("stroke-width", "1.6");
+  wrap.setAttribute("stroke-linecap", "round");
+  wrap.setAttribute("stroke-linejoin", "round");
+  wrap.innerHTML = paths[name] || paths.plate;
+  wrap.querySelectorAll("*").forEach((node) => {
+    node.setAttribute("fill", "none");
+    node.setAttribute("stroke", "currentColor");
+    node.setAttribute("stroke-width", "1.6");
+    node.setAttribute("stroke-linecap", "round");
+    node.setAttribute("stroke-linejoin", "round");
+  });
+  return wrap;
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function showError(message) {
+  app.replaceChildren();
+  const box = el("section", "error");
+  const english = (params.get("lang") || "").toLowerCase() === "en";
+  box.append(el("h1", "", english ? "Page not found" : "Seite nicht gefunden"));
+  box.append(el("p", "", message));
+  app.append(box);
+}
