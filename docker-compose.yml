@@ -1,0 +1,83 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: qr
+      POSTGRES_PASSWORD: qr
+      POSTGRES_DB: qr
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./gateway/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qr"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  content:
+    build:
+      context: .
+      args:
+        MODULE: content
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/content
+      SPRING_DATASOURCE_USERNAME: qr
+      SPRING_DATASOURCE_PASSWORD: qr
+      PAGE_DIR: /page
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token}
+    volumes:
+      - ./page:/page
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  analytics:
+    build:
+      context: .
+      args:
+        MODULE: analytics
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/analytics
+      SPRING_DATASOURCE_USERNAME: qr
+      SPRING_DATASOURCE_PASSWORD: qr
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token}
+      ANALYTICS_GOOGLE_ACCESS_TOKEN: ${ANALYTICS_GOOGLE_ACCESS_TOKEN:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  desk:
+    build:
+      context: .
+      args:
+        MODULE: desk
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/desk
+      SPRING_DATASOURCE_USERNAME: qr
+      SPRING_DATASOURCE_PASSWORD: qr
+      CONTENT_BASE_URL: http://content:8081
+      ANALYTICS_BASE_URL: http://analytics:8082
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token}
+      MANAGE_EMAIL: ${MANAGE_EMAIL:-operator@localhost}
+      MANAGE_PASSWORD: ${MANAGE_PASSWORD:?set MANAGE_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      content:
+        condition: service_started
+      analytics:
+        condition: service_started
+
+  gateway:
+    image: nginx:1.27
+    ports:
+      - "8080:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - content
+      - analytics
+      - desk
+
+volumes:
+  pgdata:

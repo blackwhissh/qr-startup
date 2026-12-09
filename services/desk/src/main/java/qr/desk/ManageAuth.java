@@ -1,0 +1,151 @@
+package qr.desk;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.ArrayDeque;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Component;
+
+@Component
+@Order(1)
+public class ManageAuth implements ApplicationRunner {
+  static final String ACCOUNT = "accountId";
+  static final String CSRF = "csrf";
+
+  private static final char[] PASSWORD_ALPHABET =
+      "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789".toCharArray();
+  private static final int LOCK_LIMIT = 8;
+  private static final long LOCK_WINDOW_MS = 15 * 60_000L;
+
+  private final AccountRepository accounts;
+  private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+  private final String dummyHash = encoder.encode("not-a-real-password");
+  private final SecureRandom random = new SecureRandom();
+  private final Map<String, ArrayDeque<Long>> failures = new ConcurrentHashMap<>();
+  private final String operatorEmail;
+  private final String operatorPassword;
+
+  public ManageAuth(
+      AccountRepository accounts,
+      @Value("${analytics.manage.email}") String operatorEmail,
+      @Value("${analytics.manage.password:}") String operatorPassword) {
+    this.accounts = accounts;
+    this.operatorEmail = operatorEmail.trim().toLowerCase(Locale.ROOT);
+    this.operatorPassword = operatorPassword == null ? "" : operatorPassword;
+  }
+
+  @Override
+  public void run(ApplicationArguments args) {
+    if (operatorPassword.isBlank()) {
+      throw new IllegalStateException("Set MANAGE_PASSWORD before starting management");
+    }
+    accounts.saveOperator(operatorEmail, encoder.encode(operatorPassword));
+  }
+
+  public Account current(HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    if (session == null) return null;
+    Object id = session.getAttribute(ACCOUNT);
+    if (!(id instanceof Long accountId)) return null;
+    return accounts.findById(accountId).orElse(null);
+  }
+
+  public String csrf(HttpServletRequest request) {
+    HttpSession session = request.getSession(true);
+    Object existing = session.getAttribute(CSRF);
+    if (existing instanceof String token && !token.isBlank()) return token;
+    String token = token();
+    session.setAttribute(CSRF, token);
+    return token;
+  }
+
+  public boolean csrfOk(HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    if (session == null) return false;
+    Object expected = session.getAttribute(CSRF);
+    String given = request.getParameter("csrf");
+    if (!(expected instanceof String token) || given == null) return false;
+    return MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8), given.getBytes(StandardCharsets.UTF_8));
+  }
+
+  public String login(HttpServletRequest request, String email, String password) {
+    String client = client(request);
+    if (locked(client)) return "Too many attempts. Wait a few minutes.";
+    String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    Account account = accounts.findByEmail(normalized).orElse(null);
+    String hash = account == null ? dummyHash : account.passwordHash();
+    boolean match = encoder.matches(password == null ? "" : password, hash);
+    if (account == null || !match) {
+      recordFailure(client);
+      return "Email or password is wrong.";
+    }
+    HttpSession previous = request.getSession(false);
+    if (previous != null) previous.invalidate();
+    HttpSession session = request.getSession(true);
+    session.setAttribute(ACCOUNT, account.id());
+    session.setAttribute(CSRF, token());
+    failures.remove(client);
+    return "";
+  }
+
+  public void logout(HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    if (session != null) session.invalidate();
+  }
+
+  public String hash(String password) {
+    return encoder.encode(password);
+  }
+
+  public String randomPassword() {
+    char[] chars = new char[14];
+    for (int i = 0; i < chars.length; i++) chars[i] = PASSWORD_ALPHABET[random.nextInt(PASSWORD_ALPHABET.length)];
+    return new String(chars);
+  }
+
+  private String token() {
+    byte[] bytes = new byte[32];
+    random.nextBytes(bytes);
+    StringBuilder out = new StringBuilder(bytes.length * 2);
+    for (byte value : bytes) out.append(String.format("%02x", value));
+    return out.toString();
+  }
+
+  private boolean locked(String client) {
+    long now = System.currentTimeMillis();
+    ArrayDeque<Long> recent = failures.computeIfAbsent(client, key -> new ArrayDeque<>());
+    synchronized (recent) {
+      while (!recent.isEmpty() && now - recent.peekFirst() > LOCK_WINDOW_MS) recent.removeFirst();
+      return recent.size() >= LOCK_LIMIT;
+    }
+  }
+
+  private void recordFailure(String client) {
+    long now = System.currentTimeMillis();
+    ArrayDeque<Long> recent = failures.computeIfAbsent(client, key -> new ArrayDeque<>());
+    synchronized (recent) {
+      while (!recent.isEmpty() && now - recent.peekFirst() > LOCK_WINDOW_MS) recent.removeFirst();
+      recent.addLast(now);
+    }
+  }
+
+  private static String client(HttpServletRequest request) {
+    String remote = request.getRemoteAddr();
+    boolean loopback = "127.0.0.1".equals(remote) || "::1".equals(remote) || "0:0:0:0:0:0:0:1".equals(remote);
+    if (loopback) {
+      String forwarded = request.getHeader("CF-Connecting-IP");
+      if (forwarded != null && forwarded.matches("[0-9a-fA-F:.]{3,45}")) return forwarded;
+    }
+    return remote == null ? "unknown" : remote;
+  }
+}

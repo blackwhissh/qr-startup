@@ -1,6 +1,5 @@
 // Guest page. Brand content lives in brands/<id>.js.
-// Café / restaurant: ?brand=cafe&entry=menu  (table) or &entry=review (bill)
-// Extrablatt sample: ?brand=extrablatt&entry=menu
+// Linden: ?brand=cafe&entry=menu  (table) or &entry=review (bill)
 // Add &lang=en for English, when the brand defines locales.en.
 // Add &at=10:00 or &at=19:30 to preview the clock when the brand allows it.
 // Print sheet: ?brand=cafe&print=cards

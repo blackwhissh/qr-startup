@@ -1,0 +1,559 @@
+package qr.desk;
+
+import java.util.List;
+
+final class ManagePages {
+  private ManagePages() {}
+
+  static String login(String csrf, String error) {
+    return layout(
+        "Sign in",
+        """
+        <div class="login-shell">
+          <main class="card">
+            <div class="brand-lockup">
+              <img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="44" height="44">
+              <b>Karte</b>
+            </div>
+            <p class="kicker">Management</p>
+            <h1>Sign in</h1>
+            <p class="lede">This page is for the business owner. Guests use the public page and the card, not this address.</p>
+            %s
+            <form method="post" action="/manage/login">
+              <input type="hidden" name="csrf" value="%s">
+              <label>Email <input name="email" type="email" autocomplete="username" required></label>
+              <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+              <button type="submit">Sign in</button>
+            </form>
+          </main>
+        </div>
+        """
+            .formatted(error(error), esc(csrf)));
+  }
+
+  static String operator(String csrf, String error, BusinessService.Draft draft, List<BusinessRow> rows) {
+    BusinessService.Draft values = draft == null ? new BusinessService.Draft("", "restaurant", "", "", "", "", "") : draft;
+    return layout(
+        "Add a business",
+        """
+        <header class="bar">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>Karte</b></a>
+          <nav>
+            <a href="/analytics">Analytics</a>
+            %s
+          </nav>
+        </header>
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Operator</p>
+            <h1>Add a business</h1>
+            <p class="lede">You are the only person who can add a place. The owner then signs in at this same address and sees only that business. The password is shown once.</p>
+            %s
+            <form method="post" action="/manage/businesses" autocomplete="off">
+              <input type="hidden" name="csrf" value="%s">
+              <label>Business name <input name="name" required maxlength="80" value="%s"></label>
+              <label>Kind
+                <select name="kind">
+                  %s
+                </select>
+              </label>
+              <label>City <input name="city" required maxlength="60" value="%s"></label>
+              <label>Street <input name="street" required maxlength="120" value="%s"></label>
+              <label>Phone <input name="phone" type="tel" required maxlength="24" value="%s"></label>
+              <label>What guests should know <textarea name="description" required maxlength="400" rows="4">%s</textarea></label>
+              <label>Owner email <input name="email" type="email" required maxlength="200" value="%s"></label>
+              <button type="submit">Create business</button>
+            </form>
+          </section>
+          <section>
+            <h2>Businesses</h2>
+            %s
+          </section>
+        </main>
+        """
+            .formatted(
+                signOut(csrf),
+                error(error),
+                esc(csrf),
+                esc(values.name()),
+                options(values.kindId()),
+                esc(values.city()),
+                esc(values.street()),
+                esc(values.phone()),
+                esc(values.description()),
+                esc(values.email()),
+                rows(rows, csrf)));
+  }
+
+  static String owner(Account account, String csrf) {
+    String slug = account.companySlug() == null ? "" : account.companySlug();
+    return layout(
+        account.companyName() == null ? "Management" : account.companyName(),
+        """
+        <header class="bar">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>
+            <a href="/analytics">Analytics</a>
+            %s
+          </nav>
+        </header>
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Your business</p>
+            <h1>%s</h1>
+            <p class="lede">You can change the menu, hours, and the text guests read. This sign-in opens only this business.</p>
+            <div class="links">
+              <a class="button" href="/manage/edit">Edit menu and hours</a>
+              <a href="/places/%s/">Public page</a>
+              <a href="/?brand=%s&amp;entry=menu">Guest card</a>
+              <a href="/analytics?company=%s">Analytics</a>
+            </div>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(account.companyName() == null ? "Management" : account.companyName()),
+                signOut(csrf),
+                esc(account.companyName() == null ? "Your business" : account.companyName()),
+                esc(slug),
+                esc(slug),
+                esc(slug)));
+  }
+
+  static String created(BusinessService.Result result, String signIn, boolean reset) {
+    String title = reset ? "New password" : "Business created";
+    String lede =
+        reset
+            ? "Give the owner this new password. It replaces the old one and is shown only this once."
+            : "Give the owner this sign-in. The password is stored hashed and is shown only this once.";
+    return layout(
+        title,
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">%s</p>
+            <h1>%s</h1>
+            <p class="lede">%s</p>
+            %s
+            <dl>
+              <div><dt>Sign-in</dt><dd>%s</dd></div>
+              <div><dt>Email</dt><dd>%s</dd></div>
+              <div><dt>Password</dt><dd><input readonly value="%s"></dd></div>
+            </dl>
+            <div class="links">
+              <a href="/places/%s/">Public page</a>
+              <a href="/?brand=%s&amp;entry=menu">Guest card</a>
+              <a href="/manage">Back</a>
+            </div>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(title),
+                esc(result.name()),
+                esc(lede),
+                result.warning() == null || result.warning().isBlank() ? "" : error(result.warning()),
+                esc(signIn),
+                esc(result.email()),
+                esc(result.password()),
+                esc(result.slug()),
+                esc(result.slug())));
+  }
+
+  static String note(String message, String csrf) {
+    return layout(
+        "Management",
+        """
+        <header class="bar">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>Karte</b></a>
+          %s
+        </header>
+        <main class="wrap">
+          <section class="card">
+            <h1>Management</h1>
+            <p class="lede">%s</p>
+            <p><a href="/manage">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(signOut(csrf), esc(message)));
+  }
+
+  static String editor(String csrf, Company company, BrandProfile profile, String error, boolean saved, String warning) {
+    StringBuilder body = new StringBuilder();
+    body.append("""
+        <header class="bar wide">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>
+            <a href="/manage">Management</a>
+            <a href="/analytics?company=%s">Analytics</a>
+            %s
+          </nav>
+        </header>
+        <main class="wrap wide">
+          <section class="card">
+            <p class="kicker">Business details</p>
+            <h1>Edit</h1>
+            <p class="lede">Changes appear on the public page and the guest card. The page address stays the same. Only you and the operator can open this form.</p>
+            <div class="links">
+              <a href="/places/%s/">Public page</a>
+              <a href="/?brand=%s&amp;entry=menu">Guest card</a>
+            </div>
+            %s
+            %s
+            %s
+            <form class="editor" method="post" action="/manage/edit" autocomplete="off">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Business name <input name="name" required maxlength="80" value="%s"></label>
+              <label>Phone <input name="phone" type="tel" required maxlength="24" value="%s"></label>
+              <label>Street <input name="street" required maxlength="120" value="%s"></label>
+              <label>Postal code <input name="postalCode" maxlength="10" value="%s"></label>
+              <label>City <input name="city" required maxlength="60" value="%s"></label>
+              <label>Card location <input name="place" maxlength="60" value="%s"></label>
+              <p class="hint">Shown under the name on the guest card. Leave it blank to use the city.</p>
+              <label>Short description <textarea name="description" required maxlength="400" rows="3">%s</textarea></label>
+              <label>About <textarea name="about" required maxlength="800" rows="4">%s</textarea></label>
+        """
+        .formatted(
+            esc(company.name()),
+            esc(company.slug()),
+            signOut(csrf),
+            esc(company.slug()),
+            esc(company.slug()),
+            saved && (warning == null || warning.isBlank()) ? "<p class=\"ok\">Saved. Guests can see this now.</p>" : "",
+            warning == null || warning.isBlank() ? "" : error(warning),
+            error(error),
+            esc(csrf),
+            esc(company.slug()),
+            esc(profile.name()),
+            esc(profile.phone()),
+            esc(profile.street()),
+            esc(profile.postalCode()),
+            esc(profile.city()),
+            esc(profile.place()),
+            esc(profile.description()),
+            esc(profile.about())));
+    body.append(hoursBlock(profile));
+    body.append(groupsBlock(profile));
+    body.append(menusBlock(profile));
+    body.append("<label>Details guests can scan for <textarea name=\"facts\" maxlength=\"600\" rows=\"4\">")
+        .append(esc(String.join("\n", profile.facts() == null ? List.of() : profile.facts())))
+        .append("</textarea></label><p class=\"hint\">One detail per line, such as WLAN or step-free entrance.</p>");
+    body.append(linksBlock(profile));
+    body.append("<button type=\"submit\">Save</button></form>");
+    body.append(templates());
+    body.append("</section></main>");
+    return layout("Edit " + company.name(), body.toString(), "<script src=\"/manage-edit.js?v=1\"></script>");
+  }
+
+  private static String hoursBlock(BrandProfile profile) {
+    List<BrandProfile.Hour> hours = profile.hours() == null ? List.of() : profile.hours();
+    StringBuilder html = new StringBuilder();
+    html.append("<fieldset><legend>Opening hours</legend>");
+    html.append("<p class=\"hint\">Use 26:00 for 02:00 the next morning.</p><div id=\"hour-rows\">");
+    if (hours.isEmpty()) html.append(hourRow(null, 0));
+    for (int i = 0; i < hours.size(); i++) html.append(hourRow(hours.get(i), i));
+    html.append("</div><button type=\"button\" class=\"secondary\" data-add=\"hour-rows\" data-template=\"hour-template\">Add hours</button></fieldset>");
+    return html.toString();
+  }
+
+  private static String hourRow(BrandProfile.Hour hour, int index) {
+    String label = hour == null || hour.label() == null ? "" : hour.label();
+    String open = hour == null || hour.open() == null ? "" : hour.open();
+    String close = hour == null || hour.close() == null ? "" : hour.close();
+    List<Integer> days = hour == null || hour.days() == null ? List.of() : hour.days();
+    return """
+        <div class="repeat hour">
+          <div class="grid-3">
+            <label>Label <input data-name="hourLabel" name="hourLabel" maxlength="40" value="%s" placeholder="Mo–Fr"></label>
+            <label>Opens <input data-name="hourOpen" name="hourOpen" maxlength="5" value="%s" placeholder="09:00" inputmode="numeric"></label>
+            <label>Closes <input data-name="hourClose" name="hourClose" maxlength="5" value="%s" placeholder="18:00" inputmode="numeric"></label>
+          </div>
+          %s
+          <button type="button" class="text" data-remove=".hour">Remove</button>
+        </div>
+        """
+        .formatted(esc(label), esc(open), esc(close), dayBoxes(days, index));
+  }
+
+  private static String dayBoxes(List<Integer> selected, int index) {
+    String[] labels = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    StringBuilder html = new StringBuilder("<div class=\"days\">");
+    for (int day = 0; day < labels.length; day++) {
+      html.append("<label><input type=\"checkbox\" data-name=\"days$\" name=\"days")
+          .append(index)
+          .append("\" value=\"")
+          .append(day)
+          .append(selected.contains(day) ? "\" checked> " : "\"> ")
+          .append(labels[day])
+          .append("</label>");
+    }
+    html.append("</div>");
+    return html.toString();
+  }
+
+  private static String groupsBlock(BrandProfile profile) {
+    List<BrandProfile.MenuGroup> groups = profile.groups() == null ? List.of() : profile.groups();
+    StringBuilder html = new StringBuilder();
+    html.append("<fieldset><legend>Menu</legend>");
+    html.append("<p class=\"hint\">Dishes appear on the public page. A dining guest card shows them too.</p><div id=\"menu-groups\">");
+    if (groups.isEmpty()) html.append(groupBlock(null, 0));
+    for (int i = 0; i < groups.size(); i++) html.append(groupBlock(groups.get(i), i));
+    html.append("</div><button type=\"button\" class=\"secondary\" data-add=\"menu-groups\" data-template=\"group-template\">Add a group</button></fieldset>");
+    return html.toString();
+  }
+
+  private static String groupBlock(BrandProfile.MenuGroup group, int index) {
+    String title = group == null || group.title() == null ? "" : group.title();
+    String note = group == null || group.note() == null ? "" : group.note();
+    List<BrandProfile.Dish> items = group == null || group.items() == null ? List.of() : group.items();
+    StringBuilder html = new StringBuilder();
+    html.append("<section class=\"repeat group\"><div class=\"grid-2\">");
+    html.append("<label>Group <input data-name=\"groupTitle\" name=\"groupTitle\" maxlength=\"60\" value=\"")
+        .append(esc(title))
+        .append("\" placeholder=\"Kitchen\"></label>");
+    html.append("<label>Note <input data-name=\"groupNote\" name=\"groupNote\" maxlength=\"80\" value=\"")
+        .append(esc(note))
+        .append("\" placeholder=\"Lunch and evening\"></label></div><div class=\"items\">");
+    if (items.isEmpty()) html.append(dishRow(null, index));
+    for (BrandProfile.Dish item : items) html.append(dishRow(item, index));
+    html.append("</div><button type=\"button\" class=\"secondary\" data-add=\"dish\">Add a dish</button>");
+    html.append("<button type=\"button\" class=\"text\" data-remove=\".group\">Remove group</button></section>");
+    return html.toString();
+  }
+
+  private static String dishRow(BrandProfile.Dish dish, int group) {
+    String name = dish == null || dish.name() == null ? "" : dish.name();
+    String detail = dish == null || dish.detail() == null ? "" : dish.detail();
+    String price = dish == null || dish.price() == null ? "" : dish.price();
+    return """
+        <div class="repeat item">
+          <div class="grid-3">
+            <label>Dish <input data-name="itemName" name="itemName%d" maxlength="80" value="%s"></label>
+            <label>Detail <input data-name="itemDetail" name="itemDetail%d" maxlength="120" value="%s"></label>
+            <label>Price <input data-name="itemPrice" name="itemPrice%d" maxlength="24" value="%s"></label>
+          </div>
+          <button type="button" class="text" data-remove=".item">Remove dish</button>
+        </div>
+        """
+        .formatted(group, esc(name), group, esc(detail), group, esc(price));
+  }
+
+  private static String menusBlock(BrandProfile profile) {
+    List<BrandProfile.MenuLink> menus = profile.menus() == null ? List.of() : profile.menus();
+    StringBuilder html = new StringBuilder();
+    html.append("<fieldset><legend>Menu links</legend>");
+    html.append("<p class=\"hint\">A PDF or web menu. These links are what a standard guest card opens.</p><div id=\"menu-links\">");
+    if (menus.isEmpty()) html.append(menuRow(null));
+    for (BrandProfile.MenuLink menu : menus) html.append(menuRow(menu));
+    html.append("</div><button type=\"button\" class=\"secondary\" data-add=\"menu-links\" data-template=\"menu-template\">Add a menu link</button></fieldset>");
+    return html.toString();
+  }
+
+  private static String menuRow(BrandProfile.MenuLink menu) {
+    String title = menu == null || menu.title() == null ? "" : menu.title();
+    String detail = menu == null || menu.detail() == null ? "" : menu.detail();
+    String href = menu == null || menu.href() == null ? "" : menu.href();
+    return """
+        <div class="repeat menu-link">
+          <div class="grid-3">
+            <label>Title <input data-name="menuTitle" name="menuTitle" maxlength="80" value="%s"></label>
+            <label>Detail <input data-name="menuDetail" name="menuDetail" maxlength="120" value="%s"></label>
+            <label>https link <input data-name="menuHref" name="menuHref" maxlength="400" value="%s" placeholder="https://"></label>
+          </div>
+          <button type="button" class="text" data-remove=".menu-link">Remove</button>
+        </div>
+        """
+        .formatted(esc(title), esc(detail), esc(href));
+  }
+
+  private static String linksBlock(BrandProfile profile) {
+    List<BrandProfile.Link> links = profile.links() == null ? List.of() : profile.links();
+    StringBuilder html = new StringBuilder();
+    html.append("<fieldset><legend>Links</legend><div id=\"social-links\">");
+    if (links.isEmpty()) html.append(linkRow(null));
+    for (BrandProfile.Link link : links) html.append(linkRow(link));
+    html.append("</div><button type=\"button\" class=\"secondary\" data-add=\"social-links\" data-template=\"link-template\">Add a link</button></fieldset>");
+    return html.toString();
+  }
+
+  private static String linkRow(BrandProfile.Link link) {
+    String label = link == null || link.label() == null ? "" : link.label();
+    String href = link == null || link.href() == null ? "" : link.href();
+    return """
+        <div class="repeat social">
+          <div class="grid-2">
+            <label>Name <input data-name="linkLabel" name="linkLabel" maxlength="40" value="%s" placeholder="Instagram"></label>
+            <label>https link <input data-name="linkHref" name="linkHref" maxlength="400" value="%s" placeholder="https://"></label>
+          </div>
+          <button type="button" class="text" data-remove=".social">Remove</button>
+        </div>
+        """
+        .formatted(esc(label), esc(href));
+  }
+
+  private static String templates() {
+    return """
+        <template id="hour-template">
+          <div class="repeat hour">
+            <div class="grid-3">
+              <label>Label <input data-name="hourLabel" maxlength="40" placeholder="Mo–Fr"></label>
+              <label>Opens <input data-name="hourOpen" maxlength="5" placeholder="09:00" inputmode="numeric"></label>
+              <label>Closes <input data-name="hourClose" maxlength="5" placeholder="18:00" inputmode="numeric"></label>
+            </div>
+            <div class="days">
+              <label><input type="checkbox" data-name="days$" value="0"> Sun</label>
+              <label><input type="checkbox" data-name="days$" value="1"> Mon</label>
+              <label><input type="checkbox" data-name="days$" value="2"> Tue</label>
+              <label><input type="checkbox" data-name="days$" value="3"> Wed</label>
+              <label><input type="checkbox" data-name="days$" value="4"> Thu</label>
+              <label><input type="checkbox" data-name="days$" value="5"> Fri</label>
+              <label><input type="checkbox" data-name="days$" value="6"> Sat</label>
+            </div>
+            <button type="button" class="text" data-remove=".hour">Remove</button>
+          </div>
+        </template>
+        <template id="dish-template">
+          <div class="repeat item">
+            <div class="grid-3">
+              <label>Dish <input data-name="itemName" maxlength="80"></label>
+              <label>Detail <input data-name="itemDetail" maxlength="120"></label>
+              <label>Price <input data-name="itemPrice" maxlength="24"></label>
+            </div>
+            <button type="button" class="text" data-remove=".item">Remove dish</button>
+          </div>
+        </template>
+        <template id="group-template">
+          <section class="repeat group">
+            <div class="grid-2">
+              <label>Group <input data-name="groupTitle" maxlength="60" placeholder="Kitchen"></label>
+              <label>Note <input data-name="groupNote" maxlength="80"></label>
+            </div>
+            <div class="items">
+              <div class="repeat item">
+                <div class="grid-3">
+                  <label>Dish <input data-name="itemName" maxlength="80"></label>
+                  <label>Detail <input data-name="itemDetail" maxlength="120"></label>
+                  <label>Price <input data-name="itemPrice" maxlength="24"></label>
+                </div>
+                <button type="button" class="text" data-remove=".item">Remove dish</button>
+              </div>
+            </div>
+            <button type="button" class="secondary" data-add="dish">Add a dish</button>
+            <button type="button" class="text" data-remove=".group">Remove group</button>
+          </section>
+        </template>
+        <template id="menu-template">
+          <div class="repeat menu-link">
+            <div class="grid-3">
+              <label>Title <input data-name="menuTitle" maxlength="80"></label>
+              <label>Detail <input data-name="menuDetail" maxlength="120"></label>
+              <label>https link <input data-name="menuHref" maxlength="400" placeholder="https://"></label>
+            </div>
+            <button type="button" class="text" data-remove=".menu-link">Remove</button>
+          </div>
+        </template>
+        <template id="link-template">
+          <div class="repeat social">
+            <div class="grid-2">
+              <label>Name <input data-name="linkLabel" maxlength="40" placeholder="Instagram"></label>
+              <label>https link <input data-name="linkHref" maxlength="400" placeholder="https://"></label>
+            </div>
+            <button type="button" class="text" data-remove=".social">Remove</button>
+          </div>
+        </template>
+        """;
+  }
+
+  private static String rows(List<BusinessRow> rows, String csrf) {
+    if (rows.isEmpty()) return "<p class=\"muted\">No businesses yet.</p>";
+    StringBuilder html = new StringBuilder();
+    for (BusinessRow row : rows) {
+      html.append("<article class=\"row\"><div><h3>")
+          .append(esc(row.name()))
+          .append("</h3><p>")
+          .append(esc(row.detail()))
+          .append("</p><p>")
+          .append(row.email().isBlank() ? "No owner sign-in" : "Owner: " + esc(row.email()))
+          .append("</p><div class=\"links\"><a href=\"/places/")
+          .append(esc(row.slug()))
+          .append("/\">Public page</a><a href=\"/manage/edit?slug=")
+          .append(esc(row.slug()))
+          .append("\">Edit</a><a href=\"/?brand=")
+          .append(esc(row.slug()))
+          .append("&amp;entry=menu\">Guest card</a></div></div>");
+      if (!row.email().isBlank()) {
+        html.append("<form method=\"post\" action=\"/manage/password\"><input type=\"hidden\" name=\"csrf\" value=\"")
+            .append(esc(csrf))
+            .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+            .append(esc(row.slug()))
+            .append("\"><button type=\"submit\">New owner password</button></form>");
+      }
+      html.append("</article>");
+    }
+    return html.toString();
+  }
+
+  private static String options(String selected) {
+    StringBuilder html = new StringBuilder();
+    for (String[] option : new String[][] {{"restaurant", "Restaurant"}, {"cafe", "Café"}, {"bar", "Bar"}, {"barbershop", "Barbershop"}}) {
+      html.append("<option value=\"")
+          .append(option[0])
+          .append(option[0].equals(selected) ? "\" selected>" : "\">")
+          .append(option[1])
+          .append("</option>");
+    }
+    return html.toString();
+  }
+
+  private static String signOut(String csrf) {
+    return "<form method=\"post\" action=\"/manage/logout\"><input type=\"hidden\" name=\"csrf\" value=\""
+        + esc(csrf)
+        + "\"><button type=\"submit\" class=\"text\">Sign out</button></form>";
+  }
+
+  private static String error(String message) {
+    if (message == null || message.isBlank()) return "";
+    return "<p class=\"error\">" + esc(message) + "</p>";
+  }
+
+  private static String layout(String title, String body) {
+    return layout(title, body, "");
+  }
+
+  private static String layout(String title, String body, String extra) {
+    return """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta name="robots" content="noindex">
+          <meta name="theme-color" content="#8b6914">
+          <title>%s</title>
+          <link rel="preconnect" href="https://fonts.googleapis.com">
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+          <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=Figtree:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+          <link rel="stylesheet" href="/manage.css?v=3">
+        </head>
+        <body>
+        %s
+        %s
+        </body>
+        </html>
+        """
+        .formatted(esc(title), body, extra);
+  }
+
+  private static String esc(String value) {
+    if (value == null) return "";
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;");
+  }
+
+  record BusinessRow(String slug, String name, String detail, String email) {}
+}

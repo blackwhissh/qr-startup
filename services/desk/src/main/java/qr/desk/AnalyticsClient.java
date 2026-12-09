@@ -1,0 +1,69 @@
+package qr.desk;
+
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+
+@Component
+public class AnalyticsClient {
+  private final RestClient http;
+
+  public AnalyticsClient(@Value("${analytics.base-url}") String baseUrl, @Value("${internal.token}") String token) {
+    this.http = RestClient.builder().baseUrl(baseUrl).defaultHeader("X-Internal-Token", token).build();
+  }
+
+  public RestClient http() {
+    return http;
+  }
+
+  public List<CompanySummary> companies() {
+    List<CompanySummary> rows =
+        http.get().uri("/api/companies").retrieve().body(new ParameterizedTypeReference<>() {});
+    return rows == null ? List.of() : rows;
+  }
+
+  public void register(String slug, String name, String category, String timezone, String locale) {
+    try {
+      http.post()
+          .uri("/internal/companies")
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(new Registration(slug, name, category, timezone, locale))
+          .retrieve()
+          .toBodilessEntity();
+    } catch (RestClientResponseException error) {
+      throw new BusinessService.ManageException("The analytics service could not record the business.");
+    }
+  }
+
+  public void rename(String slug, String name) {
+    try {
+      http.put()
+          .uri("/internal/companies/{slug}", slug)
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(new Name(name))
+          .retrieve()
+          .toBodilessEntity();
+    } catch (RestClientResponseException error) {
+      throw new BusinessService.ManageException("Saved the page, but the analytics name was not updated.");
+    }
+  }
+
+  public void delete(String slug) {
+    try {
+      http.delete().uri("/internal/companies/{slug}", slug).retrieve().toBodilessEntity();
+    } catch (RestClientResponseException ignored) {
+      // Compensation should not hide the original failure.
+    }
+  }
+
+  public record CompanySummary(
+      String slug, String name, String category, String timezone, boolean googleConnected) {}
+
+  public record Registration(String slug, String name, String category, String timezone, String locale) {}
+
+  public record Name(String name) {}
+}

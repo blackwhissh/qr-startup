@@ -1,0 +1,102 @@
+package qr.desk;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+
+@Component
+public class CatalogClient {
+  private final RestClient http;
+
+  public CatalogClient(@Value("${content.base-url}") String baseUrl, @Value("${internal.token}") String token) {
+    this.http = RestClient.builder().baseUrl(baseUrl).defaultHeader("X-Internal-Token", token).build();
+  }
+
+  public List<Company> list() {
+    List<Company> rows = http.get().uri("/internal/companies").retrieve().body(new ParameterizedTypeReference<>() {});
+    return rows == null ? List.of() : rows;
+  }
+
+  public Optional<Company> findBySlug(String slug) {
+    try {
+      Company company = http.get().uri("/internal/companies/{slug}", slug).retrieve().body(Company.class);
+      return Optional.ofNullable(company);
+    } catch (RestClientResponseException error) {
+      if (error.getStatusCode().value() == 404) return Optional.empty();
+      throw failure(error);
+    }
+  }
+
+  public Created create(BusinessService.Draft draft) {
+    try {
+      Created created =
+          http.post()
+              .uri("/internal/companies")
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(
+                  new PlaceDraft(
+                      draft.name(), draft.kindId(), draft.city(), draft.street(), draft.phone(), draft.description()))
+              .retrieve()
+              .body(Created.class);
+      if (created == null || created.slug() == null) throw new BusinessService.ManageException("The business could not be saved.");
+      return created;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public BrandProfile profile(String slug) {
+    try {
+      BrandProfile profile = http.get().uri("/internal/profiles/{slug}", slug).retrieve().body(BrandProfile.class);
+      if (profile == null) throw new BusinessService.ManageException("The page file could not be read.");
+      return profile;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public String saveProfile(String slug, BrandProfile profile) {
+    try {
+      Warning warning =
+          http.put()
+              .uri("/internal/profiles/{slug}", slug)
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(profile)
+              .retrieve()
+              .body(Warning.class);
+      return warning == null || warning.warning() == null ? "" : warning.warning();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public void delete(String slug) {
+    try {
+      http.delete().uri("/internal/companies/{slug}", slug).retrieve().toBodilessEntity();
+    } catch (RestClientResponseException ignored) {
+      // Compensation should not hide the original failure.
+    }
+  }
+
+  private static BusinessService.ManageException failure(RestClientResponseException error) {
+    if (error.getStatusCode().value() == 400) {
+      Warning warning = error.getResponseBodyAs(Warning.class);
+      if (warning != null && warning.warning() != null && !warning.warning().isBlank()) {
+        return new BusinessService.ManageException(warning.warning());
+      }
+    }
+    return new BusinessService.ManageException("The page service could not complete that request.");
+  }
+
+  public record Created(String slug, String name, String category, String timezone, String locale, String warning) {}
+
+  public record Warning(String warning) {}
+
+  public record PlaceDraft(
+      String name, String kindId, String city, String street, String phone, String description) {}
+}

@@ -1,3 +1,5 @@
 .cursor/backups/
 analytics/target/
 analytics/data/
+services/**/target/
+services/**/data/

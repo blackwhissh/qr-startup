@@ -1,0 +1,279 @@
+package qr.desk;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import java.util.List;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+
+@Controller
+public class ManageController {
+  private static final String FLASH_SLUG = "flashSlug";
+  private static final String FLASH_PASSWORD = "flashPassword";
+  private static final String FLASH_RESET = "flashReset";
+  private static final String FLASH_WARNING = "flashWarning";
+  private static final String EDIT_WARNING = "editWarning";
+
+  private final ManageAuth auth;
+  private final BusinessService businesses;
+  private final ProfileService profiles;
+  private final CatalogClient companies;
+  private final AccountRepository accounts;
+
+  public ManageController(
+      ManageAuth auth,
+      BusinessService businesses,
+      ProfileService profiles,
+      CatalogClient companies,
+      AccountRepository accounts) {
+    this.auth = auth;
+    this.businesses = businesses;
+    this.profiles = profiles;
+    this.companies = companies;
+    this.accounts = accounts;
+  }
+
+  @GetMapping("/manage/login")
+  public String loginAlias() {
+    return "redirect:/manage";
+  }
+
+  @GetMapping("/manage")
+  public ResponseEntity<String> home(HttpServletRequest request, @RequestParam(required = false) String error) {
+    Account account = auth.current(request);
+    if (account == null) {
+      String message = "1".equals(error) ? "Email or password is wrong." : "locked".equals(error) ? "Too many attempts. Wait a few minutes." : "";
+      return page(ManagePages.login(auth.csrf(request), message));
+    }
+    if (!account.operator()) return page(ManagePages.owner(account, auth.csrf(request)));
+    List<ManagePages.BusinessRow> rows =
+        companies.list().stream()
+            .map(
+                company -> {
+                  String email = accounts.findOwner(company.slug()).map(Account::email).orElse("");
+                  return new ManagePages.BusinessRow(company.slug(), company.name(), label(company.category()), email);
+                })
+            .toList();
+    return page(ManagePages.operator(auth.csrf(request), "", null, rows));
+  }
+
+  @PostMapping("/manage/login")
+  public ResponseEntity<String> login(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String email, @RequestParam(defaultValue = "") String password) {
+    if (!auth.csrfOk(request)) return page(ManagePages.login(auth.csrf(request), "The form expired. Try again."));
+    String message = auth.login(request, email, password);
+    if (!message.isEmpty()) {
+      String code = message.startsWith("Too many") ? "locked" : "1";
+      return ResponseEntity.status(303).header("Location", "/manage?error=" + code).cacheControl(CacheControl.noStore()).build();
+    }
+    return ResponseEntity.status(303).header("Location", "/manage").cacheControl(CacheControl.noStore()).build();
+  }
+
+  @PostMapping("/manage/logout")
+  public ResponseEntity<String> logout(HttpServletRequest request) {
+    if (auth.csrfOk(request)) auth.logout(request);
+    return ResponseEntity.status(303).header("Location", "/manage").cacheControl(CacheControl.noStore()).build();
+  }
+
+  @PostMapping("/manage/businesses")
+  public ResponseEntity<String> create(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String name,
+      @RequestParam(defaultValue = "") String kind,
+      @RequestParam(defaultValue = "") String city,
+      @RequestParam(defaultValue = "") String street,
+      @RequestParam(defaultValue = "") String phone,
+      @RequestParam(defaultValue = "") String description,
+      @RequestParam(defaultValue = "") String email) {
+    Account account = auth.current(request);
+    if (account == null || !account.operator()) return ResponseEntity.status(403).build();
+    BusinessService.Draft draft = new BusinessService.Draft(name, kind, city, street, phone, description, email);
+    if (!auth.csrfOk(request)) return operatorAgain(request, "The form expired. Try again.", draft);
+    try {
+      BusinessService.Result result = businesses.create(draft);
+      flash(request, result, false);
+      return ResponseEntity.status(303).header("Location", "/manage/created").cacheControl(CacheControl.noStore()).build();
+    } catch (BusinessService.ManageException error) {
+      return operatorAgain(request, error.getMessage(), draft);
+    }
+  }
+
+  @PostMapping("/manage/password")
+  public ResponseEntity<String> reset(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    Account account = auth.current(request);
+    if (account == null || !account.operator()) return ResponseEntity.status(403).build();
+    if (!auth.csrfOk(request)) return operatorAgain(request, "The form expired. Try again.", null);
+    try {
+      BusinessService.Result result = businesses.resetPassword(slug);
+      flash(request, result, true);
+      return ResponseEntity.status(303).header("Location", "/manage/created").cacheControl(CacheControl.noStore()).build();
+    } catch (BusinessService.ManageException error) {
+      return operatorAgain(request, error.getMessage(), null);
+    }
+  }
+
+  @GetMapping("/manage/edit")
+  public ResponseEntity<String> edit(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam(required = false) String saved) {
+    try {
+      Company company = editable(request, slug);
+      String warning = takeWarning(request, saved);
+      return page(
+          ManagePages.editor(
+              auth.csrf(request), company, profiles.load(company.slug()), "", "1".equals(saved), warning));
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/edit")
+  public ResponseEntity<String> saveEdit(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    Company company;
+    try {
+      company = editable(request, slug);
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+    if (!auth.csrfOk(request)) {
+      return page(
+          ManagePages.editor(
+              auth.csrf(request), company, profiles.draft(request), "The form expired. Try again.", false, ""));
+    }
+    try {
+      String warning = profiles.save(company, profiles.clean(request));
+      request.getSession(true).setAttribute(EDIT_WARNING, warning == null ? "" : warning);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/edit?slug=" + company.slug() + "&saved=1")
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (BusinessService.ManageException error) {
+      return page(
+          ManagePages.editor(auth.csrf(request), company, profiles.draft(request), error.getMessage(), false, ""));
+    }
+  }
+
+  @GetMapping("/manage/created")
+  public ResponseEntity<String> created(HttpServletRequest request) {
+    Account account = auth.current(request);
+    if (account == null || !account.operator()) {
+      return ResponseEntity.status(303).header("Location", "/manage").cacheControl(CacheControl.noStore()).build();
+    }
+    HttpSession session = request.getSession(false);
+    if (session == null) {
+      return ResponseEntity.status(303).header("Location", "/manage").cacheControl(CacheControl.noStore()).build();
+    }
+    Object slug = session.getAttribute(FLASH_SLUG);
+    Object password = session.getAttribute(FLASH_PASSWORD);
+    Object warning = session.getAttribute(FLASH_WARNING);
+    boolean reset = Boolean.TRUE.equals(session.getAttribute(FLASH_RESET));
+    session.removeAttribute(FLASH_SLUG);
+    session.removeAttribute(FLASH_PASSWORD);
+    session.removeAttribute(FLASH_RESET);
+    session.removeAttribute(FLASH_WARNING);
+    if (!(slug instanceof String slugText) || !(password instanceof String passwordText)) {
+      return ResponseEntity.status(303).header("Location", "/manage").cacheControl(CacheControl.noStore()).build();
+    }
+    Company company = companies.findBySlug(slugText).orElse(null);
+    Account owner = company == null ? null : accounts.findOwner(company.slug()).orElse(null);
+    if (company == null || owner == null) {
+      return ResponseEntity.status(303).header("Location", "/manage").cacheControl(CacheControl.noStore()).build();
+    }
+    BusinessService.Result result =
+        new BusinessService.Result(
+            company.slug(),
+            company.name(),
+            owner.email(),
+            passwordText,
+            warning instanceof String text ? text : "");
+    return page(ManagePages.created(result, externalBase(request) + "/manage", reset));
+  }
+
+  private ResponseEntity<String> operatorAgain(HttpServletRequest request, String error, BusinessService.Draft draft) {
+    List<ManagePages.BusinessRow> rows =
+        companies.list().stream()
+            .map(
+                company ->
+                    new ManagePages.BusinessRow(
+                        company.slug(),
+                        company.name(),
+                        label(company.category()),
+                        accounts.findOwner(company.slug()).map(Account::email).orElse("")))
+            .toList();
+    return page(ManagePages.operator(auth.csrf(request), error, draft, rows));
+  }
+
+  private Company editable(HttpServletRequest request, String slug) {
+    Account account = auth.current(request);
+    if (account == null) throw new BusinessService.ManageException("Sign in required.");
+    String chosen = slug == null ? "" : slug.trim();
+    if (!account.operator()) {
+      if (account.companySlug() == null || account.companySlug().isBlank()) {
+        throw new BusinessService.ManageException("This sign-in is not attached to a business.");
+      }
+      if (!chosen.isEmpty() && !chosen.equals(account.companySlug())) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+      chosen = account.companySlug();
+    } else if (chosen.isEmpty()) {
+      throw new BusinessService.ManageException("Choose a business from the list.");
+    }
+    if (!chosen.matches("[a-z0-9-]{2,40}")) throw new BusinessService.ManageException("Unknown business.");
+    return companies.findBySlug(chosen).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
+  }
+
+  private static String takeWarning(HttpServletRequest request, String saved) {
+    if (!"1".equals(saved)) return "";
+    HttpSession session = request.getSession(false);
+    if (session == null) return "";
+    Object value = session.getAttribute(EDIT_WARNING);
+    session.removeAttribute(EDIT_WARNING);
+    return value instanceof String text ? text : "";
+  }
+
+  private static String label(String category) {
+    BusinessService.Kind kind = BusinessService.Kind.find(category);
+    return kind == null ? category : kind.label();
+  }
+
+  private static void flash(HttpServletRequest request, BusinessService.Result result, boolean reset) {
+    HttpSession session = request.getSession(true);
+    session.setAttribute(FLASH_SLUG, result.slug());
+    session.setAttribute(FLASH_PASSWORD, result.password());
+    session.setAttribute(FLASH_RESET, reset);
+    session.setAttribute(FLASH_WARNING, result.warning() == null ? "" : result.warning());
+  }
+
+  private static ResponseEntity<String> page(String html) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.TEXT_HTML)
+        .cacheControl(CacheControl.noStore())
+        .header("X-Content-Type-Options", "nosniff")
+        .header("X-Frame-Options", "DENY")
+        .header("Referrer-Policy", "no-referrer")
+        .header("Content-Security-Policy", "default-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'")
+        .body(html);
+  }
+
+  private static String externalBase(HttpServletRequest request) {
+    String remote = request.getRemoteAddr();
+    boolean loopback = "127.0.0.1".equals(remote) || "::1".equals(remote) || "0:0:0:0:0:0:0:1".equals(remote);
+    String proto = loopback ? header(request, "X-Forwarded-Proto") : "";
+    String host = loopback ? header(request, "X-Forwarded-Host") : "";
+    if (!proto.equals("https") && !proto.equals("http")) proto = request.getScheme();
+    if (!host.matches("[A-Za-z0-9.:-]{1,200}")) host = request.getHeader("Host");
+    if (host == null || host.isBlank()) host = "127.0.0.1";
+    return proto + "://" + host;
+  }
+
+  private static String header(HttpServletRequest request, String name) {
+    String value = request.getHeader(name);
+    return value == null ? "" : value.trim().toLowerCase();
+  }
+}
