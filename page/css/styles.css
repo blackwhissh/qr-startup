@@ -332,6 +332,20 @@ summary:focus-visible {
 
 .hours li:first-child { border-top: 0; }
 
+.dish-groups { margin-top: 8px; }
+.dish-groups h3 { margin: 16px 0 0; font-size: 1rem; }
+.dish-groups .note { margin: 2px 0 0; color: var(--muted); }
+.dish-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.dish-row strong { display: block; }
+.dish-row small { color: var(--muted); }
+.dish-row b { white-space: nowrap; }
+
 .facts {
   display: flex;
   flex-wrap: wrap;

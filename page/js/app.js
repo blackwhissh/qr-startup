@@ -22,7 +22,7 @@ function boot() {
   }
 
   const script = document.createElement("script");
-  script.src = `brands/${brandId}.js`;
+  script.src = `brands/${brandId}.js?v=2`;
   script.onload = () => {
     if (!window.BRAND || window.BRAND.id !== brandId) {
       showError("The brand file did not load.");
@@ -66,6 +66,7 @@ function render(source, mode) {
 
   if (brand.layout === "dining") {
     renderDining(brand, ui, mode, openBlock, upcomingOpen, now, lang, availableLangs(source), noticeState);
+    watchPage(brand, mode, lang);
     return;
   }
 
@@ -82,7 +83,10 @@ function render(source, mode) {
   }
 
   if (mode === "menu") {
-    app.append(renderMenus(brand, ui, false));
+    const menus = renderMenus(brand, ui, false);
+    if (menus) app.append(menus);
+    const dishes = renderDishGroups(brand, ui);
+    if (dishes) app.append(dishes);
   }
 
   const actions = renderActions(brand, mode);
@@ -105,6 +109,7 @@ function render(source, mode) {
 
   const footer = renderFooter(brand, ui, mode, now);
   if (footer) app.append(footer);
+  watchPage(brand, mode, lang);
 }
 
 function renderMasthead(brand, ui, openBlock, upcomingOpen, now, lang, langs) {
@@ -128,6 +133,7 @@ function renderMasthead(brand, ui, openBlock, upcomingOpen, now, lang, langs) {
       link.href = directions;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
+      link.setAttribute("data-track", "directions");
       header.append(link);
     } else {
       header.append(el("p", "address", brand.address));
@@ -182,10 +188,11 @@ function availableLangs(brand) {
 function localize(brand, lang) {
   const base = (brand.ui && brand.ui.lang) || "de";
   const locale = lang === base ? null : brand.locales && brand.locales[lang];
-  if (!locale) return brand;
+  if (!locale) return { ...brand, baseLang: base };
 
   const next = {
     ...brand,
+    baseLang: base,
     ui: { ...brand.ui, ...(locale.ui || {}), lang },
   };
   ["about", "sampleNote", "slogan", "kicker", "place", "address", "name", "wordmark", "headline", "lede"].forEach((key) => {
@@ -274,6 +281,32 @@ function renderIntro(copy) {
   return block;
 }
 
+function renderDishGroups(brand, ui) {
+  const groups = (brand.menuGroups || []).filter(
+    (group) => group && (group.items || []).some((item) => item && item.name)
+  );
+  if (!groups.length) return null;
+  const section = el("section", "dish-groups");
+  section.id = "menu-dishes";
+  const title = ui.menuTitle || ui.menus || (ui.lang === "en" ? "Menu" : "Speisekarte");
+  section.append(el("h2", "section-label", title));
+  groups.forEach((group) => {
+    section.append(el("h3", "", group.title || ""));
+    if (group.note) section.append(el("p", "note", group.note));
+    (group.items || []).forEach((item) => {
+      if (!item || !item.name) return;
+      const row = el("div", "dish-row");
+      const copy = el("div");
+      copy.append(el("strong", "", item.name));
+      if (item.detail) copy.append(el("small", "", item.detail));
+      row.append(copy);
+      if (item.price) row.append(el("b", "", item.price));
+      section.append(row);
+    });
+  });
+  return section;
+}
+
 function renderNotice(state, ui) {
   const { notice, upcoming } = state;
   const block = el("section", "notice");
@@ -327,6 +360,7 @@ function renderMenuLink(item, ui, featured) {
   link.href = safeUrl(item.href);
   link.target = "_blank";
   link.rel = "noopener noreferrer";
+  link.setAttribute("data-track", "menu");
   const text = el("span");
   text.append(el("strong", "", item.title || "Menu"));
   if (item.detail) text.append(el("small", "", item.detail));
@@ -366,6 +400,7 @@ function renderAction(action, tone) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
   }
+  link.setAttribute("data-track", action.id || "link");
   const text = el("span");
   text.append(el("strong", "", action.label || ""));
   if (action.hint) text.append(el("small", "", action.hint));
@@ -419,6 +454,7 @@ function renderAbout(brand, ui) {
       link.href = safeUrl(item.href);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
+      link.setAttribute("data-track", "link");
       row.append(link);
     });
     section.append(row);
@@ -430,6 +466,8 @@ function renderAbout(brand, ui) {
 function renderFooter(brand, ui, mode) {
   const footer = el("footer");
   if (brand.sampleNote) footer.append(el("p", "fineprint", brand.sampleNote));
+  const website = placeLink(brand, ui);
+  if (website) footer.append(website);
 
   if (brand.showEntrySwitch) {
     const nav = el("nav", "switch");
@@ -437,9 +475,21 @@ function renderFooter(brand, ui, mode) {
     nav.append(switchLink(brand, ui.billCard || "Bill", "review", mode));
     footer.append(nav);
     footer.append(printLink(brand, ui));
+    footer.append(activityLink(ui));
   }
 
   return footer.childNodes.length ? footer : null;
+}
+
+function placeLink(brand, ui) {
+  if (!brand.id || !/^[a-z0-9-]+$/.test(brand.id)) return null;
+  const lang = document.documentElement.lang || brand.baseLang || "de";
+  const base = brand.baseLang || "de";
+  const row = el("p", "demo-tools");
+  const link = el("a", "", ui.publicSite || (lang === "en" ? "Website" : "Webseite"));
+  link.href = lang === base ? `places/${brand.id}/` : `places/${brand.id}/${lang}/`;
+  row.append(link);
+  return row;
 }
 
 function switchLink(brand, label, mode, current) {
@@ -462,6 +512,14 @@ function printLink(brand, ui) {
   next.delete("entry");
   next.delete("at");
   link.href = `?${next.toString()}`;
+  row.append(link);
+  return row;
+}
+
+function activityLink(ui) {
+  const row = el("p", "demo-tools");
+  const link = el("a", "", ui.activity || "Aktivität");
+  link.href = `/analytics?brand=${encodeURIComponent(brandId)}`;
   row.append(link);
   return row;
 }
@@ -1018,6 +1076,7 @@ function diningButton(action, tone) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
   }
+  link.setAttribute("data-track", action.id || "link");
   const text = el("span");
   text.append(el("strong", "", action.label || ""));
   if (action.hint) text.append(el("small", "", action.hint));
@@ -1033,7 +1092,71 @@ function textLink(action, className) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
   }
+  link.setAttribute("data-track", action.id || "link");
   return link;
+}
+
+function watchPage(brand, mode, lang) {
+  recordEvent(brand, mode, lang, "scan", "");
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[data-track]");
+    if (!link) return;
+    recordEvent(brand, mode, lang, "click", link.getAttribute("data-track") || "");
+  });
+}
+
+function recordEvent(brand, mode, lang, kind, target) {
+  try {
+    const payload = JSON.stringify({
+      brand: brand.id,
+      entry: mode,
+      kind,
+      target,
+      lang: String(lang || "").slice(0, 2),
+      device: deviceKind(),
+      visitor: visitorId(),
+    });
+    const url = eventEndpoint();
+    const blob = new Blob([payload], { type: "application/json" });
+    if (url === "/api/events" && navigator.sendBeacon && navigator.sendBeacon(url, blob)) return;
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      keepalive: true,
+      mode: "cors",
+    }).catch(() => {});
+  } catch (error) {
+    /* The page stays usable when analytics is down. */
+  }
+}
+
+function eventEndpoint() {
+  const host = location.hostname;
+  const local = host === "localhost" || host === "127.0.0.1";
+  if (location.protocol === "http:" && local && location.port === "8080") return "/api/events";
+  return "http://127.0.0.1:8080/api/events";
+}
+
+function deviceKind() {
+  const requested = params.get("device");
+  if (requested === "phone" || requested === "desk") return requested;
+  return window.matchMedia("(pointer: coarse)").matches ? "phone" : "desk";
+}
+
+function visitorId() {
+  const requested = params.get("visitor");
+  if (requested && /^[A-Za-z0-9-]{8,64}$/.test(requested)) return requested;
+  const key = "qr-visitor";
+  try {
+    const existing = localStorage.getItem(key);
+    if (existing) return existing;
+    const created = crypto.randomUUID();
+    localStorage.setItem(key, created);
+    return created;
+  } catch (error) {
+    return "anonymous";
+  }
 }
 
 function findAction(brand, id) {

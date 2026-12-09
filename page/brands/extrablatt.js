@@ -12,6 +12,21 @@ window.BRAND = {
   slogan: "Das gewisse Extra.",
   place: "Siegen",
   address: "Bahnhofstraße 4, 57072 Siegen",
+
+  profile: {
+    index: false,
+    schemaType: "CafeOrCoffeeShop",
+    priceRange: "€€",
+    telephone: "+4927170305669",
+    servesCuisine: ["Café"],
+    description: "Café in der Bahnhofstraße in Siegen. Frühstück, Tageskarte und Bar, mit Kinderecke, WLAN und barrierefreiem Zugang.",
+    address: {
+      streetAddress: "Bahnhofstraße 4",
+      postalCode: "57072",
+      addressLocality: "Siegen",
+      addressCountry: "DE",
+    },
+  },
   directionsUrl:
     "https://www.google.com/maps/search/?api=1&query=Cafe%20Extrablatt%20Bahnhofstra%C3%9Fe%204%2C%2057072%20Siegen",
 
@@ -28,14 +43,13 @@ window.BRAND = {
     accentStrong: "#c81018",
   },
 
-  // Replace review.href with the direct link from Google Business Profile
-  // (Profil → Rezensionen → Mehr Rezensionen erhalten). A click is not a review.
+  // A click opens Google's review box. It is not a published review.
   actions: [
     {
       id: "review",
       label: "Google-Bewertung schreiben",
-      hint: "Öffnet den Google-Eintrag",
-      href: "https://www.google.com/maps/search/?api=1&query=Cafe%20Extrablatt%20Bahnhofstra%C3%9Fe%204%2C%2057072%20Siegen",
+      hint: "Öffnet die Bewertung",
+      href: "https://search.google.com/local/writereview?placeid=ChIJk75D75IcvEcR0smznpznyzU",
     },
     {
       id: "reserve",
@@ -196,6 +210,11 @@ window.BRAND = {
     en: {
       about:
         "On Bahnhofstraße since 2013. Breakfast, the daily menu and a bar, with a play corner, Wi-Fi and step-free access.",
+      profile: {
+        servesCuisine: ["Café"],
+        description:
+          "A café on Bahnhofstraße in Siegen. Breakfast, the daily menu and a bar, with a play corner, Wi-Fi and step-free access.",
+      },
       menuLead: 1,
       sampleNote:
         "Sample page. The menus open PDFs from cafe-extrablatt.de. This is not the restaurant’s official site.",
@@ -204,7 +223,7 @@ window.BRAND = {
         text: "A Google review helps other guests. It’s voluntary.",
       },
       actions: {
-        review: { label: "Write a Google review", hint: "Opens the Google listing" },
+        review: { label: "Write a Google review", hint: "Opens the review" },
         reserve: { label: "Reserve a table", hint: "Breakfast and evening" },
         call: { label: "Call", hint: "0271 70305669" },
       },

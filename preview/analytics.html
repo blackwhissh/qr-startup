@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Analytics</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f5f7;
+        --surface: #fff;
+        --ink: #16181d;
+        --muted: #667085;
+        --faint: #98a2b3;
+        --line: #e6e8ee;
+        --accent: #1d4ed8;
+        --accent-soft: #eef3ff;
+        --up: #067647;
+        --up-bg: #ecfdf3;
+        --down: #b42318;
+        --down-bg: #fef3f2;
+        --star: #b54708;
+        --sidebar: #12141a;
+        --side-muted: #9aa3af;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body { font-family: "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); font-size: 13px; }
+      button, select, input { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100vh; }
+      .side { background: var(--sidebar); color: white; display: flex; flex-direction: column; padding: 18px 12px 14px; }
+      .mark { display: flex; gap: 10px; align-items: center; padding: 0 8px 16px; }
+      .mark i { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; font-style: normal; font-weight: 650; }
+      .mark b { display: block; font-size: 14px; }
+      .mark span, .nav-label, .side-foot { color: var(--side-muted); }
+      .mark span { font-size: 12px; }
+      .nav-label { margin: 12px 10px 6px; font-size: 11px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+      nav button { width: 100%; text-align: left; border: 0; background: transparent; color: var(--side-muted); border-radius: 8px; padding: 8px 10px; }
+      nav button[aria-current="page"] { background: rgba(255,255,255,0.08); color: white; }
+      nav button:hover { color: white; }
+      .side-foot { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid rgba(255,255,255,0.08); font-size: 12px; }
+      .workspace { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+      .top { background: var(--surface); border-bottom: 1px solid var(--line); padding: 12px 22px; display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; }
+      .top-meta { display: flex; flex-direction: column; gap: 2px; }
+      .top-meta strong { font-size: 14px; }
+      .top-meta span, .sub { color: var(--muted); }
+      select, .search { background: white; border: 1px solid var(--line); border-radius: 8px; min-height: 34px; padding: 6px 10px; }
+      .segment, .filters { display: flex; gap: 4px; flex-wrap: wrap; }
+      .segment { background: var(--bg); border-radius: 9px; padding: 3px; }
+      .segment button, .filters button, .ghost { border: 0; background: transparent; border-radius: 7px; padding: 6px 10px; color: var(--muted); }
+      .filters button, .ghost { border: 1px solid var(--line); background: white; }
+      .segment button[aria-checked="true"], .filters button[aria-pressed="true"] { background: white; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+      .filters button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: #c7d7fe; }
+      .main { overflow: auto; padding: 20px 22px 36px; }
+      h1 { font-size: 22px; line-height: 1.2; margin: 0; letter-spacing: -0.03em; }
+      h2 { font-size: 14px; margin: 0 0 12px; }
+      .page-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-end; margin-bottom: 14px; }
+      .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+      .kpi, .panel, .review { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+      .kpi { text-align: left; padding: 12px 14px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; position: relative; min-height: 128px; }
+      .kpi[aria-pressed="true"] { border-color: #b9ccfb; background: var(--accent-soft); }
+      .kpi em { font-style: normal; color: var(--muted); font-size: 12px; font-weight: 650; }
+      .kpi strong { font-size: 26px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+      .kpi small, .hint { color: var(--muted); font-size: 12px; line-height: 1.35; max-width: calc(100% - 8px); }
+      .kpi .rowline { display: flex; gap: 6px; align-items: center; }
+      .kpi .spark { position: absolute; top: 36px; right: 12px; }
+      .delta { display: inline-flex; border-radius: 999px; padding: 1px 6px; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+      .up { color: var(--up); background: var(--up-bg); }
+      .down { color: var(--down); background: var(--down-bg); }
+      .flat { color: var(--muted); background: var(--bg); }
+      .panel { padding: 14px 14px 10px; min-width: 0; }
+      .grid-2 { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.8fr); gap: 10px; margin-top: 10px; }
+      .grid-3 { display: grid; grid-template-columns: 1.2fr 0.8fr 0.9fr; gap: 10px; margin-top: 10px; }
+      .legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+      .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 99px; margin-right: 6px; }
+      svg.chart { width: 100%; height: auto; display: block; }
+      .chart-wrap { position: relative; }
+      .tip { position: absolute; z-index: 2; pointer-events: none; background: #16181d; color: white; border-radius: 8px; padding: 8px 10px; font-size: 12px; min-width: 140px; display: none; }
+      .tip b { display: block; margin-bottom: 4px; font-weight: 650; }
+      .bars { display: flex; flex-direction: column; gap: 8px; }
+      .bar-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+      .track { height: 7px; background: #eef0f3; border-radius: 99px; overflow: hidden; }
+      .track span { display: block; height: 100%; background: var(--accent); }
+      .notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+      .notes li { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+      .notes li:last-child { border: 0; padding: 0; }
+      .notes strong { display: block; margin-bottom: 2px; }
+      table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+      th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); }
+      th { color: var(--muted); font-size: 12px; font-weight: 650; }
+      th button { border: 0; background: transparent; padding: 0; color: inherit; font-weight: 650; }
+      .num { text-align: right; }
+      .share { height: 4px; width: 72px; background: #eef0f3; border-radius: 99px; display: inline-block; vertical-align: middle; margin-right: 8px; }
+      .share span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+      .row-btn { border: 0; background: transparent; padding: 0; color: var(--accent); font-weight: 650; }
+      .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+      .reviews { display: flex; flex-direction: column; gap: 8px; }
+      .review { padding: 14px; }
+      .review header { display: flex; justify-content: space-between; gap: 12px; }
+      .stars { color: var(--star); letter-spacing: 1px; }
+      .who { font-weight: 650; }
+      .meta { color: var(--muted); font-size: 12px; }
+      .review p { margin: 8px 0 0; line-height: 1.45; }
+      .reply { margin-top: 10px; background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+      .reply b { display: block; font-size: 12px; margin-bottom: 2px; }
+      .chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 7px; background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 650; }
+      .chip.warn { background: var(--down-bg); color: var(--down); }
+      .chip.ok { background: var(--up-bg); color: var(--up); }
+      .empty { background: white; border: 1px dashed var(--line); border-radius: 12px; padding: 28px; max-width: 560px; }
+      .empty h2 { font-size: 18px; }
+      .empty p { color: var(--muted); line-height: 1.5; }
+      .funnel-step { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-bottom: 8px; }
+      .drop { color: var(--muted); font-size: 12px; margin: 0 0 8px 140px; }
+      @media (max-width: 1100px) {
+        .kpis { grid-template-columns: 1fr 1fr; }
+        .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 800px) {
+        .app { grid-template-columns: 1fr; height: auto; }
+        .side { position: sticky; top: 0; z-index: 3; }
+        nav { display: flex; flex-wrap: wrap; gap: 4px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <div class="mark"><i>A</i><div><b>Analytics</b><span id="side-company">Linden Café</span></div></div>
+        <div class="nav-label">Performance</div>
+        <nav aria-label="Pages">
+          <button type="button" data-page="overview" aria-current="page">Overview</button>
+          <button type="button" data-page="trends">Trends</button>
+          <button type="button" data-page="breakdowns">Breakdowns</button>
+          <button type="button" data-page="funnel">Funnel</button>
+          <button type="button" data-page="journeys">Journeys</button>
+          <button type="button" data-page="results">Results</button>
+          <div class="nav-label">Reputation</div>
+          <button type="button" data-page="reviews">Reviews</button>
+          <div class="nav-label">Now</div>
+          <button type="button" data-page="live">Live</button>
+          <div class="nav-label">Record</div>
+          <button type="button" data-page="activity">Activity</button>
+        </nav>
+        <div class="side-foot">Preview · sample figures</div>
+      </aside>
+      <div class="workspace">
+        <header class="top">
+          <div class="top-meta">
+            <label for="company" class="sub">Company</label>
+            <select id="company">
+              <option value="linden">Linden Café</option>
+              <option value="north">North Bar</option>
+            </select>
+          </div>
+          <div class="top-meta" id="range-label"></div>
+          <div class="segment" role="radiogroup" aria-label="Date range" id="ranges">
+            <button type="button" role="radio" data-range="7">7 days</button>
+            <button type="button" role="radio" data-range="28" aria-checked="true">28 days</button>
+            <button type="button" role="radio" data-range="90">90 days</button>
+          </div>
+        </header>
+        <main class="main" id="main"></main>
+      </div>
+    </div>
+    <script>
+      const state = { page: "overview", company: "linden", range: 28, metric: "scans", dimension: "Placement", filter: null, stars: 0, reply: "any", query: "", sort: "newest", kind: "all", tableSort: "scans", tableDir: "desc" };
+      const metrics = [
+        ["scans", "Scans", "Page opens. Not a guest and not a review."],
+        ["visitors", "Estimated visitors", "Distinct actors on scans in this range."],
+        ["clicks", "Clicks", "Destination clicks after the page opened."],
+        ["clickRate", "Click rate", "Clicks divided by scans."],
+        ["reviewClicks", "Review clicks", "Guest-page clicks that open Google. Not a published review."],
+        ["reviewRate", "Review rate", "Review clicks divided by scans."]
+      ];
+      const reviews = [
+        { stars: 5, name: "Marta K.", at: "29 Nov", lang: "German", text: "Breakfast was calm and the cake was excellent. We will come back on Saturday.", reply: "Thank you, Marta. Saturday mornings are the best time for that cake.", replied: true, replyHours: 2 },
+        { stars: 4, name: "Jonas P.", at: "28 Nov", lang: "German", text: "Good coffee. The table by the window was a little tight.", reply: "", replied: false, waitingDays: 2 },
+        { stars: 5, name: "Nino B.", at: "27 Nov", lang: "English", text: "Staff remembered our usual order. That is rare.", reply: "Glad we did. See you next week.", replied: true, replyHours: 0.5 },
+        { stars: 2, name: "Luka S.", at: "26 Nov", lang: "English", text: "Waited twenty minutes for two coffees at noon. Food was fine after that.", reply: "", replied: false, waitingDays: 4 },
+        { stars: 5, name: "Anonymous", at: "24 Nov", lang: "—", text: "", reply: "Thank you for the five stars.", replied: true, replyHours: 26 },
+        { stars: 3, name: "Elena V.", at: "22 Nov", lang: "German", text: "Nice room, uneven service between lunch and dinner.", reply: "", replied: false, waitingDays: 8 },
+        { stars: 4, name: "David H.", at: "18 Nov", lang: "English", text: "The fish plate was the best thing we ordered.", reply: "The kitchen will be glad to hear that.", replied: true, replyHours: 5 },
+        { stars: 1, name: "Anonymous", at: "12 Nov", lang: "German", text: "Cold food and no one checked on the table.", reply: "", replied: false, waitingDays: 18 }
+      ];
+      const activity = [
+        ["29 Nov, 20:14", "Click", "Receipt", "Google review", "Phone", "German"],
+        ["29 Nov, 19:02", "Scan", "Table card", "—", "Phone", "German"],
+        ["29 Nov, 18:41", "Click", "Table card", "Reservation", "Phone", "English"],
+        ["29 Nov, 14:16", "Click", "Receipt", "Call", "Computer", "German"],
+        ["29 Nov, 13:05", "Scan", "Receipt", "—", "Phone", "German"],
+        ["28 Nov, 21:18", "Click", "Table card", "Directions", "Phone", "English"],
+        ["28 Nov, 12:44", "Click", "Receipt", "Menu", "Computer", "German"],
+        ["28 Nov, 11:09", "Scan", "Table card", "—", "Phone", "German"]
+      ];
+      const num = new Intl.NumberFormat("en");
+      const dayFmt = new Intl.DateTimeFormat("en", { day: "numeric", month: "short" });
+      const fullFmt = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" });
+
+      function series(count) {
+        const rows = [];
+        const end = new Date(2026, 10, 29);
+        for (let i = count - 1; i >= 0; i -= 1) {
+          const date = new Date(end);
+          date.setDate(end.getDate() - i);
+          const weekend = [0, 5, 6].includes(date.getDay());
+          const scans = (weekend ? 104 : 54) + ((count - i) % 6);
+          rows.push({ date, scans, prev: Math.round(scans * (weekend ? 0.8 : 0.9)) });
+        }
+        return rows;
+      }
+      function model() {
+        const rows = series(state.range);
+        const share = state.filter ? state.filter.share : 1;
+        const scans = Math.round(rows.reduce((sum, row) => sum + row.scans, 0) * share);
+        const prevScans = Math.round(rows.reduce((sum, row) => sum + row.prev, 0) * share);
+        const clicks = Math.round(scans * 0.22);
+        const prevClicks = Math.round(prevScans * 0.2);
+        const reviewClicks = Math.round(clicks * 0.305);
+        const prevReviewClicks = Math.round(prevClicks * 0.24);
+        return {
+          rows: rows.map((row) => ({ ...row, scans: Math.round(row.scans * share), prev: Math.round(row.prev * share) })),
+          scans, prevScans, clicks, prevClicks, reviewClicks, prevReviewClicks,
+          visitors: Math.round(scans * 0.55), prevVisitors: Math.round(prevScans * 0.55),
+          clickRate: scans ? clicks / scans : 0, prevClickRate: prevScans ? prevClicks / prevScans : 0,
+          reviewRate: scans ? reviewClicks / scans : 0, prevReviewRate: prevScans ? prevReviewClicks / prevScans : 0
+        };
+      }
+      function pct(part, whole) { return whole ? ((part / whole) * 100).toFixed(1) + "%" : "0.0%"; }
+      function moved(current, previous) {
+        if (!previous) return { text: "New", tone: "flat", abs: "" };
+        const value = Math.round(((current - previous) / previous) * 100);
+        const abs = current - previous;
+        const absText = (abs > 0 ? "+" : "") + (Math.abs(abs) >= 10 ? num.format(Math.round(abs)) : abs.toFixed(1));
+        if (!value) return { text: "0%", tone: "flat", abs: absText };
+        return { text: (value > 0 ? "↑ " : "↓ ") + Math.abs(value) + "%", tone: value > 0 ? "up" : "down", abs: absText };
+      }
+      function pair(data, id) {
+        return {
+          scans: [data.scans, data.prevScans, false],
+          visitors: [data.visitors, data.prevVisitors, false],
+          clicks: [data.clicks, data.prevClicks, false],
+          clickRate: [data.clickRate * 100, data.prevClickRate * 100, true],
+          reviewClicks: [data.reviewClicks, data.prevReviewClicks, false],
+          reviewRate: [data.reviewRate * 100, data.prevReviewRate * 100, true]
+        }[id];
+      }
+      function formatMetric(value, rate) { return rate ? value.toFixed(1) + "%" : num.format(Math.round(value)); }
+      function chartRows(data) {
+        return data.rows.map((row) => {
+          if (state.metric === "clickRate") return { ...row, scans: 22, prev: 20 };
+          if (state.metric === "reviewRate") return { ...row, scans: 6.7, prev: 4.8 };
+          const factor = { scans: 1, visitors: 0.55, clicks: 0.22, reviewClicks: 0.067 }[state.metric];
+          return { ...row, scans: +(row.scans * factor).toFixed(1), prev: +(row.prev * factor).toFixed(1) };
+        });
+      }
+      function spark(values) {
+        const max = Math.max(...values, 1);
+        const min = Math.min(...values, 0);
+        const step = 72 / Math.max(1, values.length - 1);
+        const points = values.map((value, index) => `${(index * step).toFixed(1)},${(26 - ((value - min) / (max - min || 1)) * 22).toFixed(1)}`).join(" ");
+        return `<svg class="spark" viewBox="0 0 72 28" width="72" height="28" aria-hidden="true"><polyline points="${points}" fill="none" stroke="#1d4ed8" stroke-width="1.6"/></svg>`;
+      }
+      function lineChart(rows, names) {
+        window.lastPoints = rows;
+        window.seriesNames = names || (rows[0].other == null
+          ? { now: "This period", prev: "Previous" }
+          : { now: "Phone", prev: "Phone, previous", other: "Computer" });
+        const width = 720;
+        const height = 230;
+        const pad = { l: 40, r: 12, t: 16, b: 28 };
+        const max = Math.max(1, ...rows.map((row) => Math.max(row.scans, row.prev, row.other || 0)));
+        const x = (index) => pad.l + (index * (width - pad.l - pad.r)) / Math.max(1, rows.length - 1);
+        const y = (value) => pad.t + (1 - value / max) * (height - pad.t - pad.b);
+        const path = (prop) => rows.map((row, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(row[prop]).toFixed(1)}`).join(" ");
+        const step = Math.ceil(rows.length / 6);
+        const rate = state.metric.endsWith("Rate") && rows[0].other == null;
+        const label = (value) => rate ? value.toFixed(0) + "%" : num.format(Math.round(value));
+        const extra = rows[0].other == null ? "" : `<path d="${path("other")}" fill="none" stroke="#0f766e" stroke-width="2"/>`;
+        const hits = rows.map((row, index) => `<rect data-i="${index}" x="${(x(index) - 8).toFixed(1)}" y="${pad.t}" width="16" height="${height - pad.t - pad.b}" fill="transparent"></rect>`).join("");
+        return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Trend">
+          ${[0, 0.5, 1].map((part) => `<line x1="${pad.l}" y1="${y(max * part)}" x2="${width - pad.r}" y2="${y(max * part)}" stroke="#eef0f3"/><text x="2" y="${y(max * part) + 4}" fill="#667085" font-size="11">${label(max * part)}</text>`).join("")}
+          <path d="${path("prev")}" fill="none" stroke="#c5cad3" stroke-width="2"/>
+          <path d="${path("scans")}" fill="none" stroke="#1d4ed8" stroke-width="2.4"/>
+          ${extra}
+          ${rows.filter((_, index) => index % step === 0).map((row) => `<text x="${x(rows.indexOf(row)).toFixed(1)}" y="${height - 6}" text-anchor="middle" fill="#667085" font-size="11">${dayFmt.format(row.date)}</text>`).join("")}
+          ${hits}
+        </svg>`;
+      }
+      function hBars(items) {
+        const max = Math.max(1, ...items.map((item) => item.value));
+        return `<div class="bars">${items.map((item) => `<div class="bar-row"><span>${item.name}</span><div class="track"><span style="width:${Math.max(3, (item.value / max) * 100)}%"></span></div><b>${item.label}</b></div>`).join("")}</div>`;
+      }
+      function hours(data) {
+        const shape = [4, 6, 9, 12, 15, 18, 14, 10, 8, 9, 13, 16, 12, 7, 4];
+        const total = shape.reduce((sum, value) => sum + value, 0);
+        return shape.map((weight, index) => ({ name: String(8 + index).padStart(2, "0") + ":00", value: Math.round(data.scans * weight / total) }));
+      }
+      function weekdays(data) {
+        const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        const buckets = names.map((name) => ({ name, scans: 0 }));
+        data.rows.forEach((row) => { buckets[(row.date.getDay() + 6) % 7].scans += row.scans; });
+        return buckets;
+      }
+      function kpi(data, id, label, hint) {
+        const [current, previous, rate] = pair(data, id);
+        const delta = moved(current, previous);
+        const points = chartRows({ ...data, rows: data.rows }).map((row) => state.metric === id || true ? (id === "scans" ? row.scans : row.scans) : 0);
+        const values = data.rows.map((row) => {
+          if (id === "clickRate") return 22;
+          if (id === "reviewRate") return 6.7;
+          const factor = { scans: 1, visitors: 0.55, clicks: 0.22, reviewClicks: 0.067 }[id];
+          return row.scans * factor;
+        });
+        return `<button class="kpi" type="button" data-metric="${id}" aria-pressed="${state.metric === id}"><em>${label}</em><strong>${formatMetric(current, rate)}</strong><span class="rowline"><span class="delta ${delta.tone}">${delta.text}</span><span class="hint">${delta.abs} vs previous</span></span><small>${hint}</small>${spark(values)}</button>`;
+      }
+      function filteredReviews() {
+        return reviews.filter((review) => {
+          if (state.stars && review.stars !== state.stars) return false;
+          if (state.reply === "needs" && review.replied) return false;
+          if (state.reply === "replied" && !review.replied) return false;
+          return (review.name + " " + review.text).toLowerCase().includes(state.query.trim().toLowerCase());
+        }).sort((a, b) => state.sort === "highest" ? b.stars - a.stars : state.sort === "lowest" ? a.stars - b.stars : 0);
+      }
+      function stars(count) { return "★★★★★".slice(0, count) + "☆☆☆☆☆".slice(count); }
+      function breakdown(data) {
+        const tableScans = Math.round(data.scans * 0.625);
+        const groups = {
+          Placement: [
+            ["Table card", tableScans, Math.round(data.visitors * 0.66), Math.round(data.clicks * 0.54), 0.625],
+            ["Receipt", data.scans - tableScans, data.visitors - Math.round(data.visitors * 0.66), data.clicks - Math.round(data.clicks * 0.54), 0.375]
+          ],
+          Device: [
+            ["Phone", Math.round(data.scans * 0.78), Math.round(data.visitors * 0.8), Math.round(data.clicks * 0.7), 0.78],
+            ["Computer", data.scans - Math.round(data.scans * 0.78), data.visitors - Math.round(data.visitors * 0.8), data.clicks - Math.round(data.clicks * 0.7), 0.22]
+          ],
+          Language: [
+            ["German", Math.round(data.scans * 0.81), Math.round(data.visitors * 0.81), Math.round(data.clicks * 0.81), 0],
+            ["English", data.scans - Math.round(data.scans * 0.81), data.visitors - Math.round(data.visitors * 0.81), data.clicks - Math.round(data.clicks * 0.81), 0]
+          ],
+          Target: [
+            ["Google review", 0, 0, data.reviewClicks, 0],
+            ["Reservation", 0, 0, Math.round((data.clicks - data.reviewClicks) * 0.4), 0],
+            ["Call", 0, 0, Math.round((data.clicks - data.reviewClicks) * 0.28), 0],
+            ["Directions", 0, 0, data.clicks - data.reviewClicks - Math.round((data.clicks - data.reviewClicks) * 0.68), 0]
+          ]
+        };
+        const index = { name: 0, scans: 1, visitors: 2, clicks: 3 }[state.tableSort];
+        return groups[state.dimension].slice().sort((a, b) => state.tableDir === "asc" ? a[index] - b[index] || a[0].localeCompare(b[0]) : b[index] - a[index] || a[0].localeCompare(b[0]));
+      }
+
+      function pageOverview(data) {
+        const clicked = Math.round(data.visitors * 0.3);
+        const reviewed = Math.round(data.visitors * 0.105);
+        const rows = chartRows(data);
+        const days = weekdays(data);
+        const google = state.company === "linden" ? `${kpiCard("New Google reviews", "8", moved(8, 6), "Published reviews in this range.")}${kpiCard("Average stars", "3.6", moved(3.6, 3.9), "Average of Google reviews in this range.")}` : "";
+        return `${head("Overview", "Daily figures. Totals are above the chart.")}
+          <div class="kpis">${metrics.map(([id, label, hint]) => kpi(data, id, label, hint)).join("")}${google}</div>
+          <section class="panel" style="margin-top:10px">
+            <h2>${metrics.find((item) => item[0] === state.metric)[1]} per day</h2>
+            <div class="legend"><span><i style="background:#1d4ed8"></i>This period</span><span><i style="background:#c5cad3"></i>Previous period</span></div>
+            <div class="chart-wrap">${lineChart(rows)}<div class="tip" id="tip"></div></div>
+          </section>
+          <div class="grid-3">
+            <section class="panel"><h2>Funnel</h2>
+              ${funnelSteps([["Scan", data.visitors], ["Any click", clicked], ["Review click", reviewed]])}
+            </section>
+            <section class="panel"><h2>What changed</h2><ul class="notes">
+              <li><strong>Review clicks are the largest move</strong>${moved(data.reviewClicks, data.prevReviewClicks).text} versus the previous window. These are clicks, not published reviews.</li>
+              <li><strong>Receipt converts better than the table card</strong>Receipt click rate is ${pct(data.clicks - Math.round(data.clicks * 0.54), data.scans - Math.round(data.scans * 0.625))}. Table card is ${pct(Math.round(data.clicks * 0.54), Math.round(data.scans * 0.625))}.</li>
+              <li><strong>Most people leave after the scan</strong>${pct(data.visitors - clicked, data.visitors)} of estimated visitors do not click.</li>
+            </ul></section>
+            <section class="panel"><h2>Weekday</h2>${hBars(days.map((item) => ({ name: item.name, value: item.scans, label: num.format(item.scans) })))}</section>
+          </div>
+          <div class="grid-2">
+            <section class="panel"><h2>Hour of day</h2>${hBars(hours(data).map((item) => ({ name: item.name, value: item.value, label: num.format(item.value) })))}</section>
+            <section class="panel"><h2>Top targets</h2>${hBars([
+              ["Google review", data.reviewClicks],
+              ["Reservation", Math.round((data.clicks - data.reviewClicks) * 0.4)],
+              ["Call", Math.round((data.clicks - data.reviewClicks) * 0.28)],
+              ["Directions", Math.round((data.clicks - data.reviewClicks) * 0.18)]
+            ].map(([name, value]) => ({ name, value, label: num.format(value) + " · " + pct(value, data.clicks) })))}</section>
+          </div>`;
+      }
+      function kpiCard(label, value, delta, hint) {
+        return `<article class="kpi"><em>${label}</em><strong>${value}</strong><span class="rowline"><span class="delta ${delta.tone}">${delta.text}</span></span><small>${hint}</small></article>`;
+      }
+      function funnelSteps(steps) {
+        return steps.map((step, index) => {
+          const previous = index ? steps[index - 1][1] : step[1];
+          const drop = index ? `<div class="drop">${pct(step[1], previous)} continued from the previous step · ${pct(previous - step[1], previous)} left</div>` : "";
+          return `${drop}<div class="funnel-step"><b>${step[0]}</b><div class="track"><span style="width:${pct(step[1], steps[0][1])}"></span></div><span>${num.format(step[1])} · ${pct(step[1], steps[0][1])}</span></div>`;
+        }).join("");
+      }
+      function pageTrends(data) {
+        const rows = chartRows(data).map((row) => ({ ...row, other: +(row.scans * 0.22).toFixed(1), scans: +(row.scans * 0.78).toFixed(1), prev: +(row.prev * 0.78).toFixed(1) }));
+        return `${head("Trends", "Phone against computer. Grey is the phone line in the previous period.")}
+          <div class="segment" style="margin-bottom:12px">${metrics.map(([id, label]) => `<button type="button" data-metric="${id}" aria-checked="${state.metric === id}">${label}</button>`).join("")}</div>
+          <section class="panel"><h2>${metrics.find((item) => item[0] === state.metric)[1]} by device</h2>
+            <div class="legend"><span><i style="background:#1d4ed8"></i>Phone</span><span><i style="background:#0f766e"></i>Computer</span><span><i style="background:#c5cad3"></i>Phone, previous</span></div>
+            <div class="chart-wrap">${lineChart(rows)}<div class="tip" id="tip"></div></div>
+          </section>`;
+      }
+      function pageBreakdowns(data) {
+        const rows = breakdown(data);
+        const max = Math.max(...rows.map((row) => row[1] || row[3]));
+        const header = (id, label) => `<th class="${id === "name" ? "" : "num"}"><button type="button" data-sort="${id}">${label}${state.tableSort === id ? (state.tableDir === "desc" ? " ↓" : " ↑") : ""}</button></th>`;
+        return `${head("Breakdowns", state.filter ? "Filtered to " + state.filter.label + "." : "A placement or device row filters the other performance pages.")}
+          ${state.filter ? `<button class="ghost" type="button" id="clear" style="margin-bottom:10px">Clear filter</button>` : ""}
+          <div class="segment" style="margin-bottom:12px">${["Placement", "Device", "Language", "Target"].map((name) => `<button type="button" data-dimension="${name}" aria-checked="${state.dimension === name}">${name}</button>`).join("")}</div>
+          <section class="panel"><table><thead><tr>${header("name", "Name")}${header("scans", "Scans")}${header("visitors", "Visitors")}${header("clicks", "Clicks")}<th class="num">Click rate</th><th class="num">Share</th></tr></thead>
+          <tbody>${rows.map((row) => `<tr><th>${row[4] && !state.filter ? `<button class="row-btn" type="button" data-share="${row[4]}" data-label="${row[0]}">${row[0]}</button>` : row[0]}</th><td class="num">${row[1] ? num.format(row[1]) : "—"}</td><td class="num">${row[2] ? num.format(row[2]) : "—"}</td><td class="num">${num.format(row[3])}</td><td class="num">${row[1] ? pct(row[3], row[1]) : "—"}</td><td class="num"><span class="share"><span style="width:${((row[1] || row[3]) / max) * 100}%"></span></span>${pct(row[1] || row[3], data.scans || data.clicks)}</td></tr>`).join("")}</tbody></table></section>`;
+      }
+      function pageFunnel(data) {
+        const steps = [["Scan", data.visitors], ["Any click", Math.round(data.visitors * 0.3)], ["Review click", Math.round(data.visitors * 0.105)]];
+        return `${head("Funnel", "Closed funnel. A later click counts only after a scan by the same actor.")}
+          <div class="grid-2"><section class="panel"><h2>Steps</h2>${funnelSteps(steps)}</section>
+          <section class="panel"><h2>Same funnel by device</h2><table><thead><tr><th>Device</th><th class="num">Scan</th><th class="num">Any click</th><th class="num">Review click</th><th class="num">Review rate</th></tr></thead><tbody>
+            <tr><th>Phone</th><td class="num">${num.format(Math.round(data.visitors * 0.78))}</td><td class="num">${num.format(Math.round(data.visitors * 0.21))}</td><td class="num">${num.format(Math.round(data.visitors * 0.08))}</td><td class="num">${pct(0.08, 0.78)}</td></tr>
+            <tr><th>Computer</th><td class="num">${num.format(data.visitors - Math.round(data.visitors * 0.78))}</td><td class="num">${num.format(Math.round(data.visitors * 0.09))}</td><td class="num">${num.format(Math.round(data.visitors * 0.025))}</td><td class="num">${pct(0.025, 0.22)}</td></tr>
+          </tbody></table></section></div>`;
+      }
+      function pageReviews() {
+        if (state.company !== "linden") return `${head("Reviews")}<div class="empty"><h2>Google is not connected</h2><p>Connect a manager of the verified Google location for North Bar. A missing connection is not shown as a zero-star rating.</p></div>`;
+        const rows = filteredReviews();
+        const average = rows.length ? (rows.reduce((sum, review) => sum + review.stars, 0) / rows.length).toFixed(1) : "—";
+        const unanswered = rows.filter((review) => !review.replied).length;
+        const counts = [1, 2, 3, 4, 5].map((star) => rows.filter((review) => review.stars === star).length);
+        return `${head("Reviews", "Lifetime on Google: 4.7 stars from 326 reviews. The cards follow the filters.")}
+          <div class="kpis">
+            ${kpiCard("New reviews", String(rows.length), moved(rows.length, 6), "Reviews that match the filters.")}
+            ${kpiCard("Average stars", average, moved(Number(average) || 0, 3.9), "Average of the reviews in this list.")}
+            ${kpiCard("Needs a reply", String(unanswered), { text: unanswered ? unanswered + " open" : "None", tone: unanswered ? "down" : "up", abs: "" }, "Oldest has been waiting 18 days.")}
+            ${kpiCard("Median reply", "3.5 hours", { text: "2 hours faster", tone: "up", abs: "" }, "Half of the replies were faster than this. Reviews still waiting are not included.")}
+          </div>
+          <div class="grid-2">
+            <section class="panel"><h2>Star distribution</h2>${hBars([5, 4, 3, 2, 1].map((star) => ({ name: star + " star", value: counts[star - 1], label: String(counts[star - 1]) })))}</section>
+            <section class="panel"><h2>Time to reply</h2>${hBars([
+              { name: "Under 1 hour", value: rows.filter((review) => review.replied && review.replyHours < 1).length, label: String(rows.filter((review) => review.replied && review.replyHours < 1).length) },
+              { name: "Same day", value: rows.filter((review) => review.replied && review.replyHours >= 1 && review.replyHours < 24).length, label: String(rows.filter((review) => review.replied && review.replyHours >= 1 && review.replyHours < 24).length) },
+              { name: "Later", value: rows.filter((review) => review.replied && review.replyHours >= 24).length, label: String(rows.filter((review) => review.replied && review.replyHours >= 24).length) },
+              { name: "Still waiting", value: unanswered, label: String(unanswered) }
+            ])}</section>
+          </div>
+          <div class="tools" style="margin-top:12px">
+            <div class="filters">${[0, 5, 4, 3, 2, 1].map((star) => `<button type="button" data-stars="${star}" aria-pressed="${state.stars === star}">${star ? star + " star" : "All stars"}</button>`).join("")}</div>
+            <div class="filters">${[["any", "Any reply"], ["needs", "Needs reply"], ["replied", "Replied"]].map(([id, label]) => `<button type="button" data-reply="${id}" aria-pressed="${state.reply === id}">${label}</button>`).join("")}</div>
+            <input class="search" id="q" type="search" placeholder="Search name or text" value="${state.query.replace(/"/g, "&quot;")}" />
+            <select id="sort"><option value="newest" ${state.sort === "newest" ? "selected" : ""}>Newest</option><option value="highest" ${state.sort === "highest" ? "selected" : ""}>Highest stars</option><option value="lowest" ${state.sort === "lowest" ? "selected" : ""}>Lowest stars</option></select>
+          </div>
+          <div class="reviews">${rows.map((review) => `<article class="review"><header><div><span class="stars" aria-label="${review.stars} stars">${stars(review.stars)}</span> <span class="who">${review.name}</span> <span class="chip">Google</span> <span class="chip">${review.lang}</span> ${review.replied ? `<span class="chip ok">Replied in ${review.replyHours < 1 ? "30 minutes" : review.replyHours + " hours"}</span>` : `<span class="chip warn">Waiting ${review.waitingDays} days</span>`}</div><span class="meta">${review.at}</span></header><p>${review.text || "Rating only. Google stored no comment."}</p>${review.reply ? `<div class="reply"><b>Reply on Google</b>${review.reply}</div>` : ""}</article>`).join("") || `<div class="empty"><h2>No reviews match</h2><p>Clear a star or reply filter to see the rest of this range.</p></div>`}</div>`;
+      }
+      function pageJourneys(data) {
+        const steps = [
+          ["Left without a click", 0.7],
+          ["Reservation", 0.11],
+          ["Google review", 0.105],
+          ["Menu", 0.04],
+          ["Call", 0.025],
+          ["Directions", 0.02]
+        ];
+        const rows = steps.map(([name, share]) => ({ name, value: Math.round(data.visitors * share), label: num.format(Math.round(data.visitors * share)) + " · " + pct(share, 1) }));
+        return `${head("Journeys", "The first thing an estimated visitor does after the scan. One person is counted once.")}
+          <div class="grid-2">
+            <section class="panel"><h2>First step after the scan</h2>${hBars(rows)}</section>
+            <section class="panel"><h2>Most common two-step paths</h2><table><thead><tr><th>Path</th><th class="num">Visitors</th><th class="num">Share of scans</th></tr></thead><tbody>
+              ${[
+                ["Scan, then leave", 0.7],
+                ["Scan → Reservation", 0.11],
+                ["Scan → Google review", 0.105],
+                ["Scan → Reservation → Google review", 0.03],
+                ["Scan → Menu", 0.04],
+                ["Scan → Call", 0.025]
+              ].map(([name, share]) => `<tr><th>${name}</th><td class="num">${num.format(Math.round(data.visitors * share))}</td><td class="num">${pct(share, 1)}</td></tr>`).join("")}
+            </tbody></table></section>
+          </div>`;
+      }
+      function pageResults(data) {
+        const published = Math.max(1, Math.round(state.range / 28 * 8));
+        const perHundred = data.reviewClicks ? Math.round(published / data.reviewClicks * 100) : 0;
+        const rows = data.rows.map((row, index) => ({
+          date: row.date,
+          scans: Math.max(0, Math.round(row.scans * 0.067)),
+          prev: Math.max(0, Math.round(row.prev * 0.05)),
+          other: index % 4 === 0 ? 1 : 0
+        }));
+        const tableClicks = Math.round(data.reviewClicks * 0.45);
+        return `${head("Results", "Review clicks are someone opening Google. Published reviews are reviews Google stored in the same days. A review is not proof that the click created it.")}
+          <div class="kpis">
+            ${kpiCard("Review clicks", num.format(data.reviewClicks), moved(data.reviewClicks, data.prevReviewClicks), "Guest-page clicks that open Google.")}
+            ${kpiCard("Reviews published", String(published), moved(published, Math.max(1, published - 2)), "New Google reviews in the same range.")}
+            ${kpiCard("Published per 100 clicks", String(perHundred), { text: "Side by side", tone: "flat", abs: "" }, "Compares the two counts. It is not a claim that each click became a review.")}
+            ${kpiCard("Same calendar day", String(Math.max(1, Math.round(published * 0.6))), { text: "Within 24 hours", tone: "flat", abs: "" }, "Published reviews whose day matches a review click. Still not the same person.")}
+          </div>
+          <section class="panel" style="margin-top:10px"><h2>Clicks and published reviews per day</h2>
+            <div class="legend"><span><i style="background:#1d4ed8"></i>Review clicks</span><span><i style="background:#0f766e"></i>Published reviews</span><span><i style="background:#c5cad3"></i>Review clicks, previous period</span></div>
+            <div class="chart-wrap">${lineChart(rows, { now: "Review clicks", prev: "Previous review clicks", other: "Published reviews" })}<div class="tip" id="tip"></div></div>
+          </section>
+          <section class="panel" style="margin-top:10px"><h2>By placement</h2><table><thead><tr><th>Placement</th><th class="num">Review clicks</th><th class="num">Published reviews</th><th class="num">Per 100 clicks</th></tr></thead><tbody>
+            <tr><th>Table card</th><td class="num">${num.format(tableClicks)}</td><td class="num">${Math.round(published * 0.45)}</td><td class="num">${tableClicks ? Math.round(published * 0.45 / tableClicks * 100) : 0}</td></tr>
+            <tr><th>Receipt</th><td class="num">${num.format(data.reviewClicks - tableClicks)}</td><td class="num">${published - Math.round(published * 0.45)}</td><td class="num">${(data.reviewClicks - tableClicks) ? Math.round((published - Math.round(published * 0.45)) / (data.reviewClicks - tableClicks) * 100) : 0}</td></tr>
+          </tbody></table></section>`;
+      }
+      function pageLive() {
+        if (state.company !== "linden") return `${head("Live")}<div class="empty"><h2>No one is on a North Bar page</h2><p>This view is the last 30 minutes, not the selected date range. It fills when a guest opens a North Bar QR.</p></div>`;
+        const minutes = [1, 0, 2, 1, 0, 3, 2, 4, 1, 2, 5, 3];
+        const people = [
+          ["Just now", "Table card", "Phone", "Reading the page"],
+          ["1 minute ago", "Receipt", "Phone", "Opened Google review"],
+          ["4 minutes ago", "Table card", "Phone", "Opened reservation"],
+          ["9 minutes ago", "Receipt", "Computer", "Opened the menu"]
+        ];
+        return `${head("Live", "Guests active in the last 5 minutes, and opens across the last 30. This ignores the date range above.")}
+          <div class="kpis">
+            ${kpiCard("On the page now", "4", { text: "Last 5 minutes", tone: "flat", abs: "" }, "A person counts once until they have been quiet for 5 minutes.")}
+            ${kpiCard("Opens, last 30 min", "24", { text: "↑ 6 vs the previous 30", tone: "up", abs: "" }, "Page opens, not published reviews.")}
+            ${kpiCard("Review clicks", "3", { text: "Last 30 minutes", tone: "flat", abs: "" }, "Opened Google from the guest page.")}
+            ${kpiCard("Other clicks", "5", { text: "Last 30 minutes", tone: "flat", abs: "" }, "Reservation, call, menu, and directions.")}
+          </div>
+          <div class="grid-2">
+            <section class="panel"><h2>Opens in the last 30 minutes</h2>${hBars(minutes.map((value, index) => ({ name: (30 - index * 2) + "m", value, label: String(value) })))}</section>
+            <section class="panel"><h2>Who is here</h2><table><thead><tr><th>Seen</th><th>Placement</th><th>Device</th><th>Last action</th></tr></thead><tbody>
+              ${people.map((row) => `<tr>${row.map((cell, index) => index ? `<td>${cell}</td>` : `<th>${cell}</th>`).join("")}</tr>`).join("")}
+            </tbody></table></section>
+          </div>`;
+      }
+      function pageActivity() {
+        const rows = activity.filter((row) => state.kind === "all" || row[1].toLowerCase() === state.kind);
+        return `${head("Activity", "Guest-page events only. Google reviews stay on the Reviews page.")}
+          <div class="segment" style="margin-bottom:12px">${[["all", "All"], ["scan", "Scans"], ["click", "Clicks"]].map(([id, label]) => `<button type="button" data-kind="${id}" aria-checked="${state.kind === id}">${label}</button>`).join("")}</div>
+          <section class="panel"><table><thead><tr>${["Time", "Event", "Placement", "Target", "Device", "Language"].map((name) => `<th>${name}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell, index) => index ? `<td>${cell}</td>` : `<th>${cell}</th>`).join("")}</tr>`).join("")}</tbody></table></section>`;
+      }
+      function head(title, sub) { return `<div class="page-head"><div><h1>${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ""}</div></div>`; }
+      function render() {
+        const data = model();
+        const names = { linden: "Linden Café", north: "North Bar" };
+        document.querySelector("#side-company").textContent = names[state.company];
+        document.querySelectorAll("[data-page]").forEach((button) => button.getAttribute("data-page") && (button.dataset.page === state.page ? button.setAttribute("aria-current", "page") : button.removeAttribute("aria-current")));
+        document.querySelectorAll("#ranges button").forEach((button) => button.setAttribute("aria-checked", String(Number(button.dataset.range) === state.range)));
+        const start = data.rows[0].date;
+        const end = data.rows[data.rows.length - 1].date;
+        const previousEnd = new Date(start);
+        previousEnd.setDate(start.getDate() - 1);
+        const previousStart = new Date(previousEnd);
+        previousStart.setDate(previousEnd.getDate() - (state.range - 1));
+        document.querySelector("#range-label").innerHTML = state.page === "live"
+          ? `<strong>Right now</strong><span>Last 30 minutes · the date range does not apply</span>`
+          : `<strong>${fullFmt.format(start)} – ${fullFmt.format(end)}</strong><span>Compared with ${fullFmt.format(previousStart)} – ${fullFmt.format(previousEnd)}</span>`;
+        const main = document.querySelector("#main");
+        if (state.company === "north" && !["reviews", "live"].includes(state.page)) {
+          main.innerHTML = `${head(state.page[0].toUpperCase() + state.page.slice(1))}<div class="empty"><h2>No events yet</h2><p>Open a North Bar table card or receipt to record the first scan. The pages stay in place so the first event has somewhere to land.</p></div>`;
+          return;
+        }
+        window.lastPoints = null;
+        const views = { overview: pageOverview, trends: pageTrends, breakdowns: pageBreakdowns, funnel: pageFunnel, journeys: pageJourneys, results: pageResults, reviews: pageReviews, live: pageLive, activity: pageActivity };
+        main.innerHTML = views[state.page](data);
+        main.dataset.points = JSON.stringify((window.lastPoints || []).map((row) => ({ label: dayFmt.format(row.date), now: row.scans, prev: row.prev, other: row.other ?? null })));
+      }
+      document.body.addEventListener("click", (event) => {
+        const sort = event.target.closest("[data-sort]");
+        if (sort) {
+          state.tableDir = state.tableSort === sort.dataset.sort && state.tableDir === "desc" ? "asc" : "desc";
+          state.tableSort = sort.dataset.sort;
+          render();
+          return;
+        }
+        const map = ["page", "range", "metric", "dimension", "stars", "reply", "kind"];
+        map.forEach((key) => {
+          const node = event.target.closest("[data-" + key + "]");
+          if (node) state[key] = key === "range" || key === "stars" ? Number(node.dataset[key]) : node.dataset[key];
+        });
+        const share = event.target.closest("[data-share]");
+        if (share) state.filter = { label: share.dataset.label, share: Number(share.dataset.share) };
+        if (event.target.id === "clear") state.filter = null;
+        if (event.target.closest("[data-page], [data-range], [data-metric], [data-dimension], [data-stars], [data-reply], [data-kind], [data-share], #clear")) render();
+      });
+      document.body.addEventListener("input", (event) => {
+        if (event.target.id !== "q") return;
+        state.query = event.target.value;
+        const caret = event.target.selectionStart;
+        render();
+        const field = document.querySelector("#q");
+        field.focus();
+        field.setSelectionRange(caret, caret);
+      });
+      document.body.addEventListener("change", (event) => {
+        if (event.target.id === "company") { state.company = event.target.value; state.filter = null; render(); }
+        if (event.target.id === "sort") { state.sort = event.target.value; render(); }
+      });
+      document.body.addEventListener("mousemove", (event) => {
+        const hit = event.target.closest("[data-i]");
+        const tip = document.querySelector("#tip");
+        const main = document.querySelector("#main");
+        if (!hit || !tip || !main.dataset.points) { if (tip) tip.style.display = "none"; return; }
+        const point = JSON.parse(main.dataset.points)[Number(hit.dataset.i)];
+        tip.style.display = "block";
+        tip.style.left = Math.min(event.clientX - tip.parentElement.getBoundingClientRect().left + 12, tip.parentElement.clientWidth - 160) + "px";
+        tip.style.top = "12px";
+        const names = window.seriesNames || { now: "This period", prev: "Previous" };
+        const body = `${names.now} ${point.now}<br>${names.prev} ${point.prev}${names.other ? "<br>" + names.other + " " + point.other : ""}`;
+        tip.innerHTML = `<b>${point.label}</b>${body}`;
+      });
+      render();
+    </script>
+  </body>
+</html>

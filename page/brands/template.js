@@ -5,8 +5,9 @@
 // Hours use 24:00 for midnight and 26:00 for 02:00 the next morning.
 // days run from 0 (Sunday) to 6 (Saturday).
 // Set allowTimePreview true while rehearsing, then false for a real card.
-// A review link click is not a completed review. Keep the Google action
-// available to every guest. Do not hide it behind a star rating.
+// The review action uses Google's writereview link so the click opens the
+// review box. A click is not a completed review. Keep it available to every
+// guest. Do not hide it behind a star rating.
 
 window.BRAND = {
   id: "template",
@@ -17,6 +18,24 @@ window.BRAND = {
   place: "Stadt",
   address: "Straße 1, 00000 Stadt",
   directionsUrl: "https://www.google.com/maps/search/?api=1&query=Neuer%20Betrieb",
+
+  // Public page. From the page folder: node build-places.mjs
+  // Set index to true only when this page should appear in search.
+  profile: {
+    index: false,
+    schemaType: "FoodEstablishment",
+    priceRange: "€€",
+    telephone: "+490000000000",
+    servesCuisine: [],
+    description: "Ein Satz für die Suche, mit Ort und dem, was der Betrieb anbietet.",
+    publicAbout: "Ein Satz, den der Gast in zehn Sekunden lesen kann.",
+    address: {
+      streetAddress: "Straße 1",
+      postalCode: "00000",
+      addressLocality: "Stadt",
+      addressCountry: "DE",
+    },
+  },
 
   about: "Ein Satz, den der Gast in zehn Sekunden lesen kann.",
 
@@ -34,8 +53,8 @@ window.BRAND = {
     {
       id: "review",
       label: "Google-Bewertung schreiben",
-      hint: "Öffnet Google",
-      href: "https://www.google.com/maps/search/?api=1&query=Neuer%20Betrieb",
+      hint: "Öffnet die Bewertung",
+      href: "https://search.google.com/local/writereview?placeid=PLACE_ID",
     },
     {
       id: "message",
@@ -121,7 +140,7 @@ window.BRAND = {
         text: "A Google review helps other guests. It’s voluntary.",
       },
       actions: {
-        review: { label: "Write a Google review", hint: "Opens Google" },
+        review: { label: "Write a Google review", hint: "Opens the review" },
         message: { label: "WhatsApp", hint: "Message the team" },
         call: { label: "Call" },
       },

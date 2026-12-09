@@ -13,6 +13,20 @@ window.BRAND = {
   address: "Marktplatz 1",
   directionsUrl: "https://www.google.com/maps/search/?api=1&query=Marktplatz%201",
 
+  profile: {
+    index: false,
+    schemaType: "CafeOrCoffeeShop",
+    priceRange: "€€",
+    telephone: "+492711234567",
+    servesCuisine: ["Café", "Europäisch"],
+    description: "Café und Restaurant am Markt. Kaffee am Morgen, eine kurze Küche am Mittag, Wein am Abend.",
+    publicAbout: "Ein Café und Restaurant mit einer kurzen Karte. Kaffee am Morgen, Küche am Mittag, Wein am Abend.",
+    address: {
+      streetAddress: "Marktplatz 1",
+      addressCountry: "DE",
+    },
+  },
+
   headline: "Ein Tisch für den Mittag und den Abend.",
   lede: "Kaffee am Morgen, eine kurze Küche am Mittag, Wein wenn es dunkel wird.",
   about:
@@ -64,8 +78,8 @@ window.BRAND = {
     {
       id: "review",
       label: "Google-Bewertung schreiben",
-      hint: "Öffnet Google",
-      href: "https://www.google.com/maps/search/?api=1&query=Cafe%20Restaurant%20Marktplatz%201",
+      hint: "Öffnet die Bewertung",
+      href: "https://search.google.com/local/writereview?placeid=ChIJk75D75IcvEcR0smznpznyzU",
     },
     {
       id: "call",
@@ -209,6 +223,7 @@ window.BRAND = {
     billPaper: "Rechnung",
     printAction: "Drucken",
     printBack: "Zur Seite",
+    activity: "Aktivität",
     clockPreview: "Zeitvorschau",
     languageLabel: "Sprache",
     weekdays: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
@@ -222,6 +237,11 @@ window.BRAND = {
       lede: "Coffee in the morning, a short kitchen at midday, wine after dark.",
       about:
         "A café and restaurant with a short menu. For the next business, swap the name, photos, prices, and links in this file.",
+      profile: {
+        servesCuisine: ["Café", "European"],
+        description: "A café and restaurant on the square. Coffee in the morning, a short kitchen at midday, wine after dark.",
+        publicAbout: "A café and restaurant with a short menu. Coffee in the morning, a short kitchen at midday, wine after dark.",
+      },
       heroAlt: "Dining room with set tables",
       highlights: [
         { title: "Market plate", alt: "Plate with bread, salad, and dip" },
@@ -234,7 +254,7 @@ window.BRAND = {
       },
       actions: {
         reserve: { label: "Book a table", hint: "A short call" },
-        review: { label: "Write a Google review", hint: "Opens Google" },
+        review: { label: "Write a Google review", hint: "Opens the review" },
         call: { label: "Call", hint: "0271 1234567" },
       },
       hours: [{ label: "Mon–Thu" }, { label: "Fri & Sat" }, { label: "Sun" }],
@@ -315,6 +335,7 @@ window.BRAND = {
         billPaper: "Bill",
         printAction: "Print",
         printBack: "Back to the page",
+        activity: "Activity",
         clockPreview: "Time preview",
         languageLabel: "Language",
         weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],

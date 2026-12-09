@@ -1,0 +1,10 @@
+User-agent: OAI-SearchBot
+Allow: /places/
+Allow: /business/
+
+User-agent: *
+Allow: /places/
+Allow: /business/
+Disallow: /brands/
+Disallow: /js/
+

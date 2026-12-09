@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Analytics</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;650;700&amp;display=swap" rel="stylesheet" />
+    <meta name="theme-color" content="#171512" />
+    <link rel="stylesheet" href="/desk/desk.css?v=9" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <div class="mark">
+          <img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="36" height="36" />
+          <div><b>Analytics</b><span id="side-company">—</span></div>
+        </div>
+        <div class="nav-label">Performance</div>
+        <nav aria-label="Pages">
+          <button type="button" data-page="overview" aria-current="page">Overview</button>
+          <button type="button" data-page="trends">Trends</button>
+          <button type="button" data-page="breakdowns">Breakdowns</button>
+          <button type="button" data-page="funnel">Funnel</button>
+          <button type="button" data-page="journeys">Journeys</button>
+          <button type="button" data-page="results">Results</button>
+          <div class="nav-label">Reputation</div>
+          <button type="button" data-page="reviews">Reviews</button>
+          <div class="nav-label">Now</div>
+          <button type="button" data-page="live">Live</button>
+          <div class="nav-label">Record</div>
+          <button type="button" data-page="activity">Activity</button>
+        </nav>
+        <div class="side-foot">
+          <a href="/manage">Management</a>
+          <a id="guest" href="/?brand=cafe&amp;entry=menu">Guest page</a>
+        </div>
+      </aside>
+      <div class="workspace">
+        <header class="top">
+          <div class="top-meta">
+            <label for="company">Company</label>
+            <select id="company"></select>
+          </div>
+          <div class="top-meta" id="range-label"></div>
+          <div class="top-actions">
+            <div class="dates">
+              <label>From <input type="date" id="from" /></label>
+              <label>To <input type="date" id="to" /></label>
+            </div>
+            <div class="segment" role="radiogroup" aria-label="Date range" id="ranges">
+              <button type="button" role="radio" data-range="7">7 days</button>
+              <button type="button" role="radio" data-range="28" aria-checked="true">28 days</button>
+              <button type="button" role="radio" data-range="90">90 days</button>
+            </div>
+            <button type="button" class="ghost" id="export-open">Export</button>
+          </div>
+        </header>
+        <div id="filter-bar" class="filter-bar" hidden></div>
+        <main class="main" id="main">
+          <div class="empty"><h2>Loading</h2><p>Fetching the latest figures.</p></div>
+        </main>
+      </div>
+    </div>
+    <dialog id="export-dialog" aria-labelledby="export-title">
+      <form class="export-body" id="export-form">
+        <h2 id="export-title">Export</h2>
+        <p>Choose the dates, the sections, and the file. Activity includes the latest 200 events. Live is the current moment.</p>
+        <fieldset>
+          <legend>Dates</legend>
+          <div class="export-dates">
+            <label>From <input type="date" id="export-from" required /></label>
+            <label>To <input type="date" id="export-to" required /></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Analytics</legend>
+          <div class="export-choices">
+            <label class="wide"><input type="checkbox" id="export-all" checked /> All analytics</label>
+            <label><input type="checkbox" name="section" value="overview" checked disabled /> Overview</label>
+            <label><input type="checkbox" name="section" value="trends" checked disabled /> Trends</label>
+            <label><input type="checkbox" name="section" value="breakdowns" checked disabled /> Breakdowns</label>
+            <label><input type="checkbox" name="section" value="funnel" checked disabled /> Funnel</label>
+            <label><input type="checkbox" name="section" value="journeys" checked disabled /> Journeys</label>
+            <label><input type="checkbox" name="section" value="results" checked disabled /> Results</label>
+            <label><input type="checkbox" name="section" value="reviews" checked disabled /> Reviews</label>
+            <label><input type="checkbox" name="section" value="live" checked disabled /> Live</label>
+            <label><input type="checkbox" name="section" value="activity" checked disabled /> Activity</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>File</legend>
+          <div class="export-choices">
+            <label><input type="radio" name="format" value="pdf" checked /> PDF</label>
+            <label><input type="radio" name="format" value="xlsx" /> Excel</label>
+          </div>
+        </fieldset>
+        <p class="export-error" id="export-error" hidden></p>
+        <div class="export-actions">
+          <button type="button" class="ghost" id="export-cancel">Cancel</button>
+          <button type="submit" class="go" id="export-go">Download</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="/desk/desk.js?v=11"></script>
+  </body>
+</html>

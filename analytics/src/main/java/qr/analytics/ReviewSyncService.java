@@ -1,0 +1,272 @@
+package qr.analytics;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@Service
+public class ReviewSyncService {
+  private final CompanyRepository companies;
+  private final ReviewStore reviews;
+  private final JsonMapper mapper = JsonMapper.builder().build();
+  private final HttpClient http = HttpClient.newHttpClient();
+
+  @Value("${analytics.google.access-token:}")
+  private String accessToken;
+
+  public ReviewSyncService(CompanyRepository companies, ReviewStore reviews) {
+    this.companies = companies;
+    this.reviews = reviews;
+  }
+
+  public SyncResult sync(String slug) {
+    Company company =
+        companies.findBySlug(slug).orElseThrow(() -> new UnknownCompanyException(slug));
+    if (!company.googleConnected()
+        && (company.googleAccountId() == null || company.googleAccountId().isBlank())) {
+      return SyncResult.disconnected("Google is not connected for this company.");
+    }
+
+    if (accessToken == null
+        || accessToken.isBlank()
+        || "fixture-account".equals(company.googleAccountId())) {
+      return syncFixture(company);
+    }
+    try {
+      return syncGoogle(company);
+    } catch (Exception error) {
+      return SyncResult.failed(shortError(error));
+    }
+  }
+
+  public void ensureFixture(Company company) {
+    if (!company.googleConnected()) return;
+    if (reviews.count(company.id()) > 0) return;
+    syncFixture(company);
+  }
+
+  private SyncResult syncFixture(Company company) {
+    reviews.deleteFixtures(company.id());
+    long now = System.currentTimeMillis();
+    List<ReviewStore.ReviewRow> rows = fixtureRows(now);
+    for (ReviewStore.ReviewRow row : rows) {
+      reviews.upsert(company.id(), row);
+    }
+    companies.recordSync(company.id(), 4.7, 326, now);
+    return SyncResult.ok(rows.size(), true);
+  }
+
+  private SyncResult syncGoogle(Company company) throws Exception {
+    String parent =
+        "accounts/" + company.googleAccountId() + "/locations/" + company.googleLocationId();
+    String pageToken = null;
+    int imported = 0;
+    Double average = null;
+    Integer total = null;
+    do {
+      String url =
+          "https://mybusiness.googleapis.com/v4/"
+              + parent
+              + "/reviews?pageSize=50"
+              + (pageToken == null ? "" : "&pageToken=" + pageToken);
+      HttpRequest request =
+          HttpRequest.newBuilder(URI.create(url))
+              .header("Authorization", "Bearer " + accessToken)
+              .GET()
+              .build();
+      HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() == 401 || response.statusCode() == 403) {
+        return SyncResult.failed(
+            "Google rejected the access token. Renew the Business Profile connection.");
+      }
+      if (response.statusCode() >= 400) {
+        return SyncResult.failed("Google rejected the sync (" + response.statusCode() + ").");
+      }
+      JsonNode root = mapper.readTree(response.body());
+      if (root.has("averageRating")) average = root.get("averageRating").asDouble();
+      if (root.has("totalReviewCount")) total = root.get("totalReviewCount").asInt();
+      JsonNode list = root.get("reviews");
+      if (list != null && list.isArray()) {
+        for (JsonNode node : list) {
+          reviews.upsert(company.id(), fromGoogle(node));
+          imported += 1;
+        }
+      }
+      JsonNode tokenNode = root.get("nextPageToken");
+      pageToken = tokenNode == null || tokenNode.isNull() ? null : tokenNode.asString();
+      if (pageToken != null && pageToken.isBlank()) pageToken = null;
+    } while (pageToken != null);
+
+    companies.recordSync(
+        company.id(),
+        average == null ? 0 : average,
+        total == null ? imported : total,
+        System.currentTimeMillis());
+    reviews.deleteFixtures(company.id());
+    return SyncResult.ok(imported, false);
+  }
+
+  private static ReviewStore.ReviewRow fromGoogle(JsonNode node) {
+    String reviewId = text(node, "reviewId");
+    JsonNode reviewerNode = node.get("reviewer");
+    String reviewer =
+        reviewerNode == null ? "Anonymous" : text(reviewerNode, "displayName");
+    if (reviewer == null || reviewer.isBlank()) reviewer = "Anonymous";
+    int stars = stars(text(node, "starRating"));
+    String comment = text(node, "comment");
+    long created = parseTime(text(node, "createTime"));
+    long updated = parseTime(text(node, "updateTime"));
+    JsonNode reply = node.get("reviewReply");
+    String replyText = reply == null ? "" : text(reply, "comment");
+    Long replyUpdated =
+        reply == null || reply.get("updateTime") == null
+            ? null
+            : parseTime(text(reply, "updateTime"));
+    String replyState = replyText.isBlank() ? "none" : "replied";
+    return new ReviewStore.ReviewRow(
+        reviewId,
+        reviewer,
+        stars,
+        comment,
+        created,
+        updated,
+        replyText,
+        replyUpdated,
+        replyState,
+        "google");
+  }
+
+  private static List<ReviewStore.ReviewRow> fixtureRows(long now) {
+    List<Object[]> raw =
+        List.of(
+            new Object[] {
+              "fx-1",
+              "Marta K.",
+              5,
+              "Breakfast was calm and the cake was excellent. We will come back on Saturday.",
+              1,
+              "Thank you, Marta. Saturday mornings are the best time for that cake.",
+              2L
+            },
+            new Object[] {
+              "fx-2",
+              "Jonas P.",
+              4,
+              "Good coffee. The table by the window was a little tight.",
+              2,
+              "",
+              null
+            },
+            new Object[] {
+              "fx-3",
+              "Nino B.",
+              5,
+              "Staff remembered our usual order. That is rare.",
+              3,
+              "Glad we did. See you next week.",
+              1L
+            },
+            new Object[] {
+              "fx-4",
+              "Luka S.",
+              2,
+              "Waited twenty minutes for two coffees at noon. Food was fine after that.",
+              4,
+              "",
+              null
+            },
+            new Object[] {"fx-5", "Anonymous", 5, "", 6, "Thank you for the five stars.", 26L},
+            new Object[] {
+              "fx-6",
+              "Elena V.",
+              3,
+              "Nice room, uneven service between lunch and dinner.",
+              8,
+              "",
+              null
+            },
+            new Object[] {
+              "fx-7",
+              "David H.",
+              4,
+              "The fish plate was the best thing we ordered.",
+              12,
+              "The kitchen will be glad to hear that.",
+              5L
+            },
+            new Object[] {
+              "fx-8", "Anonymous", 1, "Cold food and no one checked on the table.", 18, "", null
+            });
+    List<ReviewStore.ReviewRow> rows = new ArrayList<>();
+    for (Object[] item : raw) {
+      long created = now - ((Number) item[4]).longValue() * 86_400_000L;
+      String reply = (String) item[5];
+      Long replyHours = (Long) item[6];
+      Long replyUpdated = replyHours == null ? null : created + replyHours * 3_600_000L;
+      rows.add(
+          new ReviewStore.ReviewRow(
+              (String) item[0],
+              (String) item[1],
+              (Integer) item[2],
+              (String) item[3],
+              created,
+              created,
+              reply,
+              replyUpdated,
+              reply.isBlank() ? "none" : "replied",
+              "fixture"));
+    }
+    return rows;
+  }
+
+  private static String text(JsonNode node, String field) {
+    if (node == null) return "";
+    JsonNode value = node.get(field);
+    return value == null || value.isNull() ? "" : value.asString("");
+  }
+
+  private static int stars(String value) {
+    return switch (value) {
+      case "ONE" -> 1;
+      case "TWO" -> 2;
+      case "THREE" -> 3;
+      case "FOUR" -> 4;
+      case "FIVE" -> 5;
+      default -> 0;
+    };
+  }
+
+  private static long parseTime(String value) {
+    if (value == null || value.isBlank()) return System.currentTimeMillis();
+    return Instant.parse(value).toEpochMilli();
+  }
+
+  private static String shortError(Exception error) {
+    String message = error.getMessage();
+    if (message == null || message.isBlank()) return "The Google sync failed.";
+    return message.length() > 180 ? message.substring(0, 180) : message;
+  }
+
+  public record SyncResult(
+      boolean ok, boolean fixture, boolean disconnected, int imported, String message) {
+    static SyncResult ok(int imported, boolean fixture) {
+      return new SyncResult(true, fixture, false, imported, null);
+    }
+
+    static SyncResult disconnected(String message) {
+      return new SyncResult(false, false, true, 0, message);
+    }
+
+    static SyncResult failed(String message) {
+      return new SyncResult(false, false, false, 0, message);
+    }
+  }
+}
