@@ -1,4 +1,15 @@
 /* Frame the dining page around the two actions in the walkthrough. */
+html {
+  color-scheme: dark;
+  background: #141311;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(246 241 234 / 55%) transparent;
+}
+@supports not (scrollbar-color: red blue) {
+  html::-webkit-scrollbar { width: 5px; }
+  html::-webkit-scrollbar-track { background: transparent; }
+  html::-webkit-scrollbar-thumb { background: rgb(246 241 234 / 55%); border-radius: 5px; }
+}
 body.is-dining { display: block; padding: 0; background: #141311; }
 .sheet.dining { margin: 0; width: 100%; max-width: none; border: 0; border-radius: 0; }
 .dining .hero-media { height: 110px; min-height: 0; }
