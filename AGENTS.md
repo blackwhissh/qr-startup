@@ -51,4 +51,4 @@ No automated tests in-repo yet.
 
 ## Unknowns
 
-Confirm before assuming: Postgres vs H2 migrator edge cases, production `site.json` `origin`, external CI, owner-account seeding for Linden.
+Confirm before assuming: Postgres vs H2 migrator edge cases, external CI, owner-account seeding for Linden. Production `page/site.json` origin is `https://karte.ge`.
