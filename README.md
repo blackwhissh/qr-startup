@@ -215,7 +215,7 @@ MANAGE_PASSWORD='…' mvn -pl services/desk -am spring-boot:run
 
 Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.0.1:8081` / `8082`.
 
-**Caveat:** guest `page/js/app.js` posts events to gateway port **8080** (`/api/events` or `http://127.0.0.1:8080/api/events`). Without nginx on 8080, event ingest from the guest page will not reach analytics. Use Compose for end-to-end scan tracking, or front the three services with `gateway/nginx.conf`.
+**Caveat:** guest `page/js/app.js` posts to same-origin `/api/events` (or `http://127.0.0.1:8080/api/events` for `file://`). Content alone on `:8081` does not expose that route — use Compose (gateway `:8080`) or front the services with `gateway/nginx.conf` for end-to-end scan tracking.
 
 ---
 
@@ -234,7 +234,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 - No automated tests or in-repo CI workflows.
 - `page/site.json` has `"origin": ""` — absolute canonicals / sitemap content stay empty until set.
 - Google reviews need `ANALYTICS_GOOGLE_ACCESS_TOKEN`; otherwise fixture reviews.
-- Guest event URL assumes gateway `:8080`.
+- Guest events need a front that serves `POST /api/events` (Compose gateway); content alone on `:8081` does not.
 - `preview/analytics.html` is a design mock, easy to confuse with the live desk.
 - `palette-chooser.html` is a design helper, not integrated into publish.
 - Desk does not seed a Linden **owner** account—only the operator from env (plus any accounts created at runtime).
