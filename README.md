@@ -1,0 +1,327 @@
+# Karte (`qr-startup`)
+
+Mobile-first **QR guest card** for local businesses: a printable table/bill card, a public place page, and a signed-in desk for profile edits plus scan/click/review analytics.
+
+Product name in the UI: **Karte**. Repo name: `qr-startup`. Version: `0.2.0` (see root `pom.xml`).
+
+## Who it is for
+
+- **Guests** scanning a printed QR (menu or review entry) on a phone.
+- **Business owners** editing their place profile and viewing analytics after sign-in.
+- **Operators** creating businesses and resetting owner passwords from `/manage`.
+
+Demo tenant shipped in-repo: **Linden Café** (`slug=cafe`), DE/EN sample content.
+
+## What “done” means at this stage
+
+This stage is a **working vertical slice**, not the full roadmap in the PDF plans:
+
+| Working today | Not “done” yet |
+| --- | --- |
+| Guest card + printable A6/table & bill layouts | Automated tests / CI in this repo |
+| Public place pages under `/places/{slug}/` | Production domain / `site.json` `origin` wiring |
+| Operator marketing site `/business/` (DE/EN) | Live Google review sync without a token (fixtures only by default) |
+| Management desk + session auth | Multi-tenant SaaS billing, SEO/GEO modules from the MVP PDF |
+| Analytics ingest, dashboards, export (PDF/XLSX) | Georgian locale / Georgia go-to-market from the plans |
+| Three Spring Boot services behind nginx | Next.js (or other) SPA frontend from the plans |
+
+Planning PDFs at the repo root describe a broader product. **Treat code as source of truth**; do not implement PDF-only modules unless a ticket asks for them.
+
+---
+
+## Architecture
+
+```
+Browser
+  ├─ Guest card, places, /business  → gateway :8080 → content :8081  (static page/)
+  │                                    └─ POST /api/events ──────────→ analytics :8082
+  └─ /manage, /analytics, /api/*    → gateway :8080 → desk :8083
+                                         ├─ X-Internal-Token → content /internal/*
+                                         └─ X-Internal-Token → analytics /api|internal/*
+```
+
+### Modules / packages
+
+| Path | Role | Port (default) | Entrypoint |
+| --- | --- | --- | --- |
+| `services/content` | Guest/static pages, brand publish, internal catalog/profile API | `8081` | `qr.content.ContentApplication` |
+| `services/analytics` | Event ingest, metrics, reviews, export, company admin | `8082` | `qr.analytics.AnalyticsApplication` |
+| `services/desk` | Sign-in, manage UI, analytics proxy, create/edit orchestration | `8083` | `qr.desk.DeskApplication` |
+| `page/` | Static guest assets, brands, generated places (mounted into content) | — | served by content |
+| `gateway/` | nginx reverse proxy + Postgres DB bootstrap SQL | host `8080` → `80` | `gateway/nginx.conf` |
+| `preview/` | Offline analytics HTML mock with sample figures | — | open file locally; **not** wired to APIs |
+| Root `pom.xml` | Maven parent, Spring Boot `4.2.0`, Java `21` | — | modules listed above |
+| `Dockerfile` | Builds one module via `MODULE=` arg; content image installs Node | — | `java -jar app.jar` |
+
+Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered packages). Persistence is **Spring JDBC** + SQL schemas, not JPA.
+
+### Data stores
+
+| Store | Default local | Docker Compose |
+| --- | --- | --- |
+| Content DB | H2 file `./data/content` (`MODE=PostgreSQL`) | Postgres DB `content` |
+| Analytics DB | H2 file `./data/analytics` | Postgres DB `analytics` |
+| Desk DB | H2 file `./data/desk` | Postgres DB `desk` |
+
+Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Analytics also runs `SchemaMigrator` (seeds Linden company / Google fixture IDs; legacy event migration).
+
+**Tables (summary):**
+
+- **content:** `companies` (slug, name, category, timezone, locale)
+- **analytics:** `companies` (+ Google review fields), `events` (scan/click), `reviews`
+- **desk:** `accounts` (email, bcrypt hash, role `operator`|`owner`, company slug/name)
+
+Brand profile content (menu, hours, copy, colors) lives in **`page/brands/*.js`**, not in SQL. Creating/editing a business writes those files and runs `node build-places.mjs`.
+
+### Auth
+
+| Mechanism | Where | Notes |
+| --- | --- | --- |
+| Session cookie `manage_session` | desk | 8h, httpOnly, SameSite=lax |
+| Operator seed | desk `ManageAuth` | From `MANAGE_EMAIL` / `MANAGE_PASSWORD` (**password required** or desk refuses to start) |
+| CSRF | manage HTML forms | Token in session |
+| Login lockout | desk | 8 failures / 15 minutes |
+| Roles | `accounts.role` | Operator: all businesses, create, password reset, review sync. Owner: own company only |
+| `X-Internal-Token` | content `/internal/**`; analytics everything except `POST /api/events` and `/actuator/**` | Shared `INTERNAL_TOKEN` |
+| Public | guest pages, places, `/business`, `POST /api/events` | Events rate-limited per visitor |
+
+### APIs (via gateway on `:8080`)
+
+**Public**
+
+- `POST /api/events` → analytics (guest scan/click ingest)
+- `GET /`, `/places/...`, `/business/...`, static under `page/` → content
+
+**Signed-in browser (desk session)**
+
+- `/manage`, `/manage/login`, `/manage/logout`, `/manage/businesses`, `/manage/password`, `/manage/edit`, `/manage/created`
+- `GET /analytics` → desk SPA (`services/desk/.../static/desk/`)
+- `/api/companies`, `/api/analytics/**`, `/api/reviews`, `/api/reviews/sync` → desk proxies to analytics with internal token
+
+**Internal (token header; not for browsers)**
+
+- content: `/internal/companies`, `/internal/profiles/{slug}`
+- analytics: `/internal/companies`, plus the analytics/review APIs when called service-to-service
+
+Actuator health is exposed on each service.
+
+### UI surfaces
+
+| Surface | Paths |
+| --- | --- |
+| Guest QR card | `page/index.html`, `page/js/app.js`, `page/css/*` — query `?brand=&entry=menu\|review&lang=&print=cards&at=` |
+| Print cards | `page/css/print.css`, `page/js/qrcode.js` |
+| Place pages | `page/places/{slug}/` (+ optional `/en/`) — **generated** |
+| Marketing | `page/business/`, `page/business/en/` |
+| Manage desk | Server HTML from `ManagePages.java`; `static/manage.css`, `manage-edit.js` |
+| Analytics desk | `services/desk/.../static/desk/{index.html,desk.js,desk.css}` |
+| Palette helper | `page/palette-chooser.html` (standalone; not part of publish) |
+| Preview mock | `preview/analytics.html` |
+
+### Brand publish flow
+
+1. Operator creates a business in desk → desk calls content `/internal/companies`.
+2. Content writes `page/brands/{slug}.js` (`BrandPublisher`) and inserts the company row.
+3. `node build-places.mjs` regenerates `page/places/...`, updates `robots.txt` / `sitemap.xml` from `page/site.json`.
+4. Profile edits go through `page/brand-edit.mjs` (`read` / `apply`) then rebuild.
+
+Linden (`cafe`) is seeded in DBs; its brand JS and place HTML are already in the tree.
+
+---
+
+## How to run locally
+
+### Prerequisites
+
+- **Java 21**
+- **Maven 3.9+** (Docker image uses `maven:3.9-eclipse-temurin-21`)
+- **Node.js** on PATH for content (brand publish / `build-places.mjs`; Docker content image installs Node)
+- **Docker + Docker Compose** for the full stack (Postgres 16, nginx, three apps)
+- For Maven-only: no Docker required; each service defaults to H2
+
+### Environment variable names (no secrets)
+
+Set values in your shell or a local env file that is **not** committed. Names only:
+
+| Variable | Used by | Purpose |
+| --- | --- | --- |
+| `MANAGE_PASSWORD` | desk / compose | **Required.** Operator password seed |
+| `MANAGE_EMAIL` | desk / compose | Operator email (compose default exists in `docker-compose.yml`) |
+| `INTERNAL_TOKEN` | content, analytics, desk | Shared service-to-service token |
+| `ANALYTICS_GOOGLE_ACCESS_TOKEN` | analytics | Optional Google reviews; empty → fixture path |
+| `SPRING_DATASOURCE_URL` | each service | JDBC URL (H2 default if unset) |
+| `SPRING_DATASOURCE_USERNAME` | each service | DB user |
+| `SPRING_DATASOURCE_PASSWORD` | each service | DB password |
+| `PAGE_DIR` | content | Path to `page/` assets |
+| `CONTENT_BASE_URL` | desk | Content service base URL |
+| `ANALYTICS_BASE_URL` | desk | Analytics service base URL |
+
+Compose also sets per-service Postgres URLs to databases created by `gateway/init.sql`. Local compose Postgres credentials are defined in `docker-compose.yml` (not repeated here).
+
+### Full stack (recommended)
+
+```bash
+# From repo root — MANAGE_PASSWORD must be set
+MANAGE_PASSWORD='…' docker compose up --build
+```
+
+Open **http://localhost:8080**
+
+Useful paths:
+
+- Guest demo: `/?brand=cafe&entry=menu`
+- Place: `/places/cafe/`
+- Marketing: `/business/`
+- Manage: `/manage`
+- Analytics (after sign-in): `/analytics`
+
+### Build
+
+```bash
+mvn -pl services/content,services/analytics,services/desk -am -DskipTests package
+```
+
+Or build one module the way the Dockerfile does:
+
+```bash
+mvn -pl services/content -am -DskipTests package
+```
+
+Rebuild place HTML without starting Java:
+
+```bash
+node page/build-places.mjs
+# optional: node page/build-places.mjs --origin https://example.invalid
+```
+
+### Test
+
+There are **no** automated tests in this repository (`src/test` is absent). `mvn test` is not a meaningful gate yet. Prefer manual checks through the gateway paths above.
+
+### Migrate / schema
+
+No Flyway/Liquibase. On startup each service runs `schema.sql`. Analytics additionally runs `SchemaMigrator`. Fresh Postgres volumes pick up `gateway/init.sql` (creates the three databases). To reset Docker data, remove the Compose volume (destructive).
+
+### Start services without Compose (H2)
+
+Run from repo root so relative `page` and `./data` paths resolve:
+
+```bash
+mvn -pl services/content -am spring-boot:run
+# separate terminals:
+mvn -pl services/analytics -am spring-boot:run
+MANAGE_PASSWORD='…' mvn -pl services/desk -am spring-boot:run
+```
+
+Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.0.1:8081` / `8082`.
+
+**Caveat:** guest `page/js/app.js` posts events to gateway port **8080** (`/api/events` or `http://127.0.0.1:8080/api/events`). Without nginx on 8080, event ingest from the guest page will not reach analytics. Use Compose for end-to-end scan tracking, or front the three services with `gateway/nginx.conf`.
+
+---
+
+## Current reality
+
+### What works
+
+- Linden guest card, print layouts, DE/EN place page.
+- Operator marketing pages for Karte.
+- Operator/owner manage flows (create business, edit profile, change password for owners).
+- Analytics dashboard (seeded visit history for Linden), review list, sync (fixtures or Google token), PDF/XLSX export.
+- Service split with internal token and gateway routing.
+
+### Incomplete / fragile
+
+- No automated tests or in-repo CI workflows.
+- `page/site.json` has `"origin": ""` — absolute canonicals / sitemap content stay empty until set.
+- Google reviews need `ANALYTICS_GOOGLE_ACCESS_TOKEN`; otherwise fixture reviews.
+- Guest event URL assumes gateway `:8080`.
+- `preview/analytics.html` is a design mock, easy to confuse with the live desk.
+- `palette-chooser.html` is a design helper, not integrated into publish.
+- Desk does not seed a Linden **owner** account—only the operator from env (plus any accounts created at runtime).
+
+### Known bugs / quirks
+
+- Hitting content alone on `8081` breaks relative event posting expectations (see above).
+- SchemaMigrator includes H2-oriented legacy paths; Postgres path should be verified when changing event schema.
+- Creating a new business with slug `cafe` would collide with the seeded Linden brand.
+
+### Tech debt
+
+- Server-rendered manage HTML strings in `ManagePages` (large Java string templates).
+- Brand content as mutable JS files on disk (shared volume in Docker).
+- Duplicate concepts across services (`Company`, profile shapes) instead of a shared library module.
+- Removed sample brands (`extrablatt`, `probe-barbers`) left only Linden published—intentional for now.
+
+### Deliberate non-goals (for this stage)
+
+- Full MVP PDF scope (SEO audits, AI visibility, billing, multi-campaign QR DB, Next.js rewrite).
+- Shipping secrets or production URLs in the repo.
+- Treating `preview/` as a production UI.
+
+---
+
+## Conventions
+
+### Branches / PRs
+
+- Feature work on branches; Cloud Agent convention: `cursor/<descriptive-name>-…`.
+- Commit style in history: imperative subject, short body explaining product effect (e.g. “Split guest pages, analytics, and the desk into separate services.”).
+- Prefer docs-only or focused PRs; do not mix unrelated refactors.
+
+### Tests
+
+- None yet. When adding tests, place them under each module’s `src/test/java` and keep them runnable with plain Maven (H2-friendly).
+
+### Coding patterns already used
+
+- Java 21, Spring Boot 4, records, `JdbcTemplate`.
+- Vanilla JS frontends; brands expose `window.BRAND`.
+- CSRF on manage POSTs; CSP on manage pages; internal token between services.
+- User-facing copy often German for guest/demo; manage/analytics UI English.
+- Ignore build/data dirs: see `.gitignore` (`services/**/target/`, `services/**/data/`, `.cursor/backups/`).
+
+---
+
+## Paths & commands for implementing tickets
+
+| Task | Start here |
+| --- | --- |
+| Guest card UX / tracking | `page/js/app.js`, `page/css/`, `page/index.html` |
+| Brand content (Linden) | `page/brands/cafe.js` then `node page/build-places.mjs` |
+| New brand template defaults | `page/brands/template.js`, `BrandPublisher.source(...)` |
+| Place page generator | `page/build-places.mjs` |
+| Profile edit CLI used by content | `page/brand-edit.mjs` |
+| Marketing site | `page/business/`, `page/css/business.css`, `page/js/business.js` |
+| Content HTTP / seed | `services/content/src/main/java/qr/content/` |
+| Analytics metrics / reviews / export | `services/analytics/src/main/java/qr/analytics/` |
+| Manage auth / create business | `services/desk/.../Manage*.java`, `BusinessService`, `CatalogClient` |
+| Analytics UI | `services/desk/.../static/desk/` |
+| Gateway routing | `gateway/nginx.conf` |
+| Compose / env wiring | `docker-compose.yml`, `Dockerfile` |
+
+### Do not touch (unless the ticket says so)
+
+| Path | Why |
+| --- | --- |
+| `page/places/**` | Generated output — edit `page/brands/*.js` and rebuild |
+| Regenerated bits of `page/sitemap.xml` / `robots.txt` | Written by `build-places.mjs` |
+| `*.pdf` at repo root | Planning docs only |
+| `preview/**` | Mock UI; not the live desk |
+| Committed secrets / credentialed URLs | Never add them |
+| Production art under `page/img/` | Demo assets; replace deliberately |
+
+---
+
+## Unknowns / verify
+
+- Whether SchemaMigrator’s information_schema checks behave as intended on Postgres in every deploy.
+- Intended production hostname and how/when `page/site.json` `origin` is set.
+- Whether any CI runs outside this repository.
+- Long-term fate of `preview/analytics.html` and `palette-chooser.html` (keep as design refs vs remove).
+- Whether operators are expected to create a Linden owner account manually after first boot.
+
+---
+
+## License / contact
+
+No `LICENSE` file in-repo. Marketing pages use a placeholder enquiry address (`hello@karte.local`) — treat as sample, not a live inbox.
