@@ -1,0 +1,54 @@
+# AGENTS.md
+
+Short handoff for a fresh Cursor agent in this repo. Details live in `README.md`.
+
+## Product
+
+**Karte** (`qr-startup`): QR guest card + public place page + manage/analytics desk for local businesses. Demo brand: Linden (`page/brands/cafe.js`, slug `cafe`). Stage = working vertical slice behind nginx; not the full PDF roadmap.
+
+## Layout
+
+| Path | Owns |
+| --- | --- |
+| `services/content` | Guest/static `page/`, brand publish, `/internal/*` (port 8081) |
+| `services/analytics` | Events, metrics, reviews, export (port 8082) |
+| `services/desk` | Session auth, `/manage`, analytics UI + API proxy (port 8083) |
+| `page/` | Brands, guest UI, generated `places/` |
+| `gateway/` | nginx + Postgres DB init |
+| `preview/` | Offline analytics mock — not production |
+
+Java 21 · Spring Boot 4 · Maven modules · JDBC + `schema.sql` · vanilla JS brands (`window.BRAND`).
+
+## Run
+
+Prefer Compose from repo root (requires `MANAGE_PASSWORD`):
+
+```bash
+MANAGE_PASSWORD='…' docker compose up --build
+# http://localhost:8080
+```
+
+Env **names** only: `MANAGE_PASSWORD`, `MANAGE_EMAIL`, `INTERNAL_TOKEN`, `ANALYTICS_GOOGLE_ACCESS_TOKEN`, `SPRING_DATASOURCE_*`, `PAGE_DIR`, `CONTENT_BASE_URL`, `ANALYTICS_BASE_URL`. No secrets in git.
+
+Maven-only uses H2 under `./data/`. Guest events expect gateway **:8080** (`page/js/app.js`).
+
+No automated tests in-repo yet.
+
+## Ticket workflow
+
+1. Read `README.md` for APIs, auth, and current reality.
+2. Edit source of truth: brands in `page/brands/*.js`; regenerate with `node page/build-places.mjs`. Do not hand-edit `page/places/**`.
+3. Keep services split: browser → desk for manage/analytics; desk → content/analytics with `X-Internal-Token`.
+4. Commits: imperative subject + short product-effect body. Branch pattern for cloud agents: `cursor/<name>-…`.
+5. Docs-only unless a fix is required for true run instructions.
+
+## Do not
+
+- Invent features from the root PDFs unless the ticket asks.
+- Commit secrets, tokens, or credentialed URLs.
+- Treat `preview/` or `palette-chooser.html` as the live product.
+- Recreate slug `cafe` via manage create (collides with Linden seed).
+
+## Unknowns
+
+Confirm before assuming: Postgres vs H2 migrator edge cases, production `site.json` `origin`, external CI, owner-account seeding for Linden.
