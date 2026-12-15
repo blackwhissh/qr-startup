@@ -30,6 +30,9 @@ test -n "${KARTE_IMAGE_TAG:-}"
 
 docker compose -f "$ROOT/docker-compose.yml" pull
 docker compose -f "$ROOT/docker-compose.yml" up -d --remove-orphans
+# Nginx resolves upstream hostnames at start; recreate gateway so it picks up new
+# service IPs when app containers are replaced on deploy.
+docker compose -f "$ROOT/docker-compose.yml" up -d --force-recreate --no-deps gateway
 docker image prune -f >/dev/null || true
 
 echo "Karte is up (tag=${KARTE_IMAGE_TAG}). Gateway on 127.0.0.1:8080 — point Caddy at it (see Caddyfile.snippet)."
