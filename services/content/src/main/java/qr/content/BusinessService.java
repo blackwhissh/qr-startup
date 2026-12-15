@@ -26,7 +26,9 @@ public class BusinessService {
           "login",
           "internal",
           "actuator",
-          "business");
+          "business",
+          // Seeded Linden demo brand — do not recreate via manage.
+          "cafe");
 
   private final CompanyRepository companies;
   private final BrandPublisher publisher;
@@ -74,7 +76,11 @@ public class BusinessService {
 
   private String uniqueSlug(String name) {
     String base = slugify(name);
-    if (base.length() < 2 || RESERVED.contains(base)) throw new ManageException("Use a name with letters or numbers.");
+    if (base.length() < 2) throw new ManageException("Use a name with letters or numbers.");
+    if ("cafe".equals(base)) {
+      throw new ManageException("The cafe slug is reserved for the Linden demo. Choose another name.");
+    }
+    if (RESERVED.contains(base)) throw new ManageException("Use a name with letters or numbers.");
     String slug = base;
     for (int n = 2; n < 20 && taken(slug); n++) {
       slug = base.substring(0, Math.min(base.length(), 36)) + "-" + n;
