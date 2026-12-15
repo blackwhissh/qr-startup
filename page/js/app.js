@@ -1096,6 +1096,7 @@ function textLink(action, className) {
 }
 
 function watchPage(brand, mode, lang) {
+  if (document.body.hasAttribute("data-demo")) return;
   recordEvent(brand, mode, lang, "scan", "");
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a[data-track]");

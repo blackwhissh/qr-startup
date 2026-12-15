@@ -23,6 +23,11 @@ public class BusinessPageController {
     return "forward:/business/index.html";
   }
 
+  @GetMapping({"/business/demo", "/business/demo/"})
+  public String demo() {
+    return "forward:/business/demo/index.html";
+  }
+
   @GetMapping({"/business/en", "/business/en/"})
   public String businessEnglish() {
     return "forward:/business/en/index.html";
