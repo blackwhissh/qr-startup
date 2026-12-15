@@ -47,8 +47,13 @@ No automated tests in-repo yet.
 - Invent features from the root PDFs unless the ticket asks.
 - Commit secrets, tokens, or credentialed URLs.
 - Treat `preview/` or `palette-chooser.html` as the live product.
-- Recreate slug `cafe` via manage create (collides with Linden seed).
+- Recreate slug `cafe` via manage create (collides with Linden seed; reserved).
+
+## Demo accounts
+
+- Operator: `MANAGE_EMAIL` / `MANAGE_PASSWORD` (required to start desk).
+- Linden has **no** seeded owner — operator can still manage `cafe`; for owner UX create another business (not `cafe`).
 
 ## Unknowns
 
-Confirm before assuming: Postgres vs H2 migrator edge cases, production `site.json` `origin`, external CI, owner-account seeding for Linden.
+Confirm before assuming: Postgres vs H2 migrator edge cases, production `site.json` `origin`, external CI.
