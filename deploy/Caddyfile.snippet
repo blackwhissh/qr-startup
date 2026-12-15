@@ -1,0 +1,7 @@
+# Install into the host Caddyfile (or import).
+# DNS: A records karte.ge and www.karte.ge -> this VM public IP.
+
+karte.ge, www.karte.ge {
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+}

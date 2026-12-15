@@ -1,0 +1,139 @@
+# CD — build service images to GHCR, then SSH-deploy Compose on the production VM.
+# Secrets (repository Actions secrets), same names as Relay when sharing the VM:
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY
+# Optional (required if GHCR packages are private):
+#   GHCR_TOKEN — PAT or fine-grained token with read:packages
+# Server env file (not in git): /opt/karte/.env  (MANAGE_PASSWORD, INTERNAL_TOKEN, …)
+
+name: CD
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+concurrency:
+  group: karte-gcp-deploy
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/${{ github.repository }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Verify
+        run: mvn -B -pl services/content,services/analytics,services/desk -am verify
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        module: [content, analytics, desk]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_PREFIX }}/${{ matrix.module }}
+          tags: |
+            type=sha,prefix=,format=long
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: |
+            MODULE=${{ matrix.module }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.module }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.module }}
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          test -n "${DEPLOY_SSH_KEY:-}"
+          test -n "${DEPLOY_HOST:-}"
+          test -n "${DEPLOY_USER:-}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy.key
+          chmod 600 ~/.ssh/deploy.key
+          printf 'Host karte-deploy\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy.key\n  IdentitiesOnly yes\n  StrictHostKeyChecking accept-new\n  ServerAliveInterval 15\n  ServerAliveCountMax 3\n' \
+            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+
+      - name: Sync deploy bundle
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
+        run: |
+          set -euo pipefail
+          ssh karte-deploy 'sudo mkdir -p /opt/karte /opt/karte/page /opt/karte/gateway && sudo chown -R "$(whoami):$(whoami)" /opt/karte'
+          rsync -az --delete \
+            --exclude '.git/' \
+            --exclude 'services/*/target/' \
+            --exclude 'preview/' \
+            --exclude '*.pdf' \
+            page/ karte-deploy:/opt/karte/page/
+          rsync -az gateway/nginx.conf gateway/init.sql karte-deploy:/opt/karte/gateway/
+          rsync -az deploy/docker-compose.yml deploy/remote-up.sh deploy/Caddyfile.snippet \
+            karte-deploy:/opt/karte/
+          ssh karte-deploy "chmod +x /opt/karte/remote-up.sh && printf '%s\n' 'KARTE_IMAGE_PREFIX=${IMAGE_PREFIX}' 'KARTE_IMAGE_TAG=${IMAGE_TAG}' > /opt/karte/image.env"
+
+      - name: Pull images and restart Compose
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GHCR_USER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${GHCR_TOKEN:-}" ]]; then
+            printf '%s' "$GHCR_TOKEN" | ssh karte-deploy "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
+          else
+            echo "GHCR_TOKEN unset — pulls assume public GHCR packages."
+          fi
+          ssh karte-deploy 'bash /opt/karte/remote-up.sh'
