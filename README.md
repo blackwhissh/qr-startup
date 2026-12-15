@@ -19,11 +19,11 @@ This stage is a **working vertical slice**, not the full roadmap in the PDF plan
 | Working today | Not “done” yet |
 | --- | --- |
 | Guest card + printable A6/table & bill layouts | Automated tests / CI in this repo |
-| Public place pages under `/places/{slug}/` | Production domain / `site.json` `origin` wiring |
-| Operator marketing site `/business/` (DE/EN) | Live Google review sync without a token (fixtures only by default) |
-| Management desk + session auth | Multi-tenant SaaS billing, SEO/GEO modules from the MVP PDF |
-| Analytics ingest, dashboards, export (PDF/XLSX) | Georgian locale / Georgia go-to-market from the plans |
-| Three Spring Boot services behind nginx | Next.js (or other) SPA frontend from the plans |
+| Public place pages under `/places/{slug}/` (canonical origin `https://karte.ge`) | Live Google review sync without a token (fixtures only by default) |
+| Operator marketing site `/business/` (DE/EN) | Multi-tenant SaaS billing, SEO/GEO modules from the MVP PDF |
+| Management desk + session auth | Georgian locale / Georgia go-to-market from the plans |
+| Analytics ingest, dashboards, export (PDF/XLSX) | Next.js (or other) SPA frontend from the plans |
+| Three Spring Boot services behind nginx | Broader PDF roadmap items not listed here |
 
 Planning PDFs at the repo root describe a broader product. **Treat code as source of truth**; do not implement PDF-only modules unless a ticket asks for them.
 
@@ -206,7 +206,13 @@ node page/build-places.mjs
 
 ### Test
 
-There are **no** automated tests in this repository (`src/test` is absent). `mvn test` is not a meaningful gate yet. Prefer manual checks through the gateway paths above.
+Focused smoke tests:
+
+```bash
+mvn -pl services/analytics,services/desk test
+```
+
+Covers analytics event ingest rejection/acceptance and desk unauthenticated analytics API denial. Prefer Compose for full UI smoke.
 
 ### Migrate / schema
 
@@ -241,8 +247,8 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 
 ### Incomplete / fragile
 
-- No automated tests or in-repo CI workflows.
-- `page/site.json` has `"origin": ""` — absolute canonicals / sitemap content stay empty until set.
+- Limited smoke tests only; no in-repo CI workflows yet.
+- `page/site.json` origin is `https://karte.ge` — place canonicals/hreflang rebuild via `node page/build-places.mjs`. Sitemap URLs only include brands with `profile.index === true` (Linden demo stays out).
 - Google reviews need `ANALYTICS_GOOGLE_ACCESS_TOKEN`; otherwise fixture reviews.
 - Guest events need a front that serves `POST /api/events` (Compose gateway); content alone on `:8081` does not.
 - `preview/analytics.html` is a design mock, easy to confuse with the live desk.
@@ -325,7 +331,6 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 ## Unknowns / verify
 
 - Whether SchemaMigrator’s information_schema checks behave as intended on Postgres in every deploy.
-- Intended production hostname and how/when `page/site.json` `origin` is set.
 - Whether any CI runs outside this repository.
 - Long-term fate of `preview/analytics.html` and `palette-chooser.html` (keep as design refs vs remove).
 

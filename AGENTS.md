@@ -32,7 +32,7 @@ Env **names** only: `MANAGE_PASSWORD`, `MANAGE_EMAIL`, `INTERNAL_TOKEN`, `ANALYT
 
 Maven-only uses H2 under `./data/`. Guest events POST same-origin `/api/events` — need gateway **:8080** (or equivalent), not content alone.
 
-No automated tests in-repo yet.
+Focused smoke tests: `mvn -pl services/analytics,services/desk test` (events + manage auth gate).
 
 ## Ticket workflow
 
@@ -56,4 +56,4 @@ No automated tests in-repo yet.
 
 ## Unknowns
 
-Confirm before assuming: Postgres vs H2 migrator edge cases, production `site.json` `origin`, external CI.
+Confirm before assuming: Postgres vs H2 migrator edge cases, external CI. Production `page/site.json` origin is `https://karte.ge`.

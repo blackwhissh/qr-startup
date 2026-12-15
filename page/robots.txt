@@ -1,10 +1,9 @@
 User-agent: OAI-SearchBot
 Allow: /places/
-Allow: /business/
 
 User-agent: *
 Allow: /places/
-Allow: /business/
 Disallow: /brands/
 Disallow: /js/
 
+Sitemap: https://karte.ge/sitemap.xml
