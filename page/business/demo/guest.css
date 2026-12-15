@@ -1,0 +1,14 @@
+/* Frame the dining page around the two actions in the walkthrough. */
+body.is-dining { display: block; padding: 0; background: #141311; }
+.sheet.dining { margin: 0; width: 100%; max-width: none; border: 0; border-radius: 0; }
+.dining .hero-media { height: 110px; min-height: 0; }
+.dining .highlights { gap: 7px; margin: -20px 0 0; }
+.dining .highlights button { width: 44px; height: 44px; }
+.dining .story { padding: 12px 14px; }
+.dining .story h2 { font-size: 1.65rem; }
+.dining .menu-board { padding-top: 12px; }
+.dining .top-actions, .dining .preview-clock, .dining .dining-foot, .dining .chip,
+.dining .lede, .dining .review-link, .dining [data-track="reserve"] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; }
+}
