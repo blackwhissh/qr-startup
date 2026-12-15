@@ -1,0 +1,86 @@
+# Production Compose for karte.ge (pulled images from GHCR).
+# Env:
+#   /opt/karte/.env       — secrets (MANAGE_PASSWORD, INTERNAL_TOKEN, DB, …)
+#   /opt/karte/image.env  — KARTE_IMAGE_PREFIX / KARTE_IMAGE_TAG (written by CD)
+
+name: karte
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-qr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing}
+      POSTGRES_DB: ${POSTGRES_DB:-qr}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./gateway/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  content:
+    image: ${KARTE_IMAGE_PREFIX:?}/content:${KARTE_IMAGE_TAG:?}
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/content
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-qr}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      PAGE_DIR: /page
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?missing}
+    volumes:
+      - ./page:/page:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  analytics:
+    image: ${KARTE_IMAGE_PREFIX}/analytics:${KARTE_IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/analytics
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-qr}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      ANALYTICS_GOOGLE_ACCESS_TOKEN: ${ANALYTICS_GOOGLE_ACCESS_TOKEN:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  desk:
+    image: ${KARTE_IMAGE_PREFIX}/desk:${KARTE_IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/desk
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-qr}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      CONTENT_BASE_URL: http://content:8081
+      ANALYTICS_BASE_URL: http://analytics:8082
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      MANAGE_EMAIL: ${MANAGE_EMAIL:-operator@localhost}
+      MANAGE_PASSWORD: ${MANAGE_PASSWORD:?missing}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      content:
+        condition: service_started
+      analytics:
+        condition: service_started
+
+  gateway:
+    image: nginx:1.27
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - content
+      - analytics
+      - desk
+
+volumes:
+  pgdata:

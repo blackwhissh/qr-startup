@@ -218,6 +218,48 @@ Covers analytics event ingest rejection/acceptance and desk unauthenticated anal
 
 No Flyway/Liquibase. On startup each service runs `schema.sql`. Analytics additionally runs `SchemaMigrator`. Fresh Postgres volumes pick up `gateway/init.sql` (creates the three databases). To reset Docker data, remove the Compose volume (destructive).
 
+---
+
+## CI / CD (GitHub Actions)
+
+| Workflow | When | What |
+| --- | --- | --- |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | PR + push to `master` | `mvn verify` (Temurin 21, Maven cache) |
+| [`.github/workflows/cd.yml`](.github/workflows/cd.yml) | Push to `master` + manual dispatch | Verify → push `content` / `analytics` / `desk` images to GHCR → SSH deploy Compose on the VM |
+
+Production layout on the host: **`/opt/karte`** (Compose file, `page/`, `gateway/`, `remote-up.sh`). Gateway listens on **`127.0.0.1:8080`**; Caddy terminates TLS for `karte.ge` (see [`deploy/Caddyfile.snippet`](deploy/Caddyfile.snippet)).
+
+### One-time server setup
+
+1. Docker + Compose on the VM (same host as Relay is fine).
+2. Create `/opt/karte/.env` (never commit):
+
+```bash
+POSTGRES_PASSWORD='…'
+INTERNAL_TOKEN='…'
+MANAGE_PASSWORD='…'
+MANAGE_EMAIL='operator@localhost'
+# optional: ANALYTICS_GOOGLE_ACCESS_TOKEN=
+```
+
+3. Install the Caddy site block from `deploy/Caddyfile.snippet` and reload Caddy.
+4. Ensure the deploy user can run `docker` (group membership) and write `/opt/karte`.
+
+### GitHub configuration
+
+Repository **Actions secrets** (or the `production` environment):
+
+| Secret | Purpose |
+| --- | --- |
+| `DEPLOY_HOST` | VM hostname or IP |
+| `DEPLOY_USER` | SSH user |
+| `DEPLOY_SSH_KEY` | Private key for that user |
+| `GHCR_TOKEN` | Optional. PAT with `read:packages` if GHCR images are private |
+
+Create a GitHub **Environment** named `production` (referenced by CD). Reuse the same `DEPLOY_*` values as Relay when both apps share the VM.
+
+After secrets exist, merge to `master` (or run **CD → workflow_dispatch**). Images are tagged with the commit SHA and `latest`.
+
 ### Start services without Compose (H2)
 
 Run from repo root so relative `page` and `./data` paths resolve:
@@ -247,7 +289,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 
 ### Incomplete / fragile
 
-- Limited smoke tests only; no in-repo CI workflows yet.
+- Limited smoke tests; CI/CD via GitHub Actions (deploy needs host secrets + `/opt/karte/.env`).
 - `page/site.json` origin is `https://karte.ge` — place canonicals/hreflang rebuild via `node page/build-places.mjs`. Sitemap URLs only include brands with `profile.index === true` (Linden demo stays out).
 - Google reviews need `ANALYTICS_GOOGLE_ACCESS_TOKEN`; otherwise fixture reviews.
 - Guest events need a front that serves `POST /api/events` (Compose gateway); content alone on `:8081` does not.
@@ -314,6 +356,8 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 | Analytics UI | `services/desk/.../static/desk/` |
 | Gateway routing | `gateway/nginx.conf` |
 | Compose / env wiring | `docker-compose.yml`, `Dockerfile` |
+| Production Compose + CD helpers | `deploy/` |
+| GitHub Actions | `.github/workflows/ci.yml`, `.github/workflows/cd.yml` |
 
 ### Do not touch (unless the ticket says so)
 
@@ -331,7 +375,6 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 ## Unknowns / verify
 
 - Whether SchemaMigrator’s information_schema checks behave as intended on Postgres in every deploy.
-- Whether any CI runs outside this repository.
 - Long-term fate of `preview/analytics.html` and `palette-chooser.html` (keep as design refs vs remove).
 
 ---

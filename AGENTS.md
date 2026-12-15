@@ -15,6 +15,8 @@ Short handoff for a fresh Cursor agent in this repo. Details live in `README.md`
 | `services/desk` | Session auth, `/manage`, analytics UI + API proxy (port 8083) |
 | `page/` | Brands, guest UI, generated `places/` |
 | `gateway/` | nginx + Postgres DB init |
+| `deploy/` | Production Compose, Caddy snippet, remote-up (CD) |
+| `.github/workflows/` | CI (`ci.yml`) + CD to `/opt/karte` (`cd.yml`) |
 | `preview/` | Offline analytics mock — not production |
 
 Java 21 · Spring Boot 4 · Maven modules · JDBC + `schema.sql` · vanilla JS brands (`window.BRAND`).
@@ -56,4 +58,4 @@ Focused smoke tests: `mvn -pl services/analytics,services/desk test` (events + m
 
 ## Unknowns
 
-Confirm before assuming: Postgres vs H2 migrator edge cases, external CI. Production `page/site.json` origin is `https://karte.ge`.
+Confirm before assuming: Postgres vs H2 migrator edge cases. Production `page/site.json` origin is `https://karte.ge`. CD needs Actions secrets `DEPLOY_*` (+ optional `GHCR_TOKEN`) and host `/opt/karte/.env`.
