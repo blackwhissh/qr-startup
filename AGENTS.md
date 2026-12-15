@@ -30,9 +30,9 @@ MANAGE_PASSWORD='…' docker compose up --build
 
 Env **names** only: `MANAGE_PASSWORD`, `MANAGE_EMAIL`, `INTERNAL_TOKEN`, `ANALYTICS_GOOGLE_ACCESS_TOKEN`, `SPRING_DATASOURCE_*`, `PAGE_DIR`, `CONTENT_BASE_URL`, `ANALYTICS_BASE_URL`. No secrets in git.
 
-Maven-only uses H2 under `./data/`. Guest events expect gateway **:8080** (`page/js/app.js`).
+Maven-only uses H2 under `./data/`. Guest events POST same-origin `/api/events` — need gateway **:8080** (or equivalent), not content alone.
 
-No automated tests in-repo yet.
+Focused smoke tests: `mvn -pl services/analytics,services/desk test` (events + manage auth gate).
 
 ## Ticket workflow
 
@@ -47,8 +47,13 @@ No automated tests in-repo yet.
 - Invent features from the root PDFs unless the ticket asks.
 - Commit secrets, tokens, or credentialed URLs.
 - Treat `preview/` or `palette-chooser.html` as the live product.
-- Recreate slug `cafe` via manage create (collides with Linden seed).
+- Recreate slug `cafe` via manage create (collides with Linden seed; reserved).
+
+## Demo accounts
+
+- Operator: `MANAGE_EMAIL` / `MANAGE_PASSWORD` (required to start desk).
+- Linden has **no** seeded owner — operator can still manage `cafe`; for owner UX create another business (not `cafe`).
 
 ## Unknowns
 
-Confirm before assuming: Postgres vs H2 migrator edge cases, external CI, owner-account seeding for Linden. Production `page/site.json` origin is `https://karte.ge`.
+Confirm before assuming: Postgres vs H2 migrator edge cases, external CI. Production `page/site.json` origin is `https://karte.ge`.

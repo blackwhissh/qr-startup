@@ -158,6 +158,16 @@ Set values in your shell or a local env file that is **not** committed. Names on
 
 Compose also sets per-service Postgres URLs to databases created by `gateway/init.sql`. Local compose Postgres credentials are defined in `docker-compose.yml` (not repeated here).
 
+### Demo sign-in
+
+| Role | How you get it |
+| --- | --- |
+| **Operator** | Seeded on desk startup from `MANAGE_EMAIL` + `MANAGE_PASSWORD` (required). Can manage all businesses, including Linden (`cafe`). |
+| **Linden owner** | **Not seeded.** Linden is the demo brand in content/analytics only. There is no `cafe` owner row in desk unless you create one outside this repo’s seed path. |
+| **Owner (any new business)** | Operator creates a business under `/manage` → one-time owner email/password is shown on the created page. Do **not** create slug `cafe` (reserved for Linden). |
+
+To exercise the **owner** UI against Linden specifically, either use the operator account or add an owner row yourself in a private env (never commit passwords). For a normal owner path in demos, create a second business with a different name.
+
 ### Full stack (recommended)
 
 ```bash
@@ -196,7 +206,13 @@ node page/build-places.mjs
 
 ### Test
 
-There are **no** automated tests in this repository (`src/test` is absent). `mvn test` is not a meaningful gate yet. Prefer manual checks through the gateway paths above.
+Focused smoke tests:
+
+```bash
+mvn -pl services/analytics,services/desk test
+```
+
+Covers analytics event ingest rejection/acceptance and desk unauthenticated analytics API denial. Prefer Compose for full UI smoke.
 
 ### Migrate / schema
 
@@ -215,7 +231,7 @@ MANAGE_PASSWORD='…' mvn -pl services/desk -am spring-boot:run
 
 Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.0.1:8081` / `8082`.
 
-**Caveat:** guest `page/js/app.js` posts events to gateway port **8080** (`/api/events` or `http://127.0.0.1:8080/api/events`). Without nginx on 8080, event ingest from the guest page will not reach analytics. Use Compose for end-to-end scan tracking, or front the three services with `gateway/nginx.conf`.
+**Caveat:** guest `page/js/app.js` posts to same-origin `/api/events` (or `http://127.0.0.1:8080/api/events` for `file://`). Content alone on `:8081` does not expose that route — use Compose (gateway `:8080`) or front the services with `gateway/nginx.conf` for end-to-end scan tracking.
 
 ---
 
@@ -231,13 +247,13 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 
 ### Incomplete / fragile
 
-- No automated tests or in-repo CI workflows.
+- Limited smoke tests only; no in-repo CI workflows yet.
 - `page/site.json` origin is `https://karte.ge` — place canonicals/hreflang rebuild via `node page/build-places.mjs`. Sitemap URLs only include brands with `profile.index === true` (Linden demo stays out).
 - Google reviews need `ANALYTICS_GOOGLE_ACCESS_TOKEN`; otherwise fixture reviews.
-- Guest event URL assumes gateway `:8080`.
+- Guest events need a front that serves `POST /api/events` (Compose gateway); content alone on `:8081` does not.
 - `preview/analytics.html` is a design mock, easy to confuse with the live desk.
 - `palette-chooser.html` is a design helper, not integrated into publish.
-- Desk does not seed a Linden **owner** account—only the operator from env (plus any accounts created at runtime).
+- Desk does not seed a Linden **owner** account—only the operator from env (plus any accounts created at runtime). See [Demo sign-in](#demo-sign-in).
 
 ### Known bugs / quirks
 
@@ -317,7 +333,6 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 - Whether SchemaMigrator’s information_schema checks behave as intended on Postgres in every deploy.
 - Whether any CI runs outside this repository.
 - Long-term fate of `preview/analytics.html` and `palette-chooser.html` (keep as design refs vs remove).
-- Whether operators are expected to create a Linden owner account manually after first boot.
 
 ---
 

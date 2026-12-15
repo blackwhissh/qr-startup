@@ -1131,9 +1131,9 @@ function recordEvent(brand, mode, lang, kind, target) {
 }
 
 function eventEndpoint() {
-  const host = location.hostname;
-  const local = host === "localhost" || host === "127.0.0.1";
-  if (location.protocol === "http:" && local && location.port === "8080") return "/api/events";
+  // Same-origin relative path works through the gateway (Compose :8080) and any
+  // reverse proxy that exposes POST /api/events. file:// falls back to local gateway.
+  if (location.protocol === "http:" || location.protocol === "https:") return "/api/events";
   return "http://127.0.0.1:8080/api/events";
 }
 
