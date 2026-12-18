@@ -69,13 +69,13 @@ Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered
 | Analytics DB | H2 file `./data/analytics` | Postgres DB `analytics` |
 | Desk DB | H2 file `./data/desk` | Postgres DB `desk` |
 
-Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (current **1**). Analytics still seeds Linden / Google fixture IDs and upgrades legacy brand-scoped events when every row maps to a known company.
+Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **3**, desk **2**, analytics **1**). Analytics still seeds Linden / Google fixture IDs and upgrades legacy brand-scoped events when every row maps to a known company.
 
 **Tables (summary):**
 
-- **content:** `companies` (slug, name, category, timezone, locale)
+- **content:** `companies` (slug, name, category, timezone, locale, optional `request_key` for idempotent create)
 - **analytics:** `companies` (+ Google review fields), `events` (scan/click), `reviews`
-- **desk:** `accounts` (email, bcrypt hash, role `operator`|`owner`, company slug/name)
+- **desk:** `accounts` (email, bcrypt hash, role `operator`|`owner`, company slug/name); `create_requests` (stable request key → owner create resume / password reveal)
 
 **Publication store (QR-16/17):** PostgreSQL (content DB) is the **system of record** for company profile, menu, and publishable brand JSON (`brand_documents`). Seed files under `page/brands/*.js` are import sources for existing tenants (e.g. Linden). Derived guest/place HTML is staged and published under `PUBLISH_DIR` (default `./data/publish`, Compose volume `content_publish`) — **outside** the release tree — then served ahead of `page/places/`. Desk edits go content API → SQL → staged render → atomic switch of both language routes. See [`docs/pilot-qr-16.md`](docs/pilot-qr-16.md).
 
@@ -130,11 +130,12 @@ Actuator health is exposed on each service.
 
 ### Brand publish flow
 
-1. Operator creates a business in desk → desk calls content `/internal/companies`.
-2. Content inserts the company row and a `brand_documents` row (full brand JSON + revision), then stages and publishes place HTML under `PUBLISH_DIR/live/places/{slug}/` (both locales switched together).
-3. Profile edits: desk PUT `/internal/profiles/{slug}` with the current `revision` → content applies the patch to SQL (optimistic concurrency) → staged `build-places.mjs` → atomic live switch. Stale `revision` → **409 Conflict**. Failed render leaves the previous live routes untouched.
-4. On startup, missing SQL documents are imported from `page/brands/{slug}.js` when present (never overwrites an existing SQL document — redeploy preserves price changes).
-5. Seed/demo HTML under `page/places/` remains for git/offline; runtime prefers `PUBLISH_DIR/live/`.
+1. Operator creates a business in desk → desk sends a stable `requestKey` (hidden form field) to content `/internal/companies` and tracks the attempt in desk `create_requests`.
+2. Content inserts the company row (with `request_key`) and a `brand_documents` row (full brand JSON + revision), then stages and publishes place HTML under `PUBLISH_DIR/live/places/{slug}/` (both locales switched together). A retry with the same `requestKey` returns the existing company instead of inserting a second one.
+3. Desk then registers analytics (slug upsert) and inserts the owner account. Interrupted creates resume from `create_requests` without compensation-deleting content; the same request key yields **one** company and **one** usable owner password reveal.
+4. Profile edits: desk PUT `/internal/profiles/{slug}` with the current `revision` → content applies the patch to SQL (optimistic concurrency) → staged `build-places.mjs` → atomic live switch. Stale `revision` → **409 Conflict**. Failed render leaves the previous live routes untouched.
+5. On startup, missing SQL documents are imported from `page/brands/{slug}.js` when present (never overwrites an existing SQL document — redeploy preserves price changes).
+6. Seed/demo HTML under `page/places/` remains for git/offline; runtime prefers `PUBLISH_DIR/live/`.
 
 Linden (`cafe`) is seeded in DBs; its brand seed JS stays in `page/brands/cafe.js` for import.
 
@@ -227,17 +228,19 @@ mvn -B verify
 node page/check-guest-contracts.mjs
 ```
 
-Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), desk **two-owner edit guards** (`TwoOwnerEditGuardTest`), versioned **schema upgrades** (`SchemaMigratorTest` in content/analytics/desk), and content **recoverable menu revision** (`MenuRevisionPublishTest`: failed render keeps last good DE/EN routes, concurrent save → conflict, wipe derived HTML + republish from SQL keeps price). Prefer Compose for full UI smoke.
+Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), desk **two-owner edit guards** (`TwoOwnerEditGuardTest`), desk **create recovery** (`CompanyCreateRecoveryTest`: timeout after each write + same request key → one company / one owner login), content **create idempotency** (`CompanyCreateIdempotencyTest`), versioned **schema upgrades** (`SchemaMigratorTest` in content/analytics/desk), and content **recoverable menu revision** (`MenuRevisionPublishTest`: failed render keeps last good DE/EN routes, concurrent save → conflict, wipe derived HTML + republish from SQL keeps price). Prefer Compose for full UI smoke.
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 2** (`brand_documents`); analytics and desk remain at **1**.
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 3** (`brand_documents` + `companies.request_key`); **desk is at version 2** (`create_requests`); analytics remains at **1**.
 
 | Starting state | Behaviour |
 | --- | --- |
-| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **2** includes `brand_documents`; analytics also creates `events`). |
-| Legacy (tables present, no `schema_meta` row) | Migrator adopts the current version (content creates `brand_documents` on the way to **2**). Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
-| Content already at **1** | Upgrade to **2** adds `brand_documents` without touching company rows. |
+| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **3** includes `brand_documents` and `request_key`; desk **2** includes `create_requests`; analytics also creates `events`). |
+| Legacy (tables present, no `schema_meta` row) | Migrator adopts the current version (content creates `brand_documents` then `request_key` on the way to **3**; desk adds `create_requests` on the way to **2**). Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
+| Content already at **1** | Upgrade to **2** adds `brand_documents`; upgrade to **3** adds nullable unique `request_key` without touching company rows. |
+| Content already at **2** | Upgrade to **3** adds `request_key` only. |
+| Desk already at **1** | Upgrade to **2** adds `create_requests` without touching accounts. |
 | Already at current version | No-op (idempotent; re-running preserves row counts and keys). |
 | Unknown version (`>` current) | Startup fails **before** schema writes. Fix by restoring a backed-up DB or aligning the deployed app version. |
 
@@ -245,7 +248,7 @@ No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned
 
 Customer menu/profile durability is the content DB (`brand_documents`), not files under the release `page/` mount. Derived HTML under `PUBLISH_DIR` is regenerable from SQL. Seed `page/brands/*.js` are import-only once a SQL document exists.
 
-Regression coverage: `SchemaMigratorTest` in each service (empty + legacy upgrades run twice; unknown version refuses writes; content also covers **1→2**). Content `MenuRevisionPublishTest` for QR-17 publish/recovery. Run with `mvn -B verify`.
+Regression coverage: `SchemaMigratorTest` in each service (empty + legacy upgrades run twice; unknown version refuses writes; content covers **1→2→3** and **2→3**; desk covers **1→2**). Content `MenuRevisionPublishTest` for QR-17 publish/recovery. Desk `CompanyCreateRecoveryTest` + content `CompanyCreateIdempotencyTest` for QR-18 create recovery. Run with `mvn -B verify`.
 
 ---
 
@@ -364,7 +367,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 ### Tests
 
 - Place tests under each module’s `src/test/java` and keep them runnable with plain Maven (H2-friendly, preferably `MODE=PostgreSQL`).
-- Desk: `ManageAuthGateTest` (auth gate) and `TwoOwnerEditGuardTest` (two-owner price save / reject / reserved `cafe`).
+- Desk: `ManageAuthGateTest` (auth gate), `TwoOwnerEditGuardTest` (two-owner price save / reject / reserved `cafe`), and `CompanyCreateRecoveryTest` (idempotent create resume).
 
 ### Coding patterns already used
 

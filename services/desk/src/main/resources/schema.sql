@@ -13,3 +13,15 @@ create table if not exists accounts (
   company_name varchar(120),
   created_at bigint not null
 );
+
+create table if not exists create_requests (
+  request_key varchar(64) primary key,
+  email varchar(200) not null,
+  slug varchar(40),
+  company_name varchar(120),
+  password_hash varchar(100),
+  password_reveal varchar(64),
+  warning varchar(400),
+  status varchar(16) not null,
+  created_at bigint not null
+);

@@ -31,21 +31,45 @@ public class CompanyRepository {
         .findFirst();
   }
 
+  public Optional<Company> findByRequestKey(String requestKey) {
+    if (requestKey == null || requestKey.isBlank()) return Optional.empty();
+    return jdbc
+        .query(
+            "select id, slug, name, category, timezone, locale from companies where request_key = ?",
+            (rs, row) -> map(rs),
+            requestKey)
+        .stream()
+        .findFirst();
+  }
+
   public void upsertSeed(String slug, String name, String category, String timezone, String locale) {
     Integer count = jdbc.queryForObject("select count(*) from companies where slug = ?", Integer.class, slug);
     if (count != null && count > 0) return;
-    insert(slug, name, category, timezone, locale);
+    insert(slug, name, category, timezone, locale, null);
   }
 
   public long insert(String slug, String name, String category, String timezone, String locale) {
+    return insert(slug, name, category, timezone, locale, null);
+  }
+
+  public long insert(
+      String slug, String name, String category, String timezone, String locale, String requestKey) {
     jdbc.update(
-        "insert into companies (slug, name, category, timezone, locale) values (?, ?, ?, ?, ?)",
+        """
+        insert into companies (slug, name, category, timezone, locale, request_key)
+        values (?, ?, ?, ?, ?, ?)
+        """,
         slug,
         name,
         category,
         timezone,
-        locale);
+        locale,
+        blankToNull(requestKey));
     return findBySlug(slug).orElseThrow().id();
+  }
+
+  private static String blankToNull(String value) {
+    return value == null || value.isBlank() ? null : value;
   }
 
   public void rename(long id, String name) {

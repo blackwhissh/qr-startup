@@ -61,7 +61,7 @@ public class ManageController {
                   return new ManagePages.BusinessRow(company.slug(), company.name(), label(company.category()), email);
                 })
             .toList();
-    return page(ManagePages.operator(auth.csrf(request), "", null, rows));
+    return page(ManagePages.operator(auth.csrf(request), "", null, BusinessService.newRequestKey(), rows));
   }
 
   @PostMapping("/manage/login")
@@ -91,10 +91,13 @@ public class ManageController {
       @RequestParam(defaultValue = "") String street,
       @RequestParam(defaultValue = "") String phone,
       @RequestParam(defaultValue = "") String description,
-      @RequestParam(defaultValue = "") String email) {
+      @RequestParam(defaultValue = "") String email,
+      @RequestParam(defaultValue = "") String requestKey) {
     Account account = auth.current(request);
     if (account == null || !account.operator()) return ResponseEntity.status(403).build();
-    BusinessService.Draft draft = new BusinessService.Draft(name, kind, city, street, phone, description, email);
+    String key = requestKey == null || requestKey.isBlank() ? BusinessService.newRequestKey() : requestKey.trim();
+    BusinessService.Draft draft =
+        new BusinessService.Draft(name, kind, city, street, phone, description, email, key);
     if (!auth.csrfOk(request)) return operatorAgain(request, "The form expired. Try again.", draft);
     try {
       BusinessService.Result result = businesses.create(draft);
@@ -206,7 +209,11 @@ public class ManageController {
                         label(company.category()),
                         accounts.findOwner(company.slug()).map(Account::email).orElse("")))
             .toList();
-    return page(ManagePages.operator(auth.csrf(request), error, draft, rows));
+    String key =
+        draft != null && draft.requestKey() != null && !draft.requestKey().isBlank()
+            ? draft.requestKey()
+            : BusinessService.newRequestKey();
+    return page(ManagePages.operator(auth.csrf(request), error, draft, key, rows));
   }
 
   private Company editable(HttpServletRequest request, String slug) {
