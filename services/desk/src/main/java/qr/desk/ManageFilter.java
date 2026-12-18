@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Locale;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -55,16 +56,53 @@ public class ManageFilter extends OncePerRequestFilter {
     return path.equals("/manage") && "GET".equalsIgnoreCase(request.getMethod());
   }
 
+  /**
+   * QR-21: owners may only touch their own company. Missing or ambiguous company/slug
+   * parameters fail closed on scoped routes. Operator-only mutations stay operator-only.
+   */
   private static boolean forbiddenToOwner(HttpServletRequest request, String path, Account account) {
     if ("POST".equalsIgnoreCase(request.getMethod())
-        && (path.equals("/manage/businesses") || path.equals("/manage/password") || path.equals("/api/reviews/sync"))) {
+        && (path.equals("/manage/businesses")
+            || path.equals("/manage/password")
+            || path.equals("/api/reviews/sync"))) {
       return true;
     }
-    String company = request.getParameter("company");
-    if (company != null && !company.equals(account.companySlug())) return true;
-    String slug = request.getParameter("slug");
-    if (slug != null && !slug.equals(account.companySlug())) return true;
+    if (path.startsWith("/manage/demo-activity")) {
+      return true;
+    }
+
+    String own = account.companySlug() == null ? "" : account.companySlug().trim();
+    if (own.isEmpty()) return true;
+
+    ScopeParam company = scopeParam(request, "company");
+    ScopeParam slug = scopeParam(request, "slug");
+
+    if (company.kind == Kind.MISSING && slug.kind == Kind.MISSING) {
+      return requiresExplicitScope(path);
+    }
+    if (company.kind == Kind.BAD || slug.kind == Kind.BAD) return true;
+    if (company.kind == Kind.VALUE && !own.equals(company.value)) return true;
+    if (slug.kind == Kind.VALUE && !own.equals(slug.value)) return true;
     return false;
+  }
+
+  /** Analytics and reviews need an explicit tenant; edit binds the signed-in owner when slug is omitted. */
+  private static boolean requiresExplicitScope(String path) {
+    if (path.startsWith("/api/analytics")) return true;
+    if (path.equals("/api/reviews") || path.startsWith("/api/reviews/")) return true;
+    return false;
+  }
+
+  private static ScopeParam scopeParam(HttpServletRequest request, String name) {
+    String[] values = request.getParameterValues(name);
+    if (values == null || values.length == 0) return ScopeParam.MISSING;
+    if (values.length != 1) return ScopeParam.BAD;
+    String value = values[0] == null ? "" : values[0].trim();
+    if (value.isEmpty()) return ScopeParam.BAD;
+    if (!value.equals(value.toLowerCase(Locale.ROOT)) || !value.matches("[a-z0-9-]{2,40}")) {
+      return ScopeParam.BAD;
+    }
+    return new ScopeParam(Kind.VALUE, value);
   }
 
   private static void deny(HttpServletRequest request, HttpServletResponse response, String path) throws IOException {
@@ -82,5 +120,16 @@ public class ManageFilter extends OncePerRequestFilter {
     String context = request.getContextPath();
     if (context != null && !context.isEmpty() && uri.startsWith(context)) uri = uri.substring(context.length());
     return uri;
+  }
+
+  private enum Kind {
+    MISSING,
+    BAD,
+    VALUE
+  }
+
+  private record ScopeParam(Kind kind, String value) {
+    static final ScopeParam MISSING = new ScopeParam(Kind.MISSING, "");
+    static final ScopeParam BAD = new ScopeParam(Kind.BAD, "");
   }
 }

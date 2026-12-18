@@ -176,9 +176,11 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 | Role | How you get it |
 | --- | --- |
-| **Operator** | Seeded on desk startup from `MANAGE_EMAIL` + `MANAGE_PASSWORD` (required). Can manage all businesses, including Linden (`cafe`). |
+| **Operator** | Seeded on desk startup from `MANAGE_EMAIL` + `MANAGE_PASSWORD` (required). Can manage all businesses, including Linden (`cafe`). Only the operator may open demo activity logs or trigger review sync. |
 | **Linden owner** | **Not seeded.** Linden is the demo brand in content/analytics only. There is no `cafe` owner row in desk unless you create one outside this repo’s seed path. |
 | **Owner (any new business)** | Operator creates a business under `/manage` → one-time owner email/password is shown on the created page. Do **not** create slug `cafe` (reserved for Linden). |
+
+**Management scope (QR-21):** Owners may edit/export only their own `company`/`slug`. Missing, blank, duplicated, or foreign scope on `/api/analytics/**` and `/api/reviews` fails closed (HTTP 403). Anonymous callers get 401 on those APIs and a redirect to `/manage` for HTML routes. `/api/companies` returns only the signed-in owner’s row.
 
 To exercise the **owner** UI against Linden specifically, either use the operator account or add an owner row yourself in a private env (never commit passwords). For a normal owner path in demos, create a second business with a different name.
 
