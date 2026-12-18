@@ -50,14 +50,25 @@ jobs:
       - name: Package (tests already green on CI for push deploys)
         run: mvn -B -pl services/content,services/analytics,services/desk -am -DskipTests package
 
+      - name: Stage boot jars
+        run: |
+          set -euo pipefail
+          # upload-artifact globs over services/*/target/*.jar do not reliably restore
+          # nested paths on download — stage one fat jar per module under cd-jars/.
+          mkdir -p cd-jars
+          for module in content analytics desk; do
+            rm -f "services/${module}/target/"*.jar.original
+            jar="$(find "services/${module}/target" -maxdepth 1 -type f -name "${module}-*.jar" ! -name '*.original' | head -n 1)"
+            test -n "$jar" || { echo "missing boot jar for ${module}" >&2; ls -la "services/${module}/target" >&2; exit 1; }
+            cp -f "$jar" "cd-jars/${module}.jar"
+            ls -la "cd-jars/${module}.jar"
+          done
+
       - name: Upload module jars
         uses: actions/upload-artifact@v4
         with:
           name: service-jars
-          path: |
-            services/content/target/*.jar
-            services/analytics/target/*.jar
-            services/desk/target/*.jar
+          path: cd-jars/*.jar
           if-no-files-found: error
           retention-days: 2
 
@@ -78,15 +89,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: service-jars
-          path: .
+          path: cd-jars
 
-      - name: Keep boot jar only
+      - name: Confirm jar
         run: |
           set -euo pipefail
-          # Spring Boot leaves *.jar.original beside the fat jar; Docker COPY *.jar would grab both.
-          rm -f "services/${{ matrix.module }}/target/"*.jar.original
-          ls -la "services/${{ matrix.module }}/target/"*.jar
-          test "$(ls "services/${{ matrix.module }}/target/"*.jar | wc -l)" -eq 1
+          ls -la cd-jars/
+          test -f "cd-jars/${{ matrix.module }}.jar"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
