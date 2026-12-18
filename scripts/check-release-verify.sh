@@ -32,8 +32,17 @@ for compose in docker-compose.yml deploy/docker-compose.yml; do
     || die "$compose postgres service missing healthcheck"
   grep -q 'pg_isready' "$compose" || die "$compose missing pg_isready healthcheck"
   grep -q 'condition: service_healthy' "$compose" || die "$compose missing service_healthy gating"
+  # App readiness so remote-up can --wait before gateway recreate.
+  grep -A80 '^  content:' "$compose" | grep -q 'actuator/health' \
+    || die "$compose content service missing actuator healthcheck"
+  grep -A80 '^  analytics:' "$compose" | grep -q 'actuator/health' \
+    || die "$compose analytics service missing actuator healthcheck"
+  grep -A80 '^  desk:' "$compose" | grep -q 'actuator/health' \
+    || die "$compose desk service missing actuator healthcheck"
 done
-log "OK PostgreSQL init + compose health gating"
+grep -q 'wait-timeout\|--wait' deploy/remote-up.sh \
+  || die "remote-up must wait for app health before gateway recreate"
+log "OK PostgreSQL + app healthchecks + compose wait gating"
 
 # --- Gateway edge ---
 grep -q 'location ^~ /internal' gateway/nginx.conf || die "nginx missing /internal deny"

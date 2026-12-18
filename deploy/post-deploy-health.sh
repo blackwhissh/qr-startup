@@ -45,15 +45,15 @@ fi
 
 GATEWAY_BIND="${KARTE_GATEWAY_BIND:-127.0.0.1:8080}"
 BASE="${KARTE_HEALTH_BASE:-http://${GATEWAY_BIND}}"
-TRIES="${KARTE_HEALTH_TRIES:-45}"
+# After compose --wait, edge probes should be quick; keep headroom for cold starts.
+TRIES="${KARTE_HEALTH_TRIES:-90}"
 PG_USER="${POSTGRES_USER:-qr}"
 
 need_cmd() { command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"; }
 need_cmd curl
 
-
 dump_diagnostics() {
-  log "redacted diagnostics (compose ps / recent gateway logs)"
+  log "redacted diagnostics (compose ps / recent service logs)"
   if [[ "$SKIP_COMPOSE" == "1" ]]; then
     echo "--- compose diagnostics skipped (KARTE_HEALTH_SKIP_COMPOSE=1) ---" | redact >&2
     return
@@ -63,9 +63,28 @@ dump_diagnostics() {
     "${COMPOSE[@]}" ps 2>&1 || true
     echo "--- postgres health ---"
     "${COMPOSE[@]}" exec -T postgres pg_isready -U "$PG_USER" 2>&1 || true
+    echo "--- content logs (tail) ---"
+    "${COMPOSE[@]}" logs --no-color --tail=60 content 2>&1 || true
     echo "--- gateway logs (tail) ---"
     "${COMPOSE[@]}" logs --no-color --tail=40 gateway 2>&1 || true
   } | redact >&2
+}
+
+# Fail closed early if an app container exited or is crash-looping.
+assert_app_running() {
+  local svc="$1"
+  [[ "$SKIP_COMPOSE" == "1" ]] && return 0
+  local cid status
+  cid="$("${COMPOSE[@]}" ps -q "$svc" 2>/dev/null || true)"
+  if [[ -z "$cid" ]]; then
+    dump_diagnostics
+    die "$svc has no container — refuse further probes"
+  fi
+  status="$(docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null || true)"
+  if [[ "$status" != "running" ]]; then
+    dump_diagnostics
+    die "$svc status=${status:-unknown} (not running) — refuse further probes"
+  fi
 }
 
 if [[ "$SKIP_COMPOSE" != "1" ]]; then
@@ -86,6 +105,11 @@ if [[ "$SKIP_COMPOSE" != "1" ]]; then
     die "Postgres not ready (pg_isready failed)"
   fi
   log "OK postgres ready"
+
+  for svc in content analytics desk; do
+    assert_app_running "$svc"
+  done
+  log "OK content/analytics/desk containers running"
 else
   log "SKIP compose/postgres checks (KARTE_HEALTH_SKIP_COMPOSE=1)"
 fi
@@ -94,6 +118,9 @@ wait_http() {
   local path="$1" expect_re="$2" name="$3"
   local i code
   for ((i = 1; i <= TRIES; i++)); do
+    if [[ "$SKIP_COMPOSE" != "1" && $((i % 5)) -eq 0 ]]; then
+      assert_app_running content
+    fi
     code="$(curl -sS -o /tmp/karte-health-body -w '%{http_code}' --max-time 5 "${BASE}${path}" 2>/dev/null || true)"
     if [[ "$code" =~ ^($expect_re)$ ]]; then
       log "OK $name → HTTP $code"

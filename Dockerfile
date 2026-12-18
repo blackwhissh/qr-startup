@@ -13,7 +13,10 @@ RUN mvn -pl services/${MODULE} -am -DskipTests package
 
 FROM eclipse-temurin:21-jre
 ARG MODULE=content
-RUN if [ "$MODULE" = "content" ]; then apt-get update && apt-get install -y --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*; fi
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends curl \
+    $(if [ "$MODULE" = "content" ]; then echo nodejs; fi) \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /src/services/${MODULE}/target/*.jar /app/app.jar
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

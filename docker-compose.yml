@@ -32,6 +32,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 40s
 
   analytics:
     build:
@@ -47,6 +53,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8082/actuator/health >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 40s
 
   desk:
     build:
@@ -66,9 +78,15 @@ services:
       postgres:
         condition: service_healthy
       content:
-        condition: service_started
+        condition: service_healthy
       analytics:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8083/actuator/health >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 40s
 
   gateway:
     image: nginx:1.27
@@ -77,9 +95,12 @@ services:
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
-      - content
-      - analytics
-      - desk
+      content:
+        condition: service_healthy
+      analytics:
+        condition: service_healthy
+      desk:
+        condition: service_healthy
 
 volumes:
   # QR-19: pgdata + content_publish are the durable restore targets.
