@@ -1,5 +1,6 @@
 package qr.desk;
 
+import java.text.Normalizer;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +23,9 @@ public class BusinessService {
     String email = email(raw.email());
     if (accounts.findByEmail(email).isPresent()) {
       throw new ManageException("That email already has a sign-in.");
+    }
+    if ("cafe".equals(slugify(raw.name()))) {
+      throw new ManageException("The cafe slug is reserved for the Linden demo. Choose another name.");
     }
     Draft draft = new Draft(raw.name(), raw.kindId(), raw.city(), raw.street(), raw.phone(), raw.description(), email);
     CatalogClient.Created created = catalog.create(draft);
@@ -71,6 +75,14 @@ public class BusinessService {
       throw new ManageException("Enter the owner's email.");
     }
     return text;
+  }
+
+  /** Same folding as content create — blocks recreating the seeded Linden slug from desk. */
+  static String slugify(String name) {
+    String folded = Normalizer.normalize(name == null ? "" : name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+    String slug = folded.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+    if (slug.length() > 36) slug = slug.substring(0, 36).replaceAll("-$", "");
+    return slug;
   }
 
   public record Draft(

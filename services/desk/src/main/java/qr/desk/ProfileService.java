@@ -162,15 +162,17 @@ public class ProfileService {
     for (int i = 0; i < count; i++) {
       String name = clip(at(names, i), 80);
       String detail = clip(at(details, i), 120);
-      String price = clip(at(prices, i), 24);
-      if (name.isBlank() && detail.isBlank() && price.isBlank()) continue;
+      // Validate prices before clipping so overlong input is rejected instead of silently truncated.
+      String priceInput = normalize(at(prices, i));
+      String price = strict ? priceInput : clip(at(prices, i), 24);
+      if (name.isBlank() && detail.isBlank() && priceInput.isBlank()) continue;
       if (!strict) {
         items.add(new BrandProfile.Dish(name, detail, price));
         continue;
       }
       name = BusinessService.line(name, 1, 80, "Each dish needs a name.");
       detail = detail.isBlank() ? "" : BusinessService.line(detail, 1, 120, "A dish detail is too long.");
-      price = price.isBlank() ? "" : BusinessService.line(price, 1, 24, "A price is too long.");
+      price = priceInput.isBlank() ? "" : BusinessService.line(priceInput, 1, 24, "A price is too long.");
       items.add(new BrandProfile.Dish(name, detail, price));
     }
     return List.copyOf(items);
@@ -256,8 +258,12 @@ public class ProfileService {
     return index < values.length && values[index] != null ? values[index] : "";
   }
 
+  private static String normalize(String value) {
+    return value == null ? "" : value.replaceAll("\\s+", " ").trim();
+  }
+
   private static String clip(String value, int max) {
-    String text = value == null ? "" : value.replaceAll("\\s+", " ").trim();
+    String text = normalize(value);
     return text.length() > max ? text.substring(0, max) : text;
   }
 }
