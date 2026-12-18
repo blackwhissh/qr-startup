@@ -31,8 +31,16 @@ final class ManagePages {
             .formatted(error(error), esc(csrf)));
   }
 
-  static String operator(String csrf, String error, BusinessService.Draft draft, List<BusinessRow> rows) {
-    BusinessService.Draft values = draft == null ? new BusinessService.Draft("", "restaurant", "", "", "", "", "") : draft;
+  static String operator(
+      String csrf, String error, BusinessService.Draft draft, String requestKey, List<BusinessRow> rows) {
+    BusinessService.Draft values =
+        draft == null ? new BusinessService.Draft("", "restaurant", "", "", "", "", "", requestKey) : draft;
+    String key =
+        requestKey == null || requestKey.isBlank()
+            ? (values.requestKey() == null || values.requestKey().isBlank()
+                ? BusinessService.newRequestKey()
+                : values.requestKey())
+            : requestKey;
     return layout(
         "Add a business",
         """
@@ -52,6 +60,7 @@ final class ManagePages {
             %s
             <form method="post" action="/manage/businesses" autocomplete="off">
               <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="requestKey" value="%s">
               <label>Business name <input name="name" required maxlength="80" value="%s"></label>
               <label>Kind
                 <select name="kind">
@@ -76,6 +85,7 @@ final class ManagePages {
                 signOut(csrf),
                 error(error),
                 esc(csrf),
+                esc(key),
                 esc(values.name()),
                 options(values.kindId()),
                 esc(values.city()),

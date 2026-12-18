@@ -10,12 +10,13 @@ import org.springframework.stereotype.Component;
  * Versioned desk schema upgrades. Current baseline is {@link #CURRENT_VERSION}.
  *
  * <p>Empty and legacy (pre-{@code schema_meta}) databases adopt the current version. Unknown newer
- * versions fail before any schema writes.
+ * versions fail before any schema writes. Version 2 adds {@code create_requests} for recoverable
+ * company creation (QR-18).
  */
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 1;
+  public static final int CURRENT_VERSION = 2;
 
   private final JdbcTemplate jdbc;
 
@@ -42,6 +43,7 @@ public class SchemaMigrator implements ApplicationRunner {
     }
     if (version != null && version == CURRENT_VERSION) {
       ensureAccountsTable();
+      ensureCreateRequestsTable();
       return;
     }
 
@@ -57,6 +59,11 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureAccountsTable();
       return;
     }
+    if (targetVersion == 2) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
   }
 
@@ -70,6 +77,23 @@ public class SchemaMigrator implements ApplicationRunner {
           role varchar(16) not null,
           company_slug varchar(40),
           company_name varchar(120),
+          created_at bigint not null
+        )
+        """);
+  }
+
+  private void ensureCreateRequestsTable() {
+    jdbc.execute(
+        """
+        create table if not exists create_requests (
+          request_key varchar(64) primary key,
+          email varchar(200) not null,
+          slug varchar(40),
+          company_name varchar(120),
+          password_hash varchar(100),
+          password_reveal varchar(64),
+          warning varchar(400),
+          status varchar(16) not null,
           created_at bigint not null
         )
         """);

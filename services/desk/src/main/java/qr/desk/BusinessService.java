@@ -2,44 +2,161 @@ package qr.desk;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
 public class BusinessService {
   private final AccountRepository accounts;
+  private final CreateRequestRepository createRequests;
   private final ManageAuth auth;
   private final CatalogClient catalog;
   private final AnalyticsClient analytics;
 
   public BusinessService(
-      AccountRepository accounts, ManageAuth auth, CatalogClient catalog, AnalyticsClient analytics) {
+      AccountRepository accounts,
+      CreateRequestRepository createRequests,
+      ManageAuth auth,
+      CatalogClient catalog,
+      AnalyticsClient analytics) {
     this.accounts = accounts;
+    this.createRequests = createRequests;
     this.auth = auth;
     this.catalog = catalog;
     this.analytics = analytics;
   }
 
   public Result create(Draft raw) {
+    return create(raw, raw.requestKey());
+  }
+
+  public Result create(Draft raw, String requestKeyRaw) {
+    String requestKey = normalizeRequestKey(requestKeyRaw);
+    CreateRequestRepository.CreateRequest prior = createRequests.find(requestKey).orElse(null);
+    if (prior != null && prior.complete() && prior.hasPassword() && prior.hasContent()) {
+      return new Result(
+          prior.slug(),
+          prior.companyName(),
+          prior.email(),
+          prior.passwordReveal(),
+          prior.warning() == null ? "" : prior.warning());
+    }
+
     String email = email(raw.email());
-    if (accounts.findByEmail(email).isPresent()) {
-      throw new ManageException("That email already has a sign-in.");
+    if (prior != null && !prior.email().equals(email)) {
+      throw new ManageException("This create request already belongs to a different owner email.");
+    }
+    Optional<Account> existingEmail = accounts.findByEmail(email);
+    if (existingEmail.isPresent()) {
+      Account account = existingEmail.get();
+      if (prior == null
+          || !prior.hasContent()
+          || account.companySlug() == null
+          || !account.companySlug().equals(prior.slug())) {
+        throw new ManageException("That email already has a sign-in.");
+      }
     }
     if ("cafe".equals(slugify(raw.name()))) {
       throw new ManageException("The cafe slug is reserved for the Linden demo. Choose another name.");
     }
-    Draft draft = new Draft(raw.name(), raw.kindId(), raw.city(), raw.street(), raw.phone(), raw.description(), email);
-    CatalogClient.Created created = catalog.create(draft);
-    String password = auth.randomPassword();
+    Draft draft =
+        new Draft(
+            raw.name(),
+            raw.kindId(),
+            raw.city(),
+            raw.street(),
+            raw.phone(),
+            raw.description(),
+            email,
+            requestKey);
+
+    if (prior == null) {
+      try {
+        createRequests.start(requestKey, email);
+      } catch (DataIntegrityViolationException error) {
+        prior = createRequests.find(requestKey).orElse(null);
+        if (prior != null && prior.complete() && prior.hasPassword() && prior.hasContent()) {
+          return new Result(
+              prior.slug(),
+              prior.companyName(),
+              prior.email(),
+              prior.passwordReveal(),
+              prior.warning() == null ? "" : prior.warning());
+        }
+        if (prior == null) throw new ManageException("The business could not be saved.");
+      }
+    }
+
+    CatalogClient.Created created = ensureContent(draft, createRequests.find(requestKey).orElse(null));
+    createRequests.rememberContent(
+        requestKey, created.slug(), created.name(), created.warning() == null ? "" : created.warning());
+
+    String password;
+    String passwordHash;
+    CreateRequestRepository.CreateRequest afterContent =
+        createRequests.find(requestKey).orElseThrow(() -> new ManageException("The business could not be saved."));
+    if (afterContent.hasPassword()) {
+      password = afterContent.passwordReveal();
+      passwordHash = afterContent.passwordHash();
+    } else {
+      password = auth.randomPassword();
+      passwordHash = auth.hash(password);
+      createRequests.rememberPassword(requestKey, passwordHash, password);
+    }
+
     try {
       analytics.register(created.slug(), created.name(), created.category(), created.timezone(), created.locale());
-      accounts.insertOwner(email, auth.hash(password), created.slug(), created.name());
+      ensureOwner(email, passwordHash, created.slug(), created.name());
+      createRequests.markComplete(requestKey);
     } catch (RuntimeException error) {
-      catalog.delete(created.slug());
-      analytics.delete(created.slug());
+      // Keep content + create_requests so the same request key can resume after a timeout.
       if (error instanceof ManageException manage) throw manage;
       throw new ManageException("The business could not be saved.");
     }
-    return new Result(created.slug(), created.name(), email, password, created.warning());
+    return new Result(
+        created.slug(),
+        created.name(),
+        email,
+        password,
+        created.warning() == null ? "" : created.warning());
+  }
+
+  private CatalogClient.Created ensureContent(Draft draft, CreateRequestRepository.CreateRequest prior) {
+    if (prior != null && prior.hasContent()) {
+      return catalog
+          .findBySlug(prior.slug())
+          .map(
+              company ->
+                  new CatalogClient.Created(
+                      company.slug(),
+                      company.name(),
+                      company.category(),
+                      company.timezone(),
+                      company.locale(),
+                      prior.warning() == null ? "" : prior.warning()))
+          .orElseGet(() -> catalog.create(draft));
+    }
+    return catalog.create(draft);
+  }
+
+  private void ensureOwner(String email, String passwordHash, String slug, String name) {
+    Optional<Account> owner = accounts.findOwner(slug);
+    if (owner.isPresent()) {
+      accounts.updatePassword(owner.get().id(), passwordHash);
+      return;
+    }
+    Optional<Account> byEmail = accounts.findByEmail(email);
+    if (byEmail.isPresent()) {
+      Account account = byEmail.get();
+      if (account.companySlug() != null && account.companySlug().equals(slug)) {
+        accounts.updatePassword(account.id(), passwordHash);
+        return;
+      }
+      throw new ManageException("That email already has a sign-in.");
+    }
+    accounts.insertOwner(email, passwordHash, slug, name);
   }
 
   public Result resetPassword(String slug) {
@@ -50,6 +167,21 @@ public class BusinessService {
     String password = auth.randomPassword();
     accounts.updatePassword(owner.id(), auth.hash(password));
     return new Result(company.slug(), company.name(), owner.email(), password, "");
+  }
+
+  static String normalizeRequestKey(String value) {
+    String text = value == null ? "" : value.trim();
+    if (text.isEmpty()) {
+      return newRequestKey();
+    }
+    if (!text.matches("[A-Za-z0-9_-]{16,64}")) {
+      throw new ManageException("The create request key is invalid.");
+    }
+    return text;
+  }
+
+  static String newRequestKey() {
+    return UUID.randomUUID().toString().replace("-", "");
   }
 
   static String line(String value, int min, int max, String message) {
@@ -86,7 +218,19 @@ public class BusinessService {
   }
 
   public record Draft(
-      String name, String kindId, String city, String street, String phone, String description, String email) {}
+      String name,
+      String kindId,
+      String city,
+      String street,
+      String phone,
+      String description,
+      String email,
+      String requestKey) {
+    public Draft(
+        String name, String kindId, String city, String street, String phone, String description, String email) {
+      this(name, kindId, city, street, phone, description, email, null);
+    }
+  }
 
   public record Result(String slug, String name, String email, String password, String warning) {}
 
