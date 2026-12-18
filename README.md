@@ -58,7 +58,7 @@ Browser
 | `preview/` | Offline analytics HTML mock with sample figures | — | open file locally; **not** wired to APIs |
 | Root `pom.xml` | Maven parent, Spring Boot `4.2.0`, Java `21` | — | modules listed above |
 | `Dockerfile` | Full source build via `MODULE=` arg (local Compose); content image installs Node | — | `java -jar app.jar` |
-| `Dockerfile.runtime` | CD thin image: copies a prebuilt `services/$MODULE/target/*.jar` | — | `java -jar app.jar` |
+| `Dockerfile.runtime` | CD thin image: copies staged `cd-jars/$MODULE.jar` | — | `java -jar app.jar` |
 
 Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered packages). Persistence is **Spring JDBC** + SQL schemas, not JPA.
 
