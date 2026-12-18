@@ -12,3 +12,13 @@ create table if not exists companies (
   timezone varchar(64) not null,
   locale varchar(16) not null
 );
+
+create table if not exists brand_documents (
+  company_id bigint primary key,
+  slug varchar(40) not null unique,
+  document_json clob not null,
+  revision bigint not null,
+  live_revision bigint not null,
+  updated_at timestamp not null,
+  constraint brand_documents_company_fk foreign key (company_id) references companies (id) on delete cascade
+);

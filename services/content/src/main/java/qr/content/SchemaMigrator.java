@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
  * Versioned content schema upgrades. Current baseline is {@link #CURRENT_VERSION}.
  *
  * <p>Empty and legacy (pre-{@code schema_meta}) databases adopt the current version. Unknown newer
- * versions fail before any schema writes.
+ * versions fail before any schema writes. Version 2 adds SQL-backed brand documents (QR-17).
  */
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 1;
+  public static final int CURRENT_VERSION = 2;
 
   private final JdbcTemplate jdbc;
 
@@ -42,6 +42,7 @@ public class SchemaMigrator implements ApplicationRunner {
     }
     if (version != null && version == CURRENT_VERSION) {
       ensureCompaniesTable();
+      ensureBrandDocumentsTable();
       return;
     }
 
@@ -57,6 +58,11 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureCompaniesTable();
       return;
     }
+    if (targetVersion == 2) {
+      ensureCompaniesTable();
+      ensureBrandDocumentsTable();
+      return;
+    }
     throw new IllegalStateException("No content upgrade path to version " + targetVersion);
   }
 
@@ -70,6 +76,21 @@ public class SchemaMigrator implements ApplicationRunner {
           category varchar(40) not null,
           timezone varchar(64) not null,
           locale varchar(16) not null
+        )
+        """);
+  }
+
+  private void ensureBrandDocumentsTable() {
+    jdbc.execute(
+        """
+        create table if not exists brand_documents (
+          company_id bigint primary key,
+          slug varchar(40) not null unique,
+          document_json clob not null,
+          revision bigint not null,
+          live_revision bigint not null,
+          updated_at timestamp not null,
+          constraint brand_documents_company_fk foreign key (company_id) references companies (id) on delete cascade
         )
         """);
   }

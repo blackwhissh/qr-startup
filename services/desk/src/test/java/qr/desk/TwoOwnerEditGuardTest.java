@@ -244,6 +244,7 @@ class TwoOwnerEditGuardTest {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     form.add("csrf", csrf);
     form.add("slug", slug);
+    form.add("revision", "1");
     form.add("name", slug.equals(OWNER_B) ? "Beta Bakery" : slug.equals("cafe") ? "Linden Café" : "Alpha Bistro");
     form.add("phone", "+49 30 555555");
     form.add("street", "Sample Street 1");
@@ -274,7 +275,8 @@ class TwoOwnerEditGuardTest {
         List.of(),
         List.of(new BrandProfile.MenuGroup("Menu", "", List.of(new BrandProfile.Dish("House dish", "Seasonal", price)))),
         List.of(),
-        List.of());
+        List.of(),
+        1L);
   }
 
   private static String firstPrice(BrandProfile profile) {
