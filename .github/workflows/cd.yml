@@ -1,16 +1,17 @@
-# CD — build service images to GHCR, then SSH-deploy Compose on the production VM.
-# Secrets (repository Actions secrets), same names as Relay when sharing the VM:
-#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY
-# Optional (required if GHCR packages are private):
-#   GHCR_TOKEN — PAT or fine-grained token with read:packages
-# Server env file (not in git): /opt/karte/.env  (MANAGE_PASSWORD, INTERNAL_TOKEN, …)
-# QR-20: remote-up invokes post-deploy-health.sh (fail-closed; redacted diagnostics).
-# QR-19: syncs deploy/backup.sh + deploy/restore.sh; verify runs check-backup-restore.sh.
+# CD — package once, push thin GHCR images, SSH-deploy Compose.
+# Secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY; optional GHCR_TOKEN.
+# Server env: /opt/karte/.env
+#
+# Runs after CI succeeds on master/main (no duplicate mvn verify / QR-19/20 scans).
+# Manual workflow_dispatch still packages from the selected ref (skips tests; CI is the gate on push).
+# QR-20: remote-up invokes post-deploy-health.sh. QR-19: syncs backup.sh + restore.sh.
 
 name: CD
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [master, main]
   workflow_dispatch:
 
@@ -21,17 +22,23 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ghcr.io/${{ github.repository }}
+  # workflow_run must deploy the tested commit, not the workflow file tip.
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 permissions:
   contents: read
   packages: write
+  actions: read
 
 jobs:
-  verify:
+  package:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -40,23 +47,22 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Verify
-        run: mvn -B -pl services/content,services/analytics,services/desk -am verify
+      - name: Package (tests already green on CI for push deploys)
+        run: mvn -B -pl services/content,services/analytics,services/desk -am -DskipTests package
 
-      - name: Release verify (Postgres, gateway, redacted health)
-        run: bash scripts/check-release-verify.sh
-
-      - name: Secret scan (fixture positive control)
-        run: bash scripts/check-secrets.sh
-
-      - name: Dependency scan
-        run: bash scripts/check-dependencies.sh
-
-      - name: Backup/restore checks (QR-19)
-        run: bash scripts/check-backup-restore.sh
+      - name: Upload module jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: service-jars
+          path: |
+            services/content/target/*.jar
+            services/analytics/target/*.jar
+            services/desk/target/*.jar
+          if-no-files-found: error
+          retention-days: 2
 
   publish:
-    needs: verify
+    needs: package
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true
@@ -65,6 +71,22 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - name: Download jars
+        uses: actions/download-artifact@v4
+        with:
+          name: service-jars
+          path: .
+
+      - name: Keep boot jar only
+        run: |
+          set -euo pipefail
+          # Spring Boot leaves *.jar.original beside the fat jar; Docker COPY *.jar would grab both.
+          rm -f "services/${{ matrix.module }}/target/"*.jar.original
+          ls -la "services/${{ matrix.module }}/target/"*.jar
+          test "$(ls "services/${{ matrix.module }}/target/"*.jar | wc -l)" -eq 1
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -82,20 +104,21 @@ jobs:
         with:
           images: ${{ env.IMAGE_PREFIX }}/${{ matrix.module }}
           tags: |
-            type=sha,prefix=,format=long
+            type=raw,value=${{ env.DEPLOY_SHA }}
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Build and push
+      - name: Build and push (prebuilt jar)
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: Dockerfile.runtime
           push: true
           build-args: |
             MODULE=${{ matrix.module }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.module }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.module }}
+          cache-from: type=gha,scope=runtime-${{ matrix.module }}
+          cache-to: type=gha,mode=max,scope=runtime-${{ matrix.module }}
 
   deploy:
     needs: publish
@@ -104,6 +127,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Configure SSH
         env:
@@ -123,7 +148,7 @@ jobs:
 
       - name: Sync deploy bundle
         env:
-          IMAGE_TAG: ${{ github.sha }}
+          IMAGE_TAG: ${{ env.DEPLOY_SHA }}
           IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
         run: |
           set -euo pipefail
@@ -153,5 +178,4 @@ jobs:
             echo "GHCR_TOKEN unset — pulls assume public GHCR packages."
           fi
           # remote-up pulls/recreates then runs post-deploy-health.sh (QR-20).
-          # A broken Postgres/gateway probe fails this step and stops the rollout.
           ssh karte-deploy 'bash /opt/karte/remote-up.sh'
