@@ -233,7 +233,7 @@ mvn -B verify
 node page/check-guest-contracts.mjs
 ```
 
-Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), desk **two-owner edit guards** (`TwoOwnerEditGuardTest`), desk **create recovery** (`CompanyCreateRecoveryTest`: timeout after each write + same request key → one company / one owner login), content **create idempotency** (`CompanyCreateIdempotencyTest`), versioned **schema upgrades** (`SchemaMigratorTest` in content/analytics/desk), and content **recoverable menu revision** (`MenuRevisionPublishTest`: failed render keeps last good DE/EN routes, concurrent save → conflict, wipe derived HTML + republish from SQL keeps price). Prefer Compose for full UI smoke.
+Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), desk **two-owner edit guards** (`TwoOwnerEditGuardTest`), desk **create recovery** (`CompanyCreateRecoveryTest`: timeout after each write + same request key → one company / one owner login), content **create idempotency** (`CompanyCreateIdempotencyTest`), versioned **schema upgrades** (`SchemaMigratorTest` in content/analytics/desk), content **recoverable menu revision** (`MenuRevisionPublishTest`: failed render keeps last good DE/EN routes, concurrent save → conflict, wipe derived HTML + republish from SQL keeps price), and analytics **report reconcile** (`ReportReconcileTest`: same company timezone/date bounds across activity, dashboard, PDF and XLSX; review clicks stay separate from synced reviews with no inferred placement). Prefer Compose for full UI smoke.
 
 ### Migrate / schema
 
@@ -329,7 +329,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 - Linden guest card, print layouts, DE/EN place page.
 - Operator marketing pages for Karte.
 - Operator/owner manage flows (create business, edit profile, change password for owners).
-- Analytics dashboard (real guest events only by default), review list, sync (Google token or reconnect), PDF/XLSX export. Operator demo-activity report reads `demo_events` only.
+- Analytics dashboard (real guest events only by default), review list, sync (Google token or reconnect), PDF/XLSX export. Activity, dashboard and exports share the company timezone and selected date bounds; review clicks are not treated as published reviews and synced reviews are not assigned to a placement (QR-24). Operator demo-activity report reads `demo_events` only.
 - Service split with internal token and gateway routing.
 
 ### Incomplete / fragile

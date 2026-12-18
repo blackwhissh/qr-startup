@@ -73,7 +73,7 @@ public class AnalyticsExportService {
             case "results" -> results(slug, days, from, to);
             case "reviews" -> reviews(slug, days, from, to, stars, reply, text, query, sort);
             case "live" -> live(slug);
-            case "activity" -> activity(slug, kind);
+            case "activity" -> activity(slug, days, from, to, kind);
             default -> throw new IllegalArgumentException("Unknown section.");
           });
     }
@@ -145,7 +145,8 @@ public class AnalyticsExportService {
     if (present(kind) && !kind.equalsIgnoreCase("all")) {
       out.append(" Activity is limited to ").append(kind).append(" events.");
     }
-    out.append(" Activity lists the latest 200 events. Live is the current moment.");
+    out.append(
+        " Activity uses the same company timezone and date range as the dashboard, then lists up to 200 matching events. Live is the current moment and ignores the date range. Review clicks are guest-page opens of Google; published reviews are synced Google reviews and are not assigned to a placement.");
     return out.toString();
   }
 
@@ -352,18 +353,20 @@ public class AnalyticsExportService {
     }
     List<List<String>> placements = new ArrayList<>();
     for (AnalyticsService.PlacementResult row : response.placements()) {
-      placements.add(
-          List.of(row.label(), count(row.reviewClicks()), count(row.published()), one(row.perHundred())));
+      placements.add(List.of(row.label(), count(row.reviewClicks())));
     }
     return new ReportFiles.Sheet(
         "Results",
         List.of(
             block("Summary", List.of("Metric", "Value"), summary),
             block("Daily", List.of("Date", "Review clicks", "Published reviews"), series),
+            block("Review clicks by placement", List.of("Placement", "Review clicks"), placements),
             block(
-                "By placement",
-                List.of("Placement", "Review clicks", "Published", "Per 100 clicks"),
-                placements)));
+                "Note",
+                List.of("Note"),
+                List.of(
+                    List.of(
+                        "Published Google reviews are counted for the location only. They are not assigned to a placement.")))));
   }
 
   private ReportFiles.Sheet reviews(
@@ -444,8 +447,10 @@ public class AnalyticsExportService {
             block("People", List.of("Seen", "Placement", "Device", "Last action"), people)));
   }
 
-  private ReportFiles.Sheet activity(String slug, String kind) {
-    AnalyticsService.ActivityResponse response = analytics.activityPage(slug, kind, 200);
+  private ReportFiles.Sheet activity(
+      String slug, int days, LocalDate from, LocalDate to, String kind) {
+    AnalyticsService.ActivityResponse response =
+        analytics.activityPage(slug, days, from, to, kind, 200);
     List<List<String>> rows = new ArrayList<>();
     for (AnalyticsService.ActivityItem item : response.items()) {
       rows.add(
@@ -457,11 +462,19 @@ public class AnalyticsExportService {
               item.deviceLabel(),
               item.language()));
     }
+    String heading =
+        "Events from "
+            + response.from()
+            + " to "
+            + response.to()
+            + " ("
+            + response.timezone()
+            + ")";
     return new ReportFiles.Sheet(
         "Activity",
         List.of(
             block(
-                "Latest events",
+                heading,
                 List.of("Time", "Event", "Placement", "Target", "Device", "Language"),
                 rows)));
   }

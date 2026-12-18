@@ -81,7 +81,7 @@ public class AnalyticsService {
     List<NamedCount> topTargets = top(currentRows, false, "target", 8);
     List<DeviceUnique> byDevice = deviceUniques(currentRows, previousRows);
     List<String> observations = observations(totals, previousTotals, currentRows, funnel);
-    List<ActivityItem> recent = activity(company, 12, null);
+    List<ActivityItem> recent = activity(company, current, 12, null);
     ReviewGlance reviewGlance = reviewGlance(company, current.from, current.to);
 
     return new DashboardResponse(
@@ -160,9 +160,22 @@ public class AnalyticsService {
   }
 
   public ActivityResponse activityPage(String slug, String kind, int limit) {
+    return activityPage(slug, 28, null, null, kind, limit);
+  }
+
+  public ActivityResponse activityPage(
+      String slug, int days, LocalDate from, LocalDate to, String kind, int limit) {
     Company company = requireCompany(slug);
-    List<ActivityItem> items = activity(company, Math.min(Math.max(limit, 1), 200), kind);
-    return new ActivityResponse(company.slug(), items);
+    ZoneId zone = ZoneId.of(company.timezone());
+    Window current = window(days, zone, from, to);
+    List<ActivityItem> items = activity(company, current, Math.min(Math.max(limit, 1), 200), kind);
+    return new ActivityResponse(
+        company.slug(),
+        current.days(),
+        current.startDay.toString(),
+        current.endDay.toString(),
+        company.timezone(),
+        items);
   }
 
   public FunnelResponse funnelPage(String slug, int days, String placement, String device, String language) {
@@ -309,30 +322,25 @@ public class AnalyticsService {
                         entry.getValue()[0],
                         entry.getValue()[1]))
             .toList();
-    Map<String, long[]> byPlacement = new LinkedHashMap<>();
-    byPlacement.put("menu", new long[] {0, 0});
-    byPlacement.put("review", new long[] {0, 0});
+    // Observed review clicks only. Synced Google reviews have no placement — do not infer one.
+    Map<String, Long> clickByPlacement = new LinkedHashMap<>();
+    clickByPlacement.put("menu", 0L);
+    clickByPlacement.put("review", 0L);
     for (EventRow row : currentRows) {
       if (!isReviewClick(row)) continue;
-      byPlacement.computeIfAbsent(row.placement(), key -> new long[] {0, 0})[0] += 1;
+      clickByPlacement.merge(row.placement() == null || row.placement().isBlank() ? "—" : row.placement(), 1L, Long::sum);
     }
-    // Published reviews have no placement; allocate proportionally for the preview table.
-    long clickTotal = Math.max(1, reviewClicks);
     List<PlacementResult> placements = new ArrayList<>();
-    for (Map.Entry<String, long[]> entry : byPlacement.entrySet()) {
-      long clicks = entry.getValue()[0];
-      long allocated = Math.round(published * ((double) clicks / clickTotal));
+    for (Map.Entry<String, Long> entry : clickByPlacement.entrySet()) {
       placements.add(
-          new PlacementResult(
-              entry.getKey(),
-              labelFor("placement", entry.getKey()),
-              clicks,
-              allocated,
-              clicks == 0 ? 0 : (double) allocated * 100 / clicks));
+          new PlacementResult(entry.getKey(), labelFor("placement", entry.getKey()), entry.getValue()));
     }
     return new ResultsResponse(
         company.slug(),
+        company.timezone(),
         days,
+        current.startDay.toString(),
+        current.endDay.toString(),
         company.googleConnected(),
         reviewClicks,
         previousReviewClicks,
@@ -403,10 +411,9 @@ public class AnalyticsService {
         company.googleTotalReviewCount());
   }
 
-  private List<ActivityItem> activity(Company company, int limit, String kind) {
+  private List<ActivityItem> activity(Company company, Window window, int limit, String kind) {
     ZoneId zone = ZoneId.of(company.timezone());
-    return events.recent(company.id(), limit).stream()
-        .filter(row -> kind == null || kind.isBlank() || kind.equals("all") || kind.equals(row.name()))
+    return events.recent(company.id(), window.from, window.to, kind, limit).stream()
         .map(
             row ->
                 new ActivityItem(
@@ -866,7 +873,8 @@ public class AnalyticsService {
 
   public record BreakdownResponse(String company, int days, String dimension, List<BreakdownRow> rows) {}
 
-  public record ActivityResponse(String company, List<ActivityItem> items) {}
+  public record ActivityResponse(
+      String company, int days, String from, String to, String timezone, List<ActivityItem> items) {}
 
   public record FunnelResponse(
       String company,
@@ -884,12 +892,14 @@ public class AnalyticsService {
 
   public record ResultDay(String label, String date, long reviewClicks, long published) {}
 
-  public record PlacementResult(
-      String key, String label, long reviewClicks, long published, double perHundred) {}
+  public record PlacementResult(String key, String label, long reviewClicks) {}
 
   public record ResultsResponse(
       String company,
+      String timezone,
       int days,
+      String from,
+      String to,
       boolean connected,
       long reviewClicks,
       long previousReviewClicks,

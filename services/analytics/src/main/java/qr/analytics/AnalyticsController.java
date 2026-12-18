@@ -68,11 +68,16 @@ public class AnalyticsController {
   @GetMapping("/api/analytics/activity")
   public ResponseEntity<?> activity(
       @RequestParam String company,
+      @RequestParam(defaultValue = "28") int days,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
       @RequestParam(defaultValue = "all") String kind,
       @RequestParam(defaultValue = "50") int limit) {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
-        .body(analytics.activityPage(company, kind, limit));
+        .body(
+            analytics.activityPage(
+                company, clamp(days), AnalyticsService.day(from), AnalyticsService.day(to), kind, limit));
   }
 
   @GetMapping("/api/analytics/funnel")
