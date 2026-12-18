@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Operator-only walkthrough observations — separate from restaurant event/review metrics (QR-23). */
 @RestController
 public class DemoActivityController {
   private final ManageAuth auth;
