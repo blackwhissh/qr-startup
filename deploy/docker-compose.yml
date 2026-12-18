@@ -76,6 +76,7 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?missing}
       MANAGE_EMAIL: ${MANAGE_EMAIL:-operator@localhost}
       MANAGE_PASSWORD: ${MANAGE_PASSWORD:?missing}
+      MANAGE_COOKIE_SECURE: ${MANAGE_COOKIE_SECURE:-true}
     depends_on:
       postgres:
         condition: service_healthy

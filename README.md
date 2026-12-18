@@ -88,10 +88,10 @@ Set `hero.src` and `highlights[].src` to photos under `img/` or HTTPS URLs. Prov
 
 | Mechanism | Where | Notes |
 | --- | --- | --- |
-| Session cookie `manage_session` | desk | 8h, httpOnly, SameSite=lax |
+| Session cookie `manage_session` | desk | 8h, httpOnly, SameSite=lax; **Secure** when `MANAGE_COOKIE_SECURE=true` (production Compose default) |
 | Operator seed | desk `ManageAuth` | From `MANAGE_EMAIL` / `MANAGE_PASSWORD` (**password required** or desk refuses to start) |
-| CSRF | manage HTML forms | Token in session |
-| Login lockout | desk | 8 failures / 15 minutes |
+| CSRF + origin | manage HTML forms / desk mutations | Session CSRF token; login rotates the session id; `Origin`/`Referer` must match the desk host on POST/PUT/PATCH/DELETE |
+| Login lockout | desk | 8 failures / 15 minutes per client |
 | Roles | `accounts.role` | Operator: all businesses, create, password reset, review sync. Owner: own company only |
 | `X-Internal-Token` | content `/internal/**`; analytics everything except `POST /api/events` and `/actuator/**` | Shared `INTERNAL_TOKEN` |
 | Public | guest pages, places, `/business`, `POST /api/events` | Events rate-limited per visitor |
@@ -160,6 +160,7 @@ Set values in your shell or a local env file that is **not** committed. Names on
 | --- | --- | --- |
 | `MANAGE_PASSWORD` | desk / compose | **Required.** Operator password seed |
 | `MANAGE_EMAIL` | desk / compose | Operator email (compose default exists in `docker-compose.yml`) |
+| `MANAGE_COOKIE_SECURE` | desk / production compose | Session cookie `Secure` flag (`true` by default in `deploy/docker-compose.yml`) |
 | `INTERNAL_TOKEN` | content, analytics, desk | Shared service-to-service token |
 | `ANALYTICS_GOOGLE_ACCESS_TOKEN` | analytics | Optional Google reviews; empty → fixture path |
 | `SPRING_DATASOURCE_URL` | each service | JDBC URL (H2 default if unset) |
@@ -372,13 +373,13 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 ### Tests
 
 - Place tests under each module’s `src/test/java` and keep them runnable with plain Maven (H2-friendly, preferably `MODE=PostgreSQL`).
-- Desk: `ManageAuthGateTest` (auth gate), `TwoOwnerEditGuardTest` (two-owner price save / reject / reserved `cafe`), and `CompanyCreateRecoveryTest` (idempotent create resume).
+- Desk: `ManageAuthGateTest` (auth gate), `ManagementScopeTest` (QR-21 owner scope), `ManageWriteProtectionTest` (QR-22: foreign-origin / logged-out replay / throttle / session rotation / Secure cookie), `TwoOwnerEditGuardTest` (two-owner price save / reject / reserved `cafe`), and `CompanyCreateRecoveryTest` (idempotent create resume).
 
 ### Coding patterns already used
 
 - Java 21, Spring Boot 4, records, `JdbcTemplate`.
 - Vanilla JS frontends; brands expose `window.BRAND`.
-- CSRF on manage POSTs; CSP on manage pages; internal token between services.
+- CSRF + same-origin checks on manage/desk mutations; CSP on manage pages; internal token between services.
 - User-facing copy often German for guest/demo; manage/analytics UI English.
 - Ignore build/data dirs: see `.gitignore` (`services/**/target/`, `services/**/data/`, `.cursor/backups/`).
 
