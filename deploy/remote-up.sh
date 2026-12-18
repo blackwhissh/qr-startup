@@ -88,4 +88,16 @@ KARTE_ROOT="$ROOT" COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-}" \
 docker image prune -f >/dev/null || true
 
 GATEWAY_BIND="${KARTE_GATEWAY_BIND:-127.0.0.1:8080}"
+echo "Karte containers started (tag=${KARTE_IMAGE_TAG}). Gateway on ${GATEWAY_BIND} — probing health before success."
+
+# QR-20: fail closed if Postgres or gateway routes are unhealthy (no secrets in probe logs).
+HEALTH="$ROOT/post-deploy-health.sh"
+if [[ ! -x "$HEALTH" ]]; then
+  echo "Missing executable $HEALTH (CD should sync deploy/post-deploy-health.sh) — refusing healthy deploy" >&2
+  exit 1
+fi
+KARTE_ROOT="$ROOT" COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-}" \
+  KARTE_GATEWAY_BIND="$GATEWAY_BIND" \
+  bash "$HEALTH"
+
 echo "Karte is up (tag=${KARTE_IMAGE_TAG}). Gateway on ${GATEWAY_BIND} — point Caddy at it (see Caddyfile.snippet)."

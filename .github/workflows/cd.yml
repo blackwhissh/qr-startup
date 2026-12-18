@@ -4,6 +4,7 @@
 # Optional (required if GHCR packages are private):
 #   GHCR_TOKEN — PAT or fine-grained token with read:packages
 # Server env file (not in git): /opt/karte/.env  (MANAGE_PASSWORD, INTERNAL_TOKEN, …)
+# QR-20: remote-up invokes post-deploy-health.sh (fail-closed; redacted diagnostics).
 
 name: CD
 
@@ -40,6 +41,15 @@ jobs:
 
       - name: Verify
         run: mvn -B -pl services/content,services/analytics,services/desk -am verify
+
+      - name: Release verify (Postgres, gateway, redacted health)
+        run: bash scripts/check-release-verify.sh
+
+      - name: Secret scan (fixture positive control)
+        run: bash scripts/check-secrets.sh
+
+      - name: Dependency scan
+        run: bash scripts/check-dependencies.sh
 
   publish:
     needs: verify
@@ -122,9 +132,10 @@ jobs:
             page/ karte-deploy:/opt/karte/page/
           rsync -az gateway/nginx.conf gateway/init-databases.sh karte-deploy:/opt/karte/gateway/
           ssh karte-deploy 'chmod a+rx /opt/karte/gateway/init-databases.sh'
-          rsync -az deploy/docker-compose.yml deploy/remote-up.sh deploy/ensure-db-roles.sh deploy/Caddyfile.snippet \
+          rsync -az deploy/docker-compose.yml deploy/remote-up.sh deploy/ensure-db-roles.sh \
+            deploy/post-deploy-health.sh deploy/Caddyfile.snippet \
             karte-deploy:/opt/karte/
-          ssh karte-deploy "chmod +x /opt/karte/remote-up.sh /opt/karte/ensure-db-roles.sh && printf '%s\n' 'KARTE_IMAGE_PREFIX=${IMAGE_PREFIX}' 'KARTE_IMAGE_TAG=${IMAGE_TAG}' > /opt/karte/image.env"
+          ssh karte-deploy "chmod +x /opt/karte/remote-up.sh /opt/karte/ensure-db-roles.sh /opt/karte/post-deploy-health.sh && printf '%s\n' 'KARTE_IMAGE_PREFIX=${IMAGE_PREFIX}' 'KARTE_IMAGE_TAG=${IMAGE_TAG}' > /opt/karte/image.env"
 
       - name: Pull images and restart Compose
         env:
@@ -137,4 +148,6 @@ jobs:
           else
             echo "GHCR_TOKEN unset — pulls assume public GHCR packages."
           fi
+          # remote-up pulls/recreates then runs post-deploy-health.sh (QR-20).
+          # A broken Postgres/gateway probe fails this step and stops the rollout.
           ssh karte-deploy 'bash /opt/karte/remote-up.sh'
