@@ -27,7 +27,7 @@ This stage is a **working vertical slice**, not the full roadmap in the PDF plan
 
 Planning PDFs at the repo root describe a broader product. **Treat code as source of truth**; do not implement PDF-only modules unless a ticket asks for them.
 
-**Pilot (QR-9):** first city **Gori**, 1–3 location cafés — see [`docs/pilot-qr-9.md`](docs/pilot-qr-9.md).
+**Pilot:** city **Gori** ([QR-9](docs/pilot-qr-9.md)); owner interview kit ([QR-10](docs/pilot-qr-10.md)).
 
 ---
 
