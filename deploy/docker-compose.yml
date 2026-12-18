@@ -30,9 +30,11 @@ services:
       SPRING_DATASOURCE_USERNAME: qr_content
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       PAGE_DIR: /page
+      PUBLISH_DIR: /var/karte/publish
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?missing}
     volumes:
       - ./page:/page:ro
+      - content_publish:/var/karte/publish
     depends_on:
       postgres:
         condition: service_healthy
@@ -85,3 +87,4 @@ services:
 
 volumes:
   pgdata:
+  content_publish:

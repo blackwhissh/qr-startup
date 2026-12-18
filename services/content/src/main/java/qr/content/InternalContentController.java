@@ -1,5 +1,6 @@
 package qr.content;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -51,6 +52,11 @@ public class InternalContentController {
   @PutMapping("/internal/profiles/{slug}")
   public Warning save(@PathVariable String slug, @RequestBody BrandProfile profile) {
     return new Warning(profiles.save(slug, profile));
+  }
+
+  @ExceptionHandler(ConflictException.class)
+  public ResponseEntity<Warning> conflict(ConflictException error) {
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(new Warning(error.getMessage()));
   }
 
   @ExceptionHandler(BusinessService.ManageException.class)

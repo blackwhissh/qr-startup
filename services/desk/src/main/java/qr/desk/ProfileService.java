@@ -54,7 +54,19 @@ public class ProfileService {
     List<BrandProfile.MenuGroup> groups = groups(request, strict);
     List<String> facts = facts(request, strict);
     List<BrandProfile.Link> links = links(request, strict);
-    return new BrandProfile(name, description, about, street, postal, city, place, phone, hours, menus, groups, facts, links);
+    Long revision = revision(request);
+    return new BrandProfile(
+        name, description, about, street, postal, city, place, phone, hours, menus, groups, facts, links, revision);
+  }
+
+  private static Long revision(HttpServletRequest request) {
+    String raw = request.getParameter("revision");
+    if (raw == null || raw.isBlank()) return null;
+    try {
+      return Long.parseLong(raw.trim());
+    } catch (NumberFormatException error) {
+      return null;
+    }
   }
 
   private List<BrandProfile.Hour> hours(HttpServletRequest request, boolean strict) {

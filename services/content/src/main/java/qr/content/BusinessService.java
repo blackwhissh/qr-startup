@@ -1,7 +1,6 @@
 package qr.content;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Set;
@@ -32,10 +31,13 @@ public class BusinessService {
 
   private final CompanyRepository companies;
   private final BrandPublisher publisher;
+  private final BrandDocumentRepository documents;
 
-  public BusinessService(CompanyRepository companies, BrandPublisher publisher) {
+  public BusinessService(
+      CompanyRepository companies, BrandPublisher publisher, BrandDocumentRepository documents) {
     this.companies = companies;
     this.publisher = publisher;
+    this.documents = documents;
   }
 
   public Created create(Draft raw) {
@@ -50,28 +52,41 @@ public class BusinessService {
             phone(raw.phone()),
             line(raw.description(), 10, 400, "Describe the business in one or two sentences."));
     String slug = uniqueSlug(draft.name());
-    Path file = null;
     try {
-      file = publisher.write(slug, draft);
-      companies.insert(slug, draft.name(), draft.kindId(), "Europe/Berlin", "de");
+      // SQL is the system of record; do not write customer brands into the release tree.
+      String documentJson = publisher.documentJsonFromDraft(slug, draft);
+      long companyId = companies.insert(slug, draft.name(), draft.kindId(), "Europe/Berlin", "de");
+      documents.insert(companyId, slug, documentJson, 1L, 0L);
+      String warning =
+          publisher.publishDocument(
+              slug, documentJson, "The sign-in was created, but the public page was not rebuilt.");
+      if (warning.isBlank()) {
+        documents.markLive(slug, 1L);
+      }
+      return new Created(slug, draft.name(), draft.kindId(), "Europe/Berlin", "de", warning);
     } catch (DataIntegrityViolationException error) {
-      publisher.remove(slug);
+      rollbackCreate(slug);
       throw new ManageException("That business is already in use.");
     } catch (IOException error) {
-      publisher.remove(slug);
+      rollbackCreate(slug);
       throw new ManageException("The business file could not be written.");
     } catch (RuntimeException error) {
-      if (file != null) publisher.remove(slug);
+      rollbackCreate(slug);
       throw error;
     }
-    return new Created(slug, draft.name(), draft.kindId(), "Europe/Berlin", "de", publisher.publish());
   }
 
   public void delete(String slug) {
     if (slug == null || !slug.matches("[a-z0-9-]{2,40}")) return;
+    documents.deleteBySlug(slug);
     companies.delete(slug);
-    publisher.remove(slug);
-    publisher.publish();
+    publisher.removeLive(slug);
+  }
+
+  private void rollbackCreate(String slug) {
+    documents.deleteBySlug(slug);
+    companies.delete(slug);
+    publisher.removeLive(slug);
   }
 
   private String uniqueSlug(String name) {
@@ -90,7 +105,10 @@ public class BusinessService {
   }
 
   private boolean taken(String slug) {
-    return RESERVED.contains(slug) || companies.findBySlug(slug).isPresent() || publisher.exists(slug);
+    return RESERVED.contains(slug)
+        || companies.findBySlug(slug).isPresent()
+        || documents.findBySlug(slug).isPresent()
+        || publisher.exists(slug);
   }
 
   private static String slugify(String name) {

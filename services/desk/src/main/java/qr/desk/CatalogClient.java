@@ -84,7 +84,8 @@ public class CatalogClient {
   }
 
   private static BusinessService.ManageException failure(RestClientResponseException error) {
-    if (error.getStatusCode().value() == 400) {
+    int status = error.getStatusCode().value();
+    if (status == 400 || status == 409) {
       Warning warning = error.getResponseBodyAs(Warning.class);
       if (warning != null && warning.warning() != null && !warning.warning().isBlank()) {
         return new BusinessService.ManageException(warning.warning());

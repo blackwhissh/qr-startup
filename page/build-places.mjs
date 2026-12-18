@@ -1,13 +1,21 @@
 // Writes a public page for each brand in brands/<id>.js.
 // The guest card stays at index.html. Run: node build-places.mjs
 // Set "origin" in site.json before publishing absolute canonical URLs.
+//
+// Staging / recoverable publish (QR-17):
+//   --page-root <dir>     site.json / template assets root (default: this folder)
+//   --brands-dir <dir>    brand JS inputs (default: <page-root>/brands)
+//   --places-dir <dir>    generated HTML output (default: <page-root>/places)
+//   --only <slug>         build a single brand
+//   --skip-site           do not write robots.txt / sitemap.xml
+//   --skip-places         only refresh robots/sitemap from existing brands
 
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
-const root = path.dirname(fileURLToPath(import.meta.url));
+const defaultRoot = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const SCHEMA_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const SCHEMA_TYPES = new Set([
@@ -56,28 +64,72 @@ const COPY = {
   },
 };
 
+function argValue(flag) {
+  const index = process.argv.indexOf(flag);
+  return index > 0 ? process.argv[index + 1] : "";
+}
+
+const root = path.resolve(argValue("--page-root") || defaultRoot);
+const brandsDir = path.resolve(argValue("--brands-dir") || path.join(root, "brands"));
+const placesDir = path.resolve(argValue("--places-dir") || path.join(root, "places"));
+const onlySlug = argValue("--only");
+const skipSite = process.argv.includes("--skip-site");
+const skipPlaces = process.argv.includes("--skip-places");
+
 const originArg = process.argv.indexOf("--origin");
 const origin = stripSlash(
-  originArg > 0 ? process.argv[originArg + 1] : JSON.parse(fs.readFileSync(path.join(root, "site.json"), "utf8")).origin || ""
+  originArg > 0
+    ? process.argv[originArg + 1]
+    : JSON.parse(fs.readFileSync(path.join(root, "site.json"), "utf8")).origin || ""
 );
 
-const brands = fs
-  .readdirSync(path.join(root, "brands"))
+const brandFiles = fs
+  .readdirSync(brandsDir)
   .filter((name) => name.endsWith(".js") && name !== "template.js")
-  .map((name) => loadBrand(path.join(root, "brands", name)));
+  .filter((name) => !onlySlug || name === `${onlySlug}.js`)
+  .map((name) => path.join(brandsDir, name));
+
+if (onlySlug && brandFiles.length === 0) {
+  throw new Error(`No brand file for slug ${onlySlug} in ${brandsDir}`);
+}
+
+const brands = brandFiles.map((file) => loadBrand(file));
 
 const pages = [];
-for (const source of brands) {
-  const langs = availableLangs(source);
-  for (const lang of langs) {
-    const brand = localize(source, lang);
-    const file = writePage(source, brand, lang, langs);
-    pages.push(file);
+if (!skipPlaces) {
+  for (const source of brands) {
+    const langs = availableLangs(source);
+    for (const lang of langs) {
+      const brand = localize(source, lang);
+      const file = writePage(source, brand, lang, langs);
+      pages.push(file);
+    }
   }
 }
 
-writeRobots();
-writeSitemap(pages);
+if (!skipSite) {
+  // Site files always reflect the full brands directory next to page root (not a partial stage).
+  const siteBrands = fs
+    .readdirSync(path.join(root, "brands"))
+    .filter((name) => name.endsWith(".js") && name !== "template.js")
+    .map((name) => loadBrand(path.join(root, "brands", name)));
+  const sitePages = [];
+  for (const source of siteBrands) {
+    for (const lang of availableLangs(source)) {
+      const base = (source.ui && source.ui.lang) || "de";
+      const slugPath = lang === base ? `/places/${source.id}/` : `/places/${source.id}/${lang}/`;
+      const absolute = origin ? `${origin}${slugPath}` : "";
+      sitePages.push({
+        loc: absolute || slugPath,
+        indexable: source.profile && source.profile.index === true,
+        path: slugPath,
+      });
+    }
+  }
+  writeRobots();
+  writeSitemap(sitePages);
+}
+
 console.log(pages.map((page) => page.loc).join("\n"));
 
 function loadBrand(file) {
@@ -309,7 +361,7 @@ function writePage(source, brand, lang, langs) {
 </html>
 `;
 
-  const dir = path.join(root, "places", brand.id, lang === base ? "" : lang);
+  const dir = path.join(placesDir, brand.id, lang === base ? "" : lang);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "index.html"), html);
   return { loc: absolute || slugPath, indexable, path: slugPath };
