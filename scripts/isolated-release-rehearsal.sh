@@ -118,8 +118,8 @@ fi
 mkdir -p "$STAGE/page" "$STAGE/gateway"
 sync_tree "$ROOT/page/" "$STAGE/page/"
 cp "$ROOT/gateway/nginx.conf" "$ROOT/gateway/init-databases.sh" "$STAGE/gateway/"
-cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/remote-up.sh" "$ROOT/deploy/Caddyfile.snippet" "$STAGE/"
-chmod +x "$STAGE/remote-up.sh" "$STAGE/gateway/init-databases.sh"
+cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/remote-up.sh" "$ROOT/deploy/ensure-db-roles.sh" "$ROOT/deploy/Caddyfile.snippet" "$STAGE/"
+chmod +x "$STAGE/remote-up.sh" "$STAGE/ensure-db-roles.sh" "$STAGE/gateway/init-databases.sh"
 
 # Throwaway secrets — never commit; never echo values.
 # Generate into vars first, then printf key/value pairs (avoids secret-looking
@@ -350,7 +350,8 @@ sync_tree "$STAGE/page/" "$RECOVERY_STAGE/page/"
 cp "$STAGE/gateway/"* "$RECOVERY_STAGE/gateway/"
 chmod a+rx "$RECOVERY_STAGE/gateway/init-databases.sh"
 chmod a+r "$RECOVERY_STAGE/gateway/nginx.conf"
-cp "$STAGE/docker-compose.yml" "$STAGE/remote-up.sh" "$STAGE/Caddyfile.snippet" "$RECOVERY_STAGE/"
+cp "$STAGE/docker-compose.yml" "$STAGE/remote-up.sh" "$STAGE/ensure-db-roles.sh" "$STAGE/Caddyfile.snippet" "$RECOVERY_STAGE/"
+chmod +x "$RECOVERY_STAGE/remote-up.sh" "$RECOVERY_STAGE/ensure-db-roles.sh"
 cp "$STAGE/.env" "$STAGE/image.env" "$RECOVERY_STAGE/"
 chmod 600 "$RECOVERY_STAGE/.env" "$RECOVERY_STAGE/image.env"
 # fresh secrets file copy already has passwords; only rebind gateway port
