@@ -1,6 +1,7 @@
 # CI — Maven verify on every PR and push to the default branch.
 # Template basis: GitHub “Java with Maven” starter (Temurin + cache).
 # QR-20: PostgreSQL/gateway checks, secret + dependency scans, redacted health diagnostics.
+# QR-19: encrypted backup/restore static checks (+ compose config when Docker exists).
 
 name: CI
 
@@ -45,3 +46,6 @@ jobs:
 
       - name: Dependency scan
         run: bash scripts/check-dependencies.sh
+
+      - name: Backup/restore checks (QR-19)
+        run: bash scripts/check-backup-restore.sh
