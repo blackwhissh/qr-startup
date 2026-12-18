@@ -250,14 +250,16 @@ Regression coverage: `SchemaMigratorTest` in each service (empty + legacy upgrad
 
 | Workflow | When | What |
 | --- | --- | --- |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | PR + push to `master` | `mvn verify` (Temurin 21, Maven cache) |
-| [`.github/workflows/cd.yml`](.github/workflows/cd.yml) | Push to `master` + manual dispatch | Verify → push `content` / `analytics` / `desk` images to GHCR → SSH deploy Compose on the VM |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | PR + push to `master` | `mvn verify` (Temurin 21, Maven cache) + internal boundary, release-verify, secret fixture, and dependency scans (QR-20) |
+| [`.github/workflows/cd.yml`](.github/workflows/cd.yml) | Push to `master` + manual dispatch | Same verify scans → push `content` / `analytics` / `desk` images to GHCR → SSH deploy Compose; `remote-up` fails closed on a broken post-deploy health probe |
 
-Production layout on the host: **`/opt/karte`** (Compose file, `page/`, `gateway/`, `remote-up.sh`). Gateway listens on **`127.0.0.1:8080`**; Caddy terminates TLS for `karte.ge` (see [`deploy/Caddyfile.snippet`](deploy/Caddyfile.snippet)).
+Production layout on the host: **`/opt/karte`** (Compose file, `page/`, `gateway/`, `remote-up.sh`, `post-deploy-health.sh`). Gateway listens on **`127.0.0.1:8080`**; Caddy terminates TLS for `karte.ge` (see [`deploy/Caddyfile.snippet`](deploy/Caddyfile.snippet)).
 
 ### Isolated release rehearsal (no production)
 
 To prove a clean production-Compose startup and volume persistence without touching the live VM, see [`docs/isolated-release-rehearsal.md`](docs/isolated-release-rehearsal.md) and run `./scripts/isolated-release-rehearsal.sh` (throwaway project name, loopback port, local images, test secrets). That rehearsal also probes the **internal boundary** (QR-14): gateway denials, blank/default token refusal, and per-service DB role isolation — details in [`docs/internal-boundary.md`](docs/internal-boundary.md). CI runs `scripts/check-internal-boundary.sh` on every verify job.
+
+**Release verify (QR-20):** Postgres/gateway checks, secret-scan fixture, dependency scan, and redacted health diagnostics — [`docs/release-verify-ci.md`](docs/release-verify-ci.md). Rehearse without production: `./scripts/isolated-release-verify-rehearsal.sh`.
 
 ### One-time server setup
 
@@ -389,6 +391,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 | Compose / env wiring | `docker-compose.yml`, `Dockerfile` |
 | Production Compose + CD helpers | `deploy/` |
 | GitHub Actions | `.github/workflows/ci.yml`, `.github/workflows/cd.yml` |
+| Release verify / post-deploy health (QR-20) | `scripts/check-release-verify.sh`, `scripts/check-secrets.sh`, `scripts/check-dependencies.sh`, `deploy/post-deploy-health.sh`, [`docs/release-verify-ci.md`](docs/release-verify-ci.md) |
 
 ### Do not touch (unless the ticket says so)
 

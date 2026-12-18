@@ -1,5 +1,6 @@
 # CI — Maven verify on every PR and push to the default branch.
 # Template basis: GitHub “Java with Maven” starter (Temurin + cache).
+# QR-20: PostgreSQL/gateway checks, secret + dependency scans, redacted health diagnostics.
 
 name: CI
 
@@ -35,3 +36,12 @@ jobs:
 
       - name: Internal boundary checks
         run: bash scripts/check-internal-boundary.sh
+
+      - name: Release verify (Postgres, gateway, redacted health)
+        run: bash scripts/check-release-verify.sh
+
+      - name: Secret scan (fixture positive control)
+        run: bash scripts/check-secrets.sh
+
+      - name: Dependency scan
+        run: bash scripts/check-dependencies.sh
