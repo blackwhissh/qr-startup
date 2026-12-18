@@ -13,19 +13,51 @@ die() { printf '[qr-20-deps] ERROR: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"; }
 need mvn
 
+# Cap wall time so a stuck resolver cannot hold CI/CD for 15+ minutes.
+TIMEOUT_SEC="${KARTE_DEPS_TIMEOUT_SEC:-180}"
+run_mvn() {
+  local logf="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout --signal=KILL "${TIMEOUT_SEC}" mvn "$@" >"$logf" 2>&1
+  else
+    mvn "$@" >"$logf" 2>&1
+  fi
+}
+
 log "repo=$ROOT"
 OUT="$(mktemp "${TMPDIR:-/tmp}/karte-deps-XXXXXX.txt")"
-cleanup() { rm -f "$OUT"; }
+MVNLOG="$(mktemp "${TMPDIR:-/tmp}/karte-deps-mvn-XXXXXX.log")"
+cleanup() { rm -f "$OUT" "$MVNLOG"; }
 trap cleanup EXIT
 
-log "mvn dependency:list (content, analytics, desk)"
-# -B batch; no secrets on argv. Capture list only (not settings passwords).
-if ! mvn -B -pl services/content,services/analytics,services/desk -am \
+log "mvn dependency:list (content, analytics, desk); timeout=${TIMEOUT_SEC}s"
+# Prefer offline after a prior verify/package warmed ~/.m2; fall back online once.
+set +e
+run_mvn "$MVNLOG" -B -o -pl services/content,services/analytics,services/desk -am \
   dependency:list \
   -DoutputFile="$OUT" \
   -DappendOutput=true \
-  -DexcludeTransitive=false \
-  >/dev/null; then
+  -DexcludeTransitive=false
+rc=$?
+if [[ $rc -ne 0 ]]; then
+  log "offline dependency:list failed (rc=$rc); retrying online once"
+  : >"$OUT"
+  run_mvn "$MVNLOG" -B -pl services/content,services/analytics,services/desk -am \
+    dependency:list \
+    -DoutputFile="$OUT" \
+    -DappendOutput=true \
+    -DexcludeTransitive=false
+  rc=$?
+fi
+set -e
+
+if [[ $rc -ne 0 ]]; then
+  # No secrets expected in dependency plugin logs; still truncate for noise.
+  tail -n 40 "$MVNLOG" >&2 || true
+  if [[ $rc -eq 137 || $rc -eq 124 ]]; then
+    die "mvn dependency:list timed out after ${TIMEOUT_SEC}s"
+  fi
   die "mvn dependency:list failed"
 fi
 
