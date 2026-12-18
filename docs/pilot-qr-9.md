@@ -27,3 +27,7 @@ Shipping Georgian UI strings and geo/region-based default locale is **engineerin
 
 - Owner chose Gori to begin while still open to switching if recruitment fails.
 - No credentials or personal data recorded here.
+
+## Next Manual ticket
+
+[QR-10 interview kit](pilot-qr-10.md) — recruit via the channels above and stop if fewer than five paid-pilot commitments.
