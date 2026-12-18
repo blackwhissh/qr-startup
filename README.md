@@ -65,7 +65,7 @@ Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered
 | Analytics DB | H2 file `./data/analytics` | Postgres DB `analytics` |
 | Desk DB | H2 file `./data/desk` | Postgres DB `desk` |
 
-Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Analytics also runs `SchemaMigrator` (seeds Linden company / Google fixture IDs; legacy event migration).
+Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (current **1**). Analytics still seeds Linden / Google fixture IDs and upgrades legacy brand-scoped events when every row maps to a known company.
 
 **Tables (summary):**
 
@@ -221,11 +221,24 @@ mvn -B verify
 node page/check-guest-contracts.mjs
 ```
 
-Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), and desk **two-owner edit guards** (`TwoOwnerEditGuardTest`): two distinct businesses on H2 in `MODE=PostgreSQL`, own menu price persists, overlong prices and cross-owner `/manage/edit` posts leave both profiles unchanged, and recreating reserved slug `cafe` is rejected before content is called. Prefer Compose for full UI smoke.
+Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), desk **two-owner edit guards** (`TwoOwnerEditGuardTest`), and versioned **schema upgrades** (`SchemaMigratorTest` in content/analytics/desk: empty + legacy twice, unknown version refuses writes). Prefer Compose for full UI smoke.
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`. Analytics additionally runs `SchemaMigrator`. Fresh Postgres volumes pick up `gateway/init.sql` (creates the three databases). To reset Docker data, remove the Compose volume (destructive). QR-12 did not change desk `schema.sql`; upgrade/recovery checks are unchanged (fresh `schema.sql` + Compose volume reset as above).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`, current **1** for content, analytics, and desk).
+
+| Starting state | Behaviour |
+| --- | --- |
+| Empty DB | `schema.sql` creates baseline tables; migrator stamps version **1** (analytics also creates `events`). |
+| Legacy (tables present, no `schema_meta` row) | Migrator adopts version **1**. Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
+| Already at version **1** | No-op (idempotent; re-running preserves row counts and keys). |
+| Unknown version (`>` current) | Startup fails **before** schema writes. Fix by restoring a backed-up DB or aligning the deployed app version. |
+
+**Rollback / recovery:** stop the service, restore the Postgres database (or Compose volume) from the pre-upgrade dump, then start the matching app build. Do not hand-edit `schema_meta` downward on a partially migrated DB. If an analytics legacy upgrade aborts after renaming to `events_legacy`, restore from backup rather than deleting that table. Fresh Postgres volumes still pick up `gateway/init.sql` (creates the three databases). Destructive reset: remove the Compose volume.
+
+Brand files under `page/brands/` are not SQL-versioned; publish/rebuild remains `node page/build-places.mjs` (outside `schema_meta`).
+
+Regression coverage: `SchemaMigratorTest` in each service (empty + legacy upgrades run twice; unknown version refuses writes). Run with `mvn -B verify`.
 
 ---
 
@@ -313,7 +326,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 ### Known bugs / quirks
 
 - Hitting content alone on `8081` breaks relative event posting expectations (see above).
-- SchemaMigrator includes H2-oriented legacy paths; Postgres path should be verified when changing event schema.
+- Schema migrators use `information_schema` with `PUBLIC` (H2 `MODE=PostgreSQL` and default Postgres search_path); verify when introducing non-public schemas.
 - Creating a new business with slug `cafe` is rejected in desk (and content) — reserved for the seeded Linden brand.
 
 ### Tech debt
@@ -388,7 +401,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 
 ## Unknowns / verify
 
-- Whether SchemaMigrator’s information_schema checks behave as intended on Postgres in every deploy.
+- Whether `schema_meta` / `information_schema` checks behave as intended on Postgres with non-default search_path in every deploy.
 - Long-term fate of `preview/analytics.html` and `palette-chooser.html` (keep as design refs vs remove).
 
 ---
