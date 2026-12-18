@@ -130,5 +130,5 @@ When both are `1`, same-bridge traffic may be dropped on some VMs. The rehearsal
 
 - Does not exercise real GHCR pull, SSH deploy, or Caddy TLS.
 - Does not fix the read-only `page/` mount vs owner publish write path (Phase 1A / F1 — separate tickets).
-- Coordinated multi-DB + `page/` file backup encryption/scheduling is **S2**, not QR-13.
+- Coordinated multi-DB + publish-volume encrypted backup/restore is **QR-19** ([backup-restore.md](backup-restore.md)); scheduling/off-site retention remains ops policy.
 - Analytics marker is exercised via `POST /api/events`; SQL persistence proof uses a desk-DB marker table created only inside the disposable volume.

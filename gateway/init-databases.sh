@@ -3,6 +3,10 @@
 # Runs once on an empty Postgres volume via docker-entrypoint-initdb.d.
 # Passwords for qr_content / qr_analytics / qr_desk match POSTGRES_PASSWORD;
 # POSTGRES_USER remains the admin superuser for ops (dump/restore, health).
+#
+# QR-19: coordinated encrypted backups use this admin role to pg_dump / pg_restore
+# the content, analytics, and desk databases together (see deploy/backup.sh and
+# deploy/restore.sh). Service roles stay confined to their own database.
 set -euo pipefail
 
 pw="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required for role bootstrap}"

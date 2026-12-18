@@ -74,7 +74,7 @@ Do **not** paste `.env` contents into CI logs or issues.
 
 ### 3. Postgres / volume recovery
 
-If Postgres never becomes ready, follow the dump/restore flow in [isolated-release-rehearsal.md](isolated-release-rehearsal.md) (practice on a disposable project first). Prefer restoring into a **fresh** volume over hand-editing `schema_meta`.
+If Postgres never becomes ready, follow the encrypted backup/restore runbook in [backup-restore.md](backup-restore.md) (QR-19) or the dump/restore notes in [isolated-release-rehearsal.md](isolated-release-rehearsal.md). Practice on a disposable project first. Prefer restoring into a **fresh** volume over hand-editing `schema_meta`.
 
 ### 4. Boundary / role issues
 
