@@ -4,3 +4,5 @@ analytics/target/
 analytics/data/
 services/**/target/
 services/**/data/
+data/
+data/

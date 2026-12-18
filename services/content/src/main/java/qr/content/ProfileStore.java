@@ -11,17 +11,24 @@ public class ProfileStore {
   private static final Logger log = LoggerFactory.getLogger(ProfileStore.class);
   private final BrandPublisher publisher;
   private final CompanyRepository companies;
+  private final BrandDocumentRepository documents;
   private final JsonMapper mapper = JsonMapper.builder().build();
 
-  public ProfileStore(BrandPublisher publisher, CompanyRepository companies) {
+  public ProfileStore(
+      BrandPublisher publisher, CompanyRepository companies, BrandDocumentRepository documents) {
     this.publisher = publisher;
     this.companies = companies;
+    this.documents = documents;
   }
 
   public BrandProfile load(String slug) {
-    if (!publisher.exists(slug)) throw new BusinessService.ManageException("This business has no page to edit yet.");
+    BrandDocument document =
+        documents
+            .findBySlug(slug)
+            .orElseThrow(() -> new BusinessService.ManageException("This business has no page to edit yet."));
     try {
-      return mapper.readValue(publisher.readProfile(slug), BrandProfile.class);
+      BrandProfile profile = mapper.readValue(publisher.editableProfileJson(document.documentJson(), slug), BrandProfile.class);
+      return withRevision(profile, document.revision());
     } catch (IOException | RuntimeException error) {
       log.warn("Could not read brand {}", slug, error);
       throw new BusinessService.ManageException("The page file could not be read.");
@@ -29,14 +36,76 @@ public class ProfileStore {
   }
 
   public String save(String slug, BrandProfile profile) {
-    Company company = companies.findBySlug(slug).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
+    Company company =
+        companies.findBySlug(slug).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
+    BrandDocument current =
+        documents
+            .findBySlug(slug)
+            .orElseThrow(() -> new BusinessService.ManageException("This business has no page to edit yet."));
+    if (profile.revision() == null) {
+      throw new ConflictException("Reload the form and try again. Another save may have changed this page.");
+    }
+    if (!profile.revision().equals(current.revision())) {
+      throw new ConflictException("Someone else saved this page first. Reload and try again.");
+    }
+
+    String nextJson;
     try {
-      publisher.applyProfile(slug, mapper.writeValueAsString(profile));
+      String editable = mapper.writeValueAsString(withoutRevision(profile));
+      nextJson = publisher.applyProfileToDocument(current.documentJson(), slug, editable);
     } catch (IOException | RuntimeException error) {
       log.warn("Could not update brand {}", slug, error);
       throw new BusinessService.ManageException("The details could not be saved.");
     }
+
+    long nextRevision = current.revision() + 1;
+    boolean updated = documents.updateDocument(slug, nextJson, current.revision(), nextRevision);
+    if (!updated) {
+      throw new ConflictException("Someone else saved this page first. Reload and try again.");
+    }
     if (!company.name().equals(profile.name())) companies.rename(company.id(), profile.name());
-    return publisher.rebuild("Saved the details, but the public page was not rebuilt.");
+
+    String warning =
+        publisher.publishDocument(slug, nextJson, "Saved the details, but the public page was not rebuilt.");
+    if (warning.isBlank()) {
+      documents.markLive(slug, nextRevision);
+    }
+    return warning;
+  }
+
+  private static BrandProfile withRevision(BrandProfile profile, long revision) {
+    return new BrandProfile(
+        profile.name(),
+        profile.description(),
+        profile.about(),
+        profile.street(),
+        profile.postalCode(),
+        profile.city(),
+        profile.place(),
+        profile.phone(),
+        profile.hours(),
+        profile.menus(),
+        profile.groups(),
+        profile.facts(),
+        profile.links(),
+        revision);
+  }
+
+  private static BrandProfile withoutRevision(BrandProfile profile) {
+    return new BrandProfile(
+        profile.name(),
+        profile.description(),
+        profile.about(),
+        profile.street(),
+        profile.postalCode(),
+        profile.city(),
+        profile.place(),
+        profile.phone(),
+        profile.hours(),
+        profile.menus(),
+        profile.groups(),
+        profile.facts(),
+        profile.links(),
+        null);
   }
 }

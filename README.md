@@ -73,11 +73,11 @@ Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/
 - **analytics:** `companies` (+ Google review fields), `events` (scan/click), `reviews`
 - **desk:** `accounts` (email, bcrypt hash, role `operator`|`owner`, company slug/name)
 
-Brand profile content (menu, hours, copy, colors) lives in **`page/brands/*.js`**, not in SQL. Creating/editing a business writes those files and runs `node build-places.mjs`.
+**Publication store (QR-16/17):** PostgreSQL (content DB) is the **system of record** for company profile, menu, and publishable brand JSON (`brand_documents`). Seed files under `page/brands/*.js` are import sources for existing tenants (e.g. Linden). Derived guest/place HTML is staged and published under `PUBLISH_DIR` (default `./data/publish`, Compose volume `content_publish`) — **outside** the release tree — then served ahead of `page/places/`. Desk edits go content API → SQL → staged render → atomic switch of both language routes. See [`docs/pilot-qr-16.md`](docs/pilot-qr-16.md).
 
 The public place template follows `profile.schemaType`. Café uses `CafeOrCoffeeShop`, restaurant uses `Restaurant`, bar uses `BarOrPub`, barbershop uses `HairSalon` and Other uses `LocalBusiness`. Barbershop and Other present menu groups as services. Café emphasizes the menu, while restaurants prioritize the reservation or call action.
 
-Set `hero.src` and `highlights[].src` to photos under `img/` or HTTPS URLs. Provide translated `heroAlt` and highlight text in each locale. Matching group IDs and dish titles reuse highlight photos. An item can also supply its own `src`. Without photos the template uses a color background. Optional `profile.pageColors` lets the place page use a separate palette from the QR card. Rebuild with `node page/build-places.mjs` and check both `/places/cafe/` and `/places/cafe/en/`.
+Set `hero.src` and `highlights[].src` to photos under `img/` or HTTPS URLs. Provide translated `heroAlt` and highlight text in each locale. Matching group IDs and dish titles reuse highlight photos. An item can also supply its own `src`. Without photos the template uses a color background. Optional `profile.pageColors` lets the place page use a separate palette from the QR card. After SQL-backed edits, content republishes into `PUBLISH_DIR`; for local seed HTML in git, `node page/build-places.mjs` still regenerates `page/places/` for the demo tree.
 
 ### Auth
 
@@ -127,11 +127,12 @@ Actuator health is exposed on each service.
 ### Brand publish flow
 
 1. Operator creates a business in desk → desk calls content `/internal/companies`.
-2. Content writes `page/brands/{slug}.js` (`BrandPublisher`) and inserts the company row.
-3. `node build-places.mjs` regenerates `page/places/...`, updates `robots.txt` / `sitemap.xml` from `page/site.json`.
-4. Profile edits go through `page/brand-edit.mjs` (`read` / `apply`) then rebuild.
+2. Content inserts the company row and a `brand_documents` row (full brand JSON + revision), then stages and publishes place HTML under `PUBLISH_DIR/live/places/{slug}/` (both locales switched together).
+3. Profile edits: desk PUT `/internal/profiles/{slug}` with the current `revision` → content applies the patch to SQL (optimistic concurrency) → staged `build-places.mjs` → atomic live switch. Stale `revision` → **409 Conflict**. Failed render leaves the previous live routes untouched.
+4. On startup, missing SQL documents are imported from `page/brands/{slug}.js` when present (never overwrites an existing SQL document — redeploy preserves price changes).
+5. Seed/demo HTML under `page/places/` remains for git/offline; runtime prefers `PUBLISH_DIR/live/`.
 
-Linden (`cafe`) is seeded in DBs; its brand JS and place HTML are already in the tree.
+Linden (`cafe`) is seeded in DBs; its brand seed JS stays in `page/brands/cafe.js` for import.
 
 ---
 
@@ -158,7 +159,8 @@ Set values in your shell or a local env file that is **not** committed. Names on
 | `SPRING_DATASOURCE_URL` | each service | JDBC URL (H2 default if unset) |
 | `SPRING_DATASOURCE_USERNAME` | each service | DB user |
 | `SPRING_DATASOURCE_PASSWORD` | each service | DB password |
-| `PAGE_DIR` | content | Path to `page/` assets |
+| `PAGE_DIR` | content | Path to `page/` assets (release/seed tree) |
+| `PUBLISH_DIR` | content | Writable staging + live derived places (outside release tree) |
 | `CONTENT_BASE_URL` | desk | Content service base URL |
 | `ANALYTICS_BASE_URL` | desk | Analytics service base URL |
 
@@ -221,24 +223,25 @@ mvn -B verify
 node page/check-guest-contracts.mjs
 ```
 
-Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), desk **two-owner edit guards** (`TwoOwnerEditGuardTest`), and versioned **schema upgrades** (`SchemaMigratorTest` in content/analytics/desk: empty + legacy twice, unknown version refuses writes). Prefer Compose for full UI smoke.
+Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), desk **two-owner edit guards** (`TwoOwnerEditGuardTest`), versioned **schema upgrades** (`SchemaMigratorTest` in content/analytics/desk), and content **recoverable menu revision** (`MenuRevisionPublishTest`: failed render keeps last good DE/EN routes, concurrent save → conflict, wipe derived HTML + republish from SQL keeps price). Prefer Compose for full UI smoke.
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`, current **1** for content, analytics, and desk).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 2** (`brand_documents`); analytics and desk remain at **1**.
 
 | Starting state | Behaviour |
 | --- | --- |
-| Empty DB | `schema.sql` creates baseline tables; migrator stamps version **1** (analytics also creates `events`). |
-| Legacy (tables present, no `schema_meta` row) | Migrator adopts version **1**. Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
-| Already at version **1** | No-op (idempotent; re-running preserves row counts and keys). |
+| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **2** includes `brand_documents`; analytics also creates `events`). |
+| Legacy (tables present, no `schema_meta` row) | Migrator adopts the current version (content creates `brand_documents` on the way to **2**). Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
+| Content already at **1** | Upgrade to **2** adds `brand_documents` without touching company rows. |
+| Already at current version | No-op (idempotent; re-running preserves row counts and keys). |
 | Unknown version (`>` current) | Startup fails **before** schema writes. Fix by restoring a backed-up DB or aligning the deployed app version. |
 
 **Rollback / recovery:** stop the service, restore the Postgres database (or Compose volume) from the pre-upgrade dump, then start the matching app build. Do not hand-edit `schema_meta` downward on a partially migrated DB. If an analytics legacy upgrade aborts after renaming to `events_legacy`, restore from backup rather than deleting that table. Fresh Postgres volumes pick up `gateway/init-databases.sh` (creates the three databases and confined roles `qr_content` / `qr_analytics` / `qr_desk`). Destructive reset: remove the Compose volume. Existing volumes that predate QR-14 still have a shared admin user only — see [`docs/internal-boundary.md`](docs/internal-boundary.md) before switching.
 
-Brand files under `page/brands/` are not SQL-versioned; publish/rebuild remains `node page/build-places.mjs` (outside `schema_meta`).
+Customer menu/profile durability is the content DB (`brand_documents`), not files under the release `page/` mount. Derived HTML under `PUBLISH_DIR` is regenerable from SQL. Seed `page/brands/*.js` are import-only once a SQL document exists.
 
-Regression coverage: `SchemaMigratorTest` in each service (empty + legacy upgrades run twice; unknown version refuses writes). Run with `mvn -B verify`.
+Regression coverage: `SchemaMigratorTest` in each service (empty + legacy upgrades run twice; unknown version refuses writes; content also covers **1→2**). Content `MenuRevisionPublishTest` for QR-17 publish/recovery. Run with `mvn -B verify`.
 
 ---
 
@@ -332,7 +335,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 ### Tech debt
 
 - Server-rendered manage HTML strings in `ManagePages` (large Java string templates).
-- Brand content as mutable JS files on disk (shared volume in Docker).
+- Seed brand JS remains in git for Linden import/demo; runtime edits are SQL-backed (QR-17). Caching of derived pages is deferred.
 - Duplicate concepts across services (`Company`, profile shapes) instead of a shared library module.
 - Removed sample brands (`extrablatt`, `probe-barbers`) left only Linden published—intentional for now.
 
