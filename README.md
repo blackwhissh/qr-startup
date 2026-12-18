@@ -29,6 +29,10 @@ Planning PDFs at the repo root describe a broader product. **Treat code as sourc
 
 **Pilot:** city **Gori** ([QR-9](docs/pilot-qr-9.md)); owner interview kit ([QR-10](docs/pilot-qr-10.md)).
 
+**Publication store (QR-16):** PostgreSQL is the system of record for profiles/menus; caching later ([decision](docs/pilot-qr-16.md)).
+
+**Backlog draft:** mobile `/business` scroll-reveal animations feel too short ([ticket draft](docs/ticket-mobile-reveal.md) — add as Relay QR-92).
+
 ---
 
 ## Architecture
