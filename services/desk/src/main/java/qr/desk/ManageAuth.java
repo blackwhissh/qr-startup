@@ -70,12 +70,59 @@ public class ManageAuth implements ApplicationRunner {
   }
 
   public boolean csrfOk(HttpServletRequest request) {
+    if (!sameOrigin(request)) return false;
     HttpSession session = request.getSession(false);
     if (session == null) return false;
     Object expected = session.getAttribute(CSRF);
     String given = request.getParameter("csrf");
     if (!(expected instanceof String token) || given == null) return false;
     return MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8), given.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /**
+   * Reject cross-site mutations. Browsers send Origin (or Referer) on foreign-origin POSTs;
+   * a matching same-site request is allowed. Missing both headers still relies on the CSRF
+   * token for HTML forms.
+   */
+  public boolean sameOrigin(HttpServletRequest request) {
+    String expected = expectedOrigin(request);
+    String origin = header(request, "Origin");
+    if (!origin.isEmpty() && !"null".equalsIgnoreCase(origin)) {
+      return originEquals(expected, origin);
+    }
+    String referer = header(request, "Referer");
+    if (!referer.isEmpty()) {
+      return referer.startsWith(expected + "/") || referer.equals(expected);
+    }
+    return true;
+  }
+
+  static String expectedOrigin(HttpServletRequest request) {
+    String remote = request.getRemoteAddr();
+    boolean loopback =
+        "127.0.0.1".equals(remote) || "::1".equals(remote) || "0:0:0:0:0:0:0:1".equals(remote);
+    String proto = loopback ? header(request, "X-Forwarded-Proto") : "";
+    String host = loopback ? header(request, "X-Forwarded-Host") : "";
+    if (!proto.equals("https") && !proto.equals("http")) {
+      proto = request.getScheme() == null ? "http" : request.getScheme().toLowerCase(Locale.ROOT);
+    }
+    if (!host.matches("[a-z0-9.:\\-]{1,200}")) {
+      host = request.getHeader("Host");
+      host = host == null ? "" : host.trim().toLowerCase(Locale.ROOT);
+    }
+    if (host.isBlank()) host = "localhost";
+    return proto + "://" + host;
+  }
+
+  private static boolean originEquals(String expected, String origin) {
+    String normalized = origin.trim().toLowerCase(Locale.ROOT);
+    while (normalized.endsWith("/")) normalized = normalized.substring(0, normalized.length() - 1);
+    return expected.equals(normalized);
+  }
+
+  private static String header(HttpServletRequest request, String name) {
+    String value = request.getHeader(name);
+    return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
   }
 
   public String login(HttpServletRequest request, String email, String password) {
