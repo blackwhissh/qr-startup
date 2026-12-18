@@ -27,7 +27,7 @@ This stage is a **working vertical slice**, not the full roadmap in the PDF plan
 
 Planning PDFs at the repo root describe a broader product. **Treat code as source of truth**; do not implement PDF-only modules unless a ticket asks for them.
 
-**Pilot:** city **Gori** ([QR-9](docs/pilot-qr-9.md)); owner interview kit ([QR-10](docs/pilot-qr-10.md)).
+**Pilot:** city **Gori** ([QR-9](docs/pilot-qr-9.md)); owner interview kit ([QR-10](docs/pilot-qr-10.md)); privacy / tracking review kit ([QR-25](docs/pilot-qr-25.md)).
 
 **Publication store (QR-16):** PostgreSQL is the system of record for profiles/menus; caching later ([decision](docs/pilot-qr-16.md)).
 
