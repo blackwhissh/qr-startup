@@ -19,6 +19,9 @@ public class InternalTokenFilter extends OncePerRequestFilter {
   private final String token;
 
   public InternalTokenFilter(@Value("${internal.token}") String token) {
+    if (token == null || token.isBlank()) {
+      throw new IllegalStateException("Set INTERNAL_TOKEN before starting");
+    }
     this.token = token;
   }
 

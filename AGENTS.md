@@ -14,7 +14,7 @@ Short handoff for a fresh Cursor agent in this repo. Details live in `README.md`
 | `services/analytics` | Events, metrics, reviews, export (port 8082) |
 | `services/desk` | Session auth, `/manage`, analytics UI + API proxy (port 8083) |
 | `page/` | Brands, guest UI, generated `places/` |
-| `gateway/` | nginx + Postgres DB init |
+| `gateway/` | nginx + Postgres DB init (`init-databases.sh`, per-service roles) |
 | `deploy/` | Production Compose, Caddy snippet, remote-up (CD) |
 | `.github/workflows/` | CI (`ci.yml`) + CD to `/opt/karte` (`cd.yml`) |
 | `preview/` | Offline analytics mock — not production |

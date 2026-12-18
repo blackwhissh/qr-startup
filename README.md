@@ -162,7 +162,7 @@ Set values in your shell or a local env file that is **not** committed. Names on
 | `CONTENT_BASE_URL` | desk | Content service base URL |
 | `ANALYTICS_BASE_URL` | desk | Analytics service base URL |
 
-Compose also sets per-service Postgres URLs to databases created by `gateway/init.sql`. Local compose Postgres credentials are defined in `docker-compose.yml` (not repeated here).
+Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analytics` / `qr_desk`) created by `gateway/init-databases.sh`. Local compose Postgres credentials are defined in `docker-compose.yml` (not repeated here).
 
 ### Demo sign-in
 
@@ -234,7 +234,7 @@ No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned
 | Already at version **1** | No-op (idempotent; re-running preserves row counts and keys). |
 | Unknown version (`>` current) | Startup fails **before** schema writes. Fix by restoring a backed-up DB or aligning the deployed app version. |
 
-**Rollback / recovery:** stop the service, restore the Postgres database (or Compose volume) from the pre-upgrade dump, then start the matching app build. Do not hand-edit `schema_meta` downward on a partially migrated DB. If an analytics legacy upgrade aborts after renaming to `events_legacy`, restore from backup rather than deleting that table. Fresh Postgres volumes still pick up `gateway/init.sql` (creates the three databases). Destructive reset: remove the Compose volume.
+**Rollback / recovery:** stop the service, restore the Postgres database (or Compose volume) from the pre-upgrade dump, then start the matching app build. Do not hand-edit `schema_meta` downward on a partially migrated DB. If an analytics legacy upgrade aborts after renaming to `events_legacy`, restore from backup rather than deleting that table. Fresh Postgres volumes pick up `gateway/init-databases.sh` (creates the three databases and confined roles `qr_content` / `qr_analytics` / `qr_desk`). Destructive reset: remove the Compose volume. Existing volumes that predate QR-14 still have a shared admin user only — see [`docs/internal-boundary.md`](docs/internal-boundary.md) before switching.
 
 Brand files under `page/brands/` are not SQL-versioned; publish/rebuild remains `node page/build-places.mjs` (outside `schema_meta`).
 
@@ -253,7 +253,7 @@ Production layout on the host: **`/opt/karte`** (Compose file, `page/`, `gateway
 
 ### Isolated release rehearsal (no production)
 
-To prove a clean production-Compose startup and volume persistence without touching the live VM, see [`docs/isolated-release-rehearsal.md`](docs/isolated-release-rehearsal.md) and run `./scripts/isolated-release-rehearsal.sh` (throwaway project name, loopback port, local images, test secrets).
+To prove a clean production-Compose startup and volume persistence without touching the live VM, see [`docs/isolated-release-rehearsal.md`](docs/isolated-release-rehearsal.md) and run `./scripts/isolated-release-rehearsal.sh` (throwaway project name, loopback port, local images, test secrets). That rehearsal also probes the **internal boundary** (QR-14): gateway denials, blank/default token refusal, and per-service DB role isolation — details in [`docs/internal-boundary.md`](docs/internal-boundary.md). CI runs `scripts/check-internal-boundary.sh` on every verify job.
 
 ### One-time server setup
 

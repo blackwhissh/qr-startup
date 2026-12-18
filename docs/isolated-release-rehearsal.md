@@ -1,8 +1,8 @@
-# Isolated release rehearsal (QR-13)
+# Isolated release rehearsal (QR-13 + QR-14)
 
 Reproduce the **production Compose** path (`deploy/docker-compose.yml` + `deploy/remote-up.sh`) on a disposable local project with throwaway secrets and an isolated Postgres volume. Does **not** contact production, push images, or use `DEPLOY_*` hosts.
 
-Related: GitHub [#28](https://github.com/blackwhissh/qr-startup/issues/28) · Relay **QR-13**.
+Related: GitHub [#28](https://github.com/blackwhissh/qr-startup/issues/28) · Relay **QR-13**; GitHub [#29](https://github.com/blackwhissh/qr-startup/issues/29) · Relay **QR-14** ([internal boundary runbook](internal-boundary.md)).
 
 ## Why a staging directory
 
@@ -13,7 +13,7 @@ CD syncs a bundle into `/opt/karte` so that relative mounts in production Compos
 | `/opt/karte/docker-compose.yml` | `deploy/docker-compose.yml` |
 | `/opt/karte/remote-up.sh` | `deploy/remote-up.sh` |
 | `/opt/karte/page/` | `page/` |
-| `/opt/karte/gateway/` | `gateway/` |
+| `/opt/karte/gateway/` | `gateway/` (`nginx.conf`, `init-databases.sh`) |
 | `/opt/karte/.env` | **not in git** (secrets) |
 | `/opt/karte/image.env` | written by CD (`KARTE_IMAGE_*`) |
 
@@ -24,6 +24,7 @@ Running `docker compose -f deploy/docker-compose.yml` from the repo root is **no
 1. **Clean startup** — content, analytics, and desk are reachable **through the gateway** (guest `/`, place page, `POST /api/events`, `/manage/login`).
 2. **Second startup** — stop without `-v`, start again; a marker row in the desk Postgres DB still exists (volume preserved).
 3. **Recovery rehearsal** — `pg_dump` the desk DB, restore into a **fresh** Compose project/volume, confirm the marker.
+4. **Internal boundary (QR-14)** — gateway returns **403** for `/internal/*` and `/actuator/*`; blank `INTERNAL_TOKEN` fails `compose config`; `dev-internal-token` is refused; each of `qr_content` / `qr_analytics` / `qr_desk` fails a foreign-database connect.
 
 ## Quick run
 
@@ -46,7 +47,9 @@ Useful env knobs (all optional):
 | `KARTE_ISOLATED_IMAGE_PREFIX` | `localhost/karte-isolated` | Local image prefix (never GHCR production) |
 | `KARTE_ISOLATED_EVIDENCE` | `.tmp/isolated-release-evidence/` | Log directory |
 
-Evidence logs land under `.tmp/` (gitignored). Secrets are written only under the temp stage dir with mode `0600` and are never printed. Bind-mounted `gateway/init.sql` / `nginx.conf` stay world-readable so the Postgres and nginx containers can open them.
+Evidence logs land under `.tmp/` (gitignored). Secrets are written only under the temp stage dir with mode `0600` and are never printed. Bind-mounted `gateway/init-databases.sh` (executable) / `nginx.conf` stay readable so the Postgres and nginx containers can open them.
+
+Static-only boundary checks (no image build): `bash scripts/check-internal-boundary.sh`.
 
 ### Config-only check
 

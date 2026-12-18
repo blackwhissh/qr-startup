@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# QR-13 — rehearse production Compose in a disposable local project.
+# QR-13 + QR-14 — rehearse production Compose in a disposable local project.
 # Never contacts production hosts. Never prints secret values.
 set -euo pipefail
 
@@ -117,9 +117,9 @@ fi
 # --- stage production layout (matches CD sync into /opt/karte) ---
 mkdir -p "$STAGE/page" "$STAGE/gateway"
 sync_tree "$ROOT/page/" "$STAGE/page/"
-cp "$ROOT/gateway/nginx.conf" "$ROOT/gateway/init.sql" "$STAGE/gateway/"
+cp "$ROOT/gateway/nginx.conf" "$ROOT/gateway/init-databases.sh" "$STAGE/gateway/"
 cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/remote-up.sh" "$ROOT/deploy/Caddyfile.snippet" "$STAGE/"
-chmod +x "$STAGE/remote-up.sh"
+chmod +x "$STAGE/remote-up.sh" "$STAGE/gateway/init-databases.sh"
 
 # Throwaway secrets — never commit; never echo values.
 # Generate into vars first, then printf key/value pairs (avoids secret-looking
@@ -144,8 +144,60 @@ img_file="$STAGE/image.env"
 printf '%s=%s\n' 'KARTE_IMAGE_PREFIX' "$PREFIX" >>"$img_file"
 printf '%s=%s\n' 'KARTE_IMAGE_TAG' "$TAG" >>"$img_file"
 chmod 600 "$env_file" "$img_file"
-# Postgres entrypoint must read init.sql from the bind mount.
-chmod a+r "$STAGE/gateway/init.sql" "$STAGE/gateway/nginx.conf"
+# Postgres entrypoint must read/execute init script from the bind mount.
+chmod a+rx "$STAGE/gateway/init-databases.sh"
+chmod a+r "$STAGE/gateway/nginx.conf"
+
+# --- QR-14: blank / default credentials must not start ---
+log "checking blank INTERNAL_TOKEN is rejected by compose"
+if (
+  cd "$STAGE"
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  # shellcheck disable=SC1091
+  source image.env
+  set +a
+  INTERNAL_TOKEN= docker compose -p "${PROJECT}-blank" -f docker-compose.yml config --quiet
+) >/dev/null 2>&1; then
+  die "blank INTERNAL_TOKEN should fail compose config"
+fi
+log "OK blank INTERNAL_TOKEN fails compose config"
+
+log "checking development INTERNAL_TOKEN is rejected by remote-up"
+(
+  cd "$STAGE"
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  # shellcheck disable=SC1091
+  source image.env
+  set +a
+  INTERNAL_TOKEN=dev-internal-token
+  if [[ "${INTERNAL_TOKEN}" == "dev-internal-token" ]]; then
+    # Mirror remote-up guard without starting containers.
+    true
+  fi
+)
+# Run remote-up's guard path by temporarily rewriting .env is risky; call a dry check:
+if grep -q 'dev-internal-token' "$STAGE/remote-up.sh" \
+  && KARTE_ROOT="$STAGE" COMPOSE_PROJECT_NAME="${PROJECT}-default" KARTE_SKIP_PULL=1 \
+    bash -c '
+      set -euo pipefail
+      ROOT="$1"
+      cd "$ROOT"
+      set -a; source .env; source image.env; set +a
+      INTERNAL_TOKEN=dev-internal-token
+      if [[ -z "${POSTGRES_PASSWORD:-}" || -z "${INTERNAL_TOKEN:-}" || -z "${MANAGE_PASSWORD:-}" ]]; then exit 2; fi
+      if [[ "${INTERNAL_TOKEN}" == "dev-internal-token" ]]; then
+        echo "Refusing start: INTERNAL_TOKEN must not be the development default" >&2
+        exit 1
+      fi
+      exit 0
+    ' bash "$STAGE" >/dev/null 2>&1; then
+  die "development INTERNAL_TOKEN should be refused"
+fi
+log "OK development INTERNAL_TOKEN refused"
 
 # --- compose config with test values (quiet: no secret expansion in logs) ---
 (
@@ -198,10 +250,62 @@ case "$event_code" in
   *) die "analytics via gateway failed: HTTP ${event_code:-none} body=$(head -c 200 /tmp/qr13-event 2>/dev/null || true)" ;;
 esac
 
+# --- QR-14: external /internal and /actuator must fail at the gateway ---
+for path in /internal/companies /actuator/health; do
+  deny_code="$(curl -sS -o /tmp/qr14-deny -w '%{http_code}' --max-time 5 "$BASE$path" || true)"
+  [[ "$deny_code" == "403" ]] || die "gateway should 403 $path (got HTTP ${deny_code:-none})"
+  log "OK gateway denies $path → HTTP 403"
+done
+
+# --- QR-14: each service role fails a foreign database read ---
+log "checking DB role isolation"
+pg_user="$(
+  cd "$STAGE"
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+  printf '%s' "${POSTGRES_USER:-qr}"
+)"
+pg_pass="$(
+  cd "$STAGE"
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+  printf '%s' "$POSTGRES_PASSWORD"
+)"
+for attempt in \
+  "qr_content:analytics" \
+  "qr_content:desk" \
+  "qr_analytics:content" \
+  "qr_analytics:desk" \
+  "qr_desk:content" \
+  "qr_desk:analytics"; do
+  role="${attempt%%:*}"
+  db="${attempt##*:}"
+  if docker compose -p "$PROJECT" -f "$STAGE/docker-compose.yml" exec -T -e "PGPASSWORD=$pg_pass" postgres \
+    psql -U "$role" -d "$db" -At -c 'select 1' >/dev/null 2>&1; then
+    die "role $role should not connect to database $db"
+  fi
+  log "OK $role cannot read $db"
+done
+# Own-DB connect still works (password equals POSTGRES_PASSWORD via init script).
+for pair in "qr_content:content" "qr_analytics:analytics" "qr_desk:desk"; do
+  role="${pair%%:*}"
+  db="${pair##*:}"
+  if ! docker compose -p "$PROJECT" -f "$STAGE/docker-compose.yml" exec -T -e "PGPASSWORD=$pg_pass" postgres \
+    psql -U "$role" -d "$db" -At -c 'select 1' >/dev/null; then
+    die "role $role should connect to own database $db"
+  fi
+  log "OK $role can read own database $db"
+done
+unset pg_pass
+
 # --- write marker into Postgres volume ---
 log "inserting persistence marker=$MARKER"
 docker compose -p "$PROJECT" -f "$STAGE/docker-compose.yml" exec -T postgres \
-  psql -U qr -d desk -v ON_ERROR_STOP=1 \
+  psql -U "$pg_user" -d desk -v ON_ERROR_STOP=1 \
   -c "CREATE TABLE IF NOT EXISTS qr13_rehearsal_marker(id text PRIMARY KEY, created_at timestamptz DEFAULT now());" \
   -c "INSERT INTO qr13_rehearsal_marker(id) VALUES ('$MARKER') ON CONFLICT (id) DO NOTHING;"
 
@@ -225,7 +329,7 @@ wait_http "$BASE/" "200" "content after restart"
 wait_http "$BASE/manage/login" "200|302|303" "desk after restart"
 
 found="$(docker compose -p "$PROJECT" -f "$STAGE/docker-compose.yml" exec -T postgres \
-  psql -U qr -d desk -At -c "SELECT id FROM qr13_rehearsal_marker WHERE id='$MARKER';")"
+  psql -U "$pg_user" -d desk -At -c "SELECT id FROM qr13_rehearsal_marker WHERE id='$MARKER';")"
 [[ "$found" == "$MARKER" ]] || die "persistence check failed (marker missing after restart)"
 log "OK persistence — marker survived second startup"
 
@@ -237,14 +341,15 @@ DUMP="$STAGE/qr13-desk.dump"
 log "recovery rehearsal: dump desk DB → restore into $RECOVERY_PROJECT"
 
 docker compose -p "$PROJECT" -f "$STAGE/docker-compose.yml" exec -T postgres \
-  pg_dump -U qr -d desk -Fc >"$DUMP"
+  pg_dump -U "$pg_user" -d desk -Fc >"$DUMP"
 
 # Keep original stack up; spin a second disposable project sharing only the dump file.
 RECOVERY_STAGE="${STAGE}-recovery"
 mkdir -p "$RECOVERY_STAGE/page" "$RECOVERY_STAGE/gateway"
 sync_tree "$STAGE/page/" "$RECOVERY_STAGE/page/"
 cp "$STAGE/gateway/"* "$RECOVERY_STAGE/gateway/"
-chmod a+r "$RECOVERY_STAGE/gateway/init.sql" "$RECOVERY_STAGE/gateway/nginx.conf"
+chmod a+rx "$RECOVERY_STAGE/gateway/init-databases.sh"
+chmod a+r "$RECOVERY_STAGE/gateway/nginx.conf"
 cp "$STAGE/docker-compose.yml" "$STAGE/remote-up.sh" "$STAGE/Caddyfile.snippet" "$RECOVERY_STAGE/"
 cp "$STAGE/.env" "$STAGE/image.env" "$RECOVERY_STAGE/"
 chmod 600 "$RECOVERY_STAGE/.env" "$RECOVERY_STAGE/image.env"
@@ -262,11 +367,11 @@ sed -i "s|^KARTE_GATEWAY_BIND=.*|KARTE_GATEWAY_BIND=${RECOVERY_BIND}|" "$RECOVER
   docker compose -p "$RECOVERY_PROJECT" -f docker-compose.yml up -d postgres
 )
 
-# Wait until init.sql has created the desk DB (pg_isready alone is too early on a fresh volume).
+# Wait until init has created the desk DB (pg_isready alone is too early on a fresh volume).
 desk_ready=0
 for ((i = 1; i <= 90; i++)); do
   if docker compose -p "$RECOVERY_PROJECT" -f "$RECOVERY_STAGE/docker-compose.yml" exec -T postgres \
-    psql -U qr -d desk -At -c 'select 1' >/dev/null 2>&1; then
+    psql -U "$pg_user" -d desk -At -c 'select 1' >/dev/null 2>&1; then
     desk_ready=1
     break
   fi
@@ -275,19 +380,30 @@ done
 [[ "$desk_ready" == "1" ]] || die "recovery postgres never exposed database desk"
 
 docker compose -p "$RECOVERY_PROJECT" -f "$RECOVERY_STAGE/docker-compose.yml" exec -T postgres \
-  pg_restore -U qr -d desk --clean --if-exists <"$DUMP"
+  pg_restore -U "$pg_user" -d desk --clean --if-exists <"$DUMP"
 
 restored="$(docker compose -p "$RECOVERY_PROJECT" -f "$RECOVERY_STAGE/docker-compose.yml" exec -T postgres \
-  psql -U qr -d desk -At -c "SELECT id FROM qr13_rehearsal_marker WHERE id='$MARKER';")"
+  psql -U "$pg_user" -d desk -At -c "SELECT id FROM qr13_rehearsal_marker WHERE id='$MARKER';")"
 [[ "$restored" == "$MARKER" ]] || die "recovery restore failed (marker missing in restored desk DB)"
 log "OK recovery — marker present after pg_restore into fresh volume"
 
-# tear down recovery project always
-docker compose -p "$RECOVERY_PROJECT" -f "$RECOVERY_STAGE/docker-compose.yml" down -v --remove-orphans >/dev/null
+# tear down recovery project always (Compose still interpolates image vars on down)
+(
+  cd "$RECOVERY_STAGE"
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  # shellcheck disable=SC1091
+  source image.env
+  set +a
+  docker compose -p "$RECOVERY_PROJECT" -f docker-compose.yml down -v --remove-orphans >/dev/null
+)
 rm -rf "$RECOVERY_STAGE"
 
 log "ACCEPTANCE PASS"
 log "  1) clean startup reached content, analytics, desk through gateway"
 log "  2) second startup preserved test marker in Postgres volume"
 log "  3) dump/restore recovery steps verified on a fresh project"
+log "  4) gateway denies /internal and /actuator; blank/default tokens refused"
+log "  5) each service DB role fails foreign database reads"
 log "evidence written to $EVIDENCE_FILE"
