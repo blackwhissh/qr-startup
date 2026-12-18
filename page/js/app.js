@@ -369,7 +369,10 @@ function renderMenuLink(item, ui, featured) {
 }
 
 function renderActions(brand, mode) {
-  const actions = (brand.actions || []).filter((item) => safeUrl(item.href));
+  const actions = orderActions(
+    (brand.actions || []).filter((item) => safeUrl(item.href)),
+    mode
+  );
   if (!actions.length) return null;
   const stack = el("div", "stack");
   const quiet = [];
@@ -390,6 +393,17 @@ function renderActions(brand, mode) {
   }
 
   return stack;
+}
+
+/** Bill entry leads with Google review; table/menu entry keeps it after other actions. */
+function orderActions(actions, mode) {
+  const review = [];
+  const rest = [];
+  actions.forEach((action) => {
+    if (action.id === "review") review.push(action);
+    else rest.push(action);
+  });
+  return mode === "review" ? review.concat(rest) : rest.concat(review);
 }
 
 function renderAction(action, tone) {
