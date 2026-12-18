@@ -32,3 +32,6 @@ jobs:
 
       - name: Verify
         run: mvn -B -pl services/content,services/analytics,services/desk -am verify
+
+      - name: Internal boundary checks
+        run: bash scripts/check-internal-boundary.sh

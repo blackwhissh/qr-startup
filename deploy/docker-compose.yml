@@ -15,7 +15,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-qr}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./gateway/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./gateway/init-databases.sh:/docker-entrypoint-initdb.d/01-init-databases.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
       interval: 5s
@@ -27,7 +27,7 @@ services:
     restart: unless-stopped
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/content
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-qr}
+      SPRING_DATASOURCE_USERNAME: qr_content
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       PAGE_DIR: /page
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?missing}
@@ -42,9 +42,9 @@ services:
     restart: unless-stopped
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/analytics
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-qr}
+      SPRING_DATASOURCE_USERNAME: qr_analytics
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?missing}
       ANALYTICS_GOOGLE_ACCESS_TOKEN: ${ANALYTICS_GOOGLE_ACCESS_TOKEN:-}
     depends_on:
       postgres:
@@ -55,11 +55,11 @@ services:
     restart: unless-stopped
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/desk
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-qr}
+      SPRING_DATASOURCE_USERNAME: qr_desk
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       CONTENT_BASE_URL: http://content:8081
       ANALYTICS_BASE_URL: http://analytics:8082
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?missing}
       MANAGE_EMAIL: ${MANAGE_EMAIL:-operator@localhost}
       MANAGE_PASSWORD: ${MANAGE_PASSWORD:?missing}
     depends_on:

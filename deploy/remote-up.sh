@@ -30,6 +30,24 @@ set +a
 test -n "${KARTE_IMAGE_PREFIX:-}"
 test -n "${KARTE_IMAGE_TAG:-}"
 
+# QR-14: refuse blank or development-default credentials before containers start.
+require_secret() {
+  local name="$1" value="${2:-}"
+  if [[ -z "$value" ]]; then
+    echo "Refusing start: $name is blank or unset in $ROOT/.env" >&2
+    exit 1
+  fi
+}
+
+require_secret POSTGRES_PASSWORD "${POSTGRES_PASSWORD:-}"
+require_secret INTERNAL_TOKEN "${INTERNAL_TOKEN:-}"
+require_secret MANAGE_PASSWORD "${MANAGE_PASSWORD:-}"
+
+if [[ "${INTERNAL_TOKEN}" == "dev-internal-token" ]]; then
+  echo "Refusing start: INTERNAL_TOKEN must not be the development default" >&2
+  exit 1
+fi
+
 COMPOSE=(docker compose)
 if [[ -n "${COMPOSE_PROJECT_NAME:-}" ]]; then
   COMPOSE+=(-p "$COMPOSE_PROJECT_NAME")
