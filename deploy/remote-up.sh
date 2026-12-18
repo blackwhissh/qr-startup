@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Runs on the production host after CD syncs /opt/karte.
+# Isolated rehearsals may set KARTE_ROOT, COMPOSE_PROJECT_NAME, KARTE_SKIP_PULL,
+# and KARTE_GATEWAY_BIND (see docs/isolated-release-rehearsal.md).
 set -euo pipefail
 
-ROOT=/opt/karte
+ROOT="${KARTE_ROOT:-/opt/karte}"
 cd "$ROOT"
 
 if [[ ! -f .env ]]; then
@@ -28,11 +30,23 @@ set +a
 test -n "${KARTE_IMAGE_PREFIX:-}"
 test -n "${KARTE_IMAGE_TAG:-}"
 
-docker compose -f "$ROOT/docker-compose.yml" pull
-docker compose -f "$ROOT/docker-compose.yml" up -d --remove-orphans
+COMPOSE=(docker compose)
+if [[ -n "${COMPOSE_PROJECT_NAME:-}" ]]; then
+  COMPOSE+=(-p "$COMPOSE_PROJECT_NAME")
+fi
+COMPOSE+=(-f "$ROOT/docker-compose.yml")
+
+# Local isolated rehearsals build images on-host; skip registry pull there.
+if [[ "${KARTE_SKIP_PULL:-}" == "1" ]]; then
+  echo "KARTE_SKIP_PULL=1 — skipping image pull"
+else
+  "${COMPOSE[@]}" pull
+fi
+"${COMPOSE[@]}" up -d --remove-orphans
 # Nginx resolves upstream hostnames at start; recreate gateway so it picks up new
 # service IPs when app containers are replaced on deploy.
-docker compose -f "$ROOT/docker-compose.yml" up -d --force-recreate --no-deps gateway
+"${COMPOSE[@]}" up -d --force-recreate --no-deps gateway
 docker image prune -f >/dev/null || true
 
-echo "Karte is up (tag=${KARTE_IMAGE_TAG}). Gateway on 127.0.0.1:8080 — point Caddy at it (see Caddyfile.snippet)."
+GATEWAY_BIND="${KARTE_GATEWAY_BIND:-127.0.0.1:8080}"
+echo "Karte is up (tag=${KARTE_IMAGE_TAG}). Gateway on ${GATEWAY_BIND} — point Caddy at it (see Caddyfile.snippet)."

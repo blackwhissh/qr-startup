@@ -238,6 +238,10 @@ No Flyway/Liquibase. On startup each service runs `schema.sql`. Analytics additi
 
 Production layout on the host: **`/opt/karte`** (Compose file, `page/`, `gateway/`, `remote-up.sh`). Gateway listens on **`127.0.0.1:8080`**; Caddy terminates TLS for `karte.ge` (see [`deploy/Caddyfile.snippet`](deploy/Caddyfile.snippet)).
 
+### Isolated release rehearsal (no production)
+
+To prove a clean production-Compose startup and volume persistence without touching the live VM, see [`docs/isolated-release-rehearsal.md`](docs/isolated-release-rehearsal.md) and run `./scripts/isolated-release-rehearsal.sh` (throwaway project name, loopback port, local images, test secrets).
+
 ### One-time server setup
 
 1. Docker + Compose on the VM (same host as Relay is fine).
