@@ -18,13 +18,18 @@ public class ReviewSyncService {
   private final ReviewStore reviews;
   private final JsonMapper mapper = JsonMapper.builder().build();
   private final HttpClient http = HttpClient.newHttpClient();
+  private final boolean demoFixtures;
 
   @Value("${analytics.google.access-token:}")
   private String accessToken;
 
-  public ReviewSyncService(CompanyRepository companies, ReviewStore reviews) {
+  public ReviewSyncService(
+      CompanyRepository companies,
+      ReviewStore reviews,
+      @Value("${analytics.demo-fixtures:false}") boolean demoFixtures) {
     this.companies = companies;
     this.reviews = reviews;
+    this.demoFixtures = demoFixtures;
   }
 
   public SyncResult sync(String slug) {
@@ -35,10 +40,14 @@ public class ReviewSyncService {
       return SyncResult.disconnected("Google is not connected for this company.");
     }
 
-    if (accessToken == null
-        || accessToken.isBlank()
-        || "fixture-account".equals(company.googleAccountId())) {
-      return syncFixture(company);
+    boolean fixtureAccount = "fixture-account".equals(company.googleAccountId());
+    if (accessToken == null || accessToken.isBlank() || fixtureAccount) {
+      if (demoFixtures) {
+        return syncFixture(company);
+      }
+      // Live path: never fabricate reviews. Keep any prior real sync rows intact.
+      return SyncResult.failed(
+          "Google credentials are missing. Reconnect the Business Profile to sync reviews.");
     }
     try {
       return syncGoogle(company);
@@ -47,7 +56,9 @@ public class ReviewSyncService {
     }
   }
 
+  /** Sample reviews for local demo dashboards only; no-op when demo fixtures are off (QR-23). */
   public void ensureFixture(Company company) {
+    if (!demoFixtures) return;
     if (!company.googleConnected()) return;
     if (reviews.count(company.id()) > 0) return;
     syncFixture(company);

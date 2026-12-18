@@ -179,7 +179,10 @@ class ManagementScopeTest {
   void operatorCanOpenDemoActivityAndAnyEdit() throws Exception {
     MockHttpSession session = signIn("operator@localhost", "test-manage-password");
 
-    mockMvc.perform(get("/manage/demo-activity").session(session)).andExpect(status().isOk());
+    MvcResult demoPage =
+        mockMvc.perform(get("/manage/demo-activity").session(session)).andExpect(status().isOk()).andReturn();
+    assertThat(demoPage.getResponse().getContentAsString())
+        .contains("do not count toward restaurant analytics");
     mockMvc
         .perform(get("/manage/edit").session(session).param("slug", OWNER_B))
         .andExpect(status().isOk());
