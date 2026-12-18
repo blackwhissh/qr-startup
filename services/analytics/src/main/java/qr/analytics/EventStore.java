@@ -3,7 +3,6 @@ package qr.analytics;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -60,28 +59,55 @@ public class EventStore {
   }
 
   public List<RecentEvent> recent(long companyId, int limit) {
-    List<RecentEvent> rows = new ArrayList<>();
-    jdbc.query(
+    return recent(companyId, Long.MIN_VALUE, Long.MAX_VALUE, "all", limit);
+  }
+
+  /**
+   * Newest events for one tenant inside {@code [fromInclusive, toExclusive)}. Kind is applied
+   * before the row limit so an older matching event is not crowded out by newer unrelated rows.
+   */
+  public List<RecentEvent> recent(
+      long companyId, long fromInclusive, long toExclusive, String kind, int limit) {
+    boolean filterKind = kind != null && !kind.isBlank() && !"all".equalsIgnoreCase(kind);
+    if (filterKind) {
+      return jdbc.query(
+          """
+          select occurred_at, name, placement, target, device, language
+          from events
+          where company_id = ? and occurred_at >= ? and occurred_at < ? and name = ?
+          order by occurred_at desc
+          fetch first ? rows only
+          """,
+          (rs, rowNum) -> mapRecent(rs),
+          companyId,
+          fromInclusive,
+          toExclusive,
+          kind,
+          limit);
+    }
+    return jdbc.query(
         """
         select occurred_at, name, placement, target, device, language
         from events
-        where company_id = ?
+        where company_id = ? and occurred_at >= ? and occurred_at < ?
         order by occurred_at desc
         fetch first ? rows only
         """,
-        rs -> {
-          rows.add(
-              new RecentEvent(
-                  rs.getLong("occurred_at"),
-                  rs.getString("name"),
-                  rs.getString("placement"),
-                  rs.getString("target"),
-                  rs.getString("device"),
-                  rs.getString("language")));
-        },
+        (rs, rowNum) -> mapRecent(rs),
         companyId,
+        fromInclusive,
+        toExclusive,
         limit);
-    return rows;
+  }
+
+  private static RecentEvent mapRecent(ResultSet rs) throws SQLException {
+    return new RecentEvent(
+        rs.getLong("occurred_at"),
+        rs.getString("name"),
+        rs.getString("placement"),
+        rs.getString("target"),
+        rs.getString("device"),
+        rs.getString("language"));
   }
 
   public record IncomingEvent(
