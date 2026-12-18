@@ -12,6 +12,7 @@ CD syncs a bundle into `/opt/karte` so that relative mounts in production Compos
 | --- | --- |
 | `/opt/karte/docker-compose.yml` | `deploy/docker-compose.yml` |
 | `/opt/karte/remote-up.sh` | `deploy/remote-up.sh` |
+| `/opt/karte/post-deploy-health.sh` | `deploy/post-deploy-health.sh` (QR-20; fail-closed probe) |
 | `/opt/karte/page/` | `page/` |
 | `/opt/karte/gateway/` | `gateway/` (`nginx.conf`, `init-databases.sh`) |
 | `/opt/karte/.env` | **not in git** (secrets) |
