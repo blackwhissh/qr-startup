@@ -81,10 +81,26 @@ KARTE_ROOT="$ROOT" COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-}" \
   POSTGRES_USER="${POSTGRES_USER:-qr}" POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
   bash "$ENSURE_ROLES"
 
-"${COMPOSE[@]}" up -d --remove-orphans
-# Nginx resolves upstream hostnames at start; recreate gateway so it picks up new
-# service IPs when app containers are replaced on deploy.
-"${COMPOSE[@]}" up -d --force-recreate --no-deps gateway
+# Wait for app healthchecks (up to ~3 min) so gateway is not recreated against a dead content.
+WAIT_TIMEOUT="${KARTE_COMPOSE_WAIT_TIMEOUT:-180}"
+echo "Starting app containers (wait-timeout=${WAIT_TIMEOUT}s for healthy)…"
+"${COMPOSE[@]}" up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT" content analytics desk
+
+# Nginx resolves upstream hostnames at start; recreate only when apps or nginx.conf changed.
+nginx_sha="$(sha256sum "$ROOT/gateway/nginx.conf" | awk '{print $1}')"
+app_ids="$("${COMPOSE[@]}" ps -q content analytics desk 2>/dev/null | sort | tr '\n' ',' || true)"
+prev_nginx="$(cat "$ROOT/.last-nginx.sha" 2>/dev/null || true)"
+prev_apps="$(cat "$ROOT/.last-app-ids" 2>/dev/null || true)"
+if [[ "$nginx_sha" != "$prev_nginx" || "$app_ids" != "$prev_apps" || -z "$prev_apps" ]]; then
+  echo "Recreating gateway (nginx.conf or app container IDs changed)"
+  "${COMPOSE[@]}" up -d --force-recreate --no-deps gateway
+else
+  echo "Gateway config and upstream IDs unchanged — ensuring gateway is up without force-recreate"
+  "${COMPOSE[@]}" up -d --no-deps gateway
+fi
+printf '%s\n' "$nginx_sha" >"$ROOT/.last-nginx.sha"
+printf '%s\n' "$app_ids" >"$ROOT/.last-app-ids"
+
 docker image prune -f >/dev/null || true
 
 GATEWAY_BIND="${KARTE_GATEWAY_BIND:-127.0.0.1:8080}"
