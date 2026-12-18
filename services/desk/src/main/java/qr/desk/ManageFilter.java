@@ -24,6 +24,10 @@ public class ManageFilter extends OncePerRequestFilter {
   protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     String path = path(request);
+    if (mutation(request) && deskSurface(path) && !auth.sameOrigin(request)) {
+      denyForeignOrigin(response, path);
+      return;
+    }
     if (!protectedPath(path)) {
       chain.doFilter(request, response);
       return;
@@ -113,6 +117,33 @@ public class ManageFilter extends OncePerRequestFilter {
       return;
     }
     response.sendRedirect(request.getContextPath() + "/manage");
+  }
+
+  private static void denyForeignOrigin(HttpServletResponse response, String path) throws IOException {
+    if (path.startsWith("/api/")) {
+      response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+      response.setContentType("application/json");
+      response.getWriter().write("{\"message\":\"Cross-origin request blocked.\"}");
+      return;
+    }
+    response.sendError(HttpServletResponse.SC_FORBIDDEN);
+  }
+
+  private static boolean mutation(HttpServletRequest request) {
+    String method = request.getMethod();
+    return "POST".equalsIgnoreCase(method)
+        || "PUT".equalsIgnoreCase(method)
+        || "PATCH".equalsIgnoreCase(method)
+        || "DELETE".equalsIgnoreCase(method);
+  }
+
+  private static boolean deskSurface(String path) {
+    if (path.equals("/manage") || path.startsWith("/manage/")) return true;
+    if (path.equals("/analytics") || path.startsWith("/desk")) return true;
+    if (path.equals("/api/companies") || path.startsWith("/api/analytics") || path.startsWith("/api/reviews")) {
+      return true;
+    }
+    return false;
   }
 
   private static String path(HttpServletRequest request) {
