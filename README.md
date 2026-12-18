@@ -258,7 +258,7 @@ Regression coverage: `SchemaMigratorTest` in each service (empty + legacy upgrad
 | Workflow | When | What |
 | --- | --- | --- |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | PR + push to `master` | `mvn verify` (Temurin 21, Maven cache) + internal boundary, release-verify, secret fixture, dependency, and backup/restore scans (QR-20 / QR-19) |
-| [`.github/workflows/cd.yml`](.github/workflows/cd.yml) | After **CI succeeds** on `master` (+ manual dispatch) | One `mvn -DskipTests package` → thin GHCR images via `Dockerfile.runtime` → SSH deploy Compose (`backup.sh` / `restore.sh`); `remote-up` fails closed on a broken post-deploy health probe. Does not re-run Maven tests or the QR-19/20 script scans. |
+| [`.github/workflows/cd.yml`](.github/workflows/cd.yml) | After **CI succeeds** on `master` (+ manual dispatch) | One `mvn -DskipTests package` → thin GHCR images via `Dockerfile.runtime` → SSH deploy Compose (`backup.sh` / `restore.sh`); `remote-up` waits for app healthchecks then probes the gateway (fail-closed). Does not re-run Maven tests or the QR-19/20 script scans. |
 
 Production layout on the host: **`/opt/karte`** (Compose file, `page/`, `gateway/`, `remote-up.sh`, `post-deploy-health.sh`). Gateway listens on **`127.0.0.1:8080`**; Caddy terminates TLS for `karte.ge` (see [`deploy/Caddyfile.snippet`](deploy/Caddyfile.snippet)).
 

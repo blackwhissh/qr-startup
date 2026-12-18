@@ -47,7 +47,8 @@ bash scripts/check-release-verify.sh
 | `KARTE_ROOT` | `/opt/karte` | Compose bundle root |
 | `KARTE_GATEWAY_BIND` | `127.0.0.1:8080` | Host bind used to build the probe URL |
 | `KARTE_HEALTH_BASE` | `http://$KARTE_GATEWAY_BIND` | Override base URL (tests / dead probe) |
-| `KARTE_HEALTH_TRIES` | `45` | Attempts per check (~2s apart) |
+| `KARTE_HEALTH_TRIES` | `90` | Attempts per edge check (~2s apart; ~3 min) after Compose `--wait` |
+| `KARTE_COMPOSE_WAIT_TIMEOUT` | `180` | Seconds `remote-up` waits for content/analytics/desk healthchecks |
 | `KARTE_HEALTH_SKIP_COMPOSE` | `0` | Set `1` for HTTP-only checks (CI dead-probe) |
 
 ## Recovery steps
