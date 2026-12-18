@@ -86,6 +86,7 @@ public class BusinessService {
         case "cafe" -> new Kind("cafe", "Café", "Café", "CafeOrCoffeeShop", "€€", "Café", "#c81018");
         case "bar" -> new Kind("bar", "Bar", "Bar", "BarOrPub", "€€", "", "#1e3a5f");
         case "barbershop" -> new Kind("barbershop", "Barbershop", "Barbershop", "HairSalon", "", "", "#3f3a36");
+        case "other" -> new Kind("other", "Other", "", "LocalBusiness", "", "", "#245c46");
         default -> null;
       };
     }

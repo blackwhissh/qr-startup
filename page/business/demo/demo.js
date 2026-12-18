@@ -20,6 +20,9 @@ const steps = [
 const sample = t("Der Lachs war wunderbar, und am Fenster hätten wir noch Stunden sitzen können.", "The salmon was lovely, and we could have stayed at that window table for hours.");
 const scannedEntry = { "#menu": 2, "#review": 4 };
 let current = scannedEntry[location.hash] ?? 0;
+const visit = new Set();
+if (current === 2) visit.add("table");
+if (current === 4) visit.add("bill");
 let visited = current;
 let rating = 5;
 let note = "";
@@ -44,14 +47,37 @@ function button(label, fn, className = "") {
   return el;
 }
 
-function advance() {
-  go(current + 1);
+// Each load or replay starts an independent walkthrough. Only fixed action labels leave the page.
+let runId = globalThis.crypto?.randomUUID?.();
+let sequence = 0;
+function observe(action) {
+  if (!runId) return;
+  const body = JSON.stringify({run: runId, seq: ++sequence, step: current + 1,
+    action, lang: english ? "en" : "de"});
+  const send = () => fetch("/api/demo/events", {
+    method: "POST", headers: {"Content-Type": "application/json"}, body, keepalive: true
+  });
+  send().then(response => {
+    if (response.status >= 500) return send();
+  }, send).catch(() => {});
 }
 
-function go(index) {
+function advance() {
+  if (current === 1) visit.add("table");
+  if (current === 3) visit.add("bill");
+  if (current === 4) visit.add("click");
+  const actions = ["next", "table-scan", "next", "bill-scan", "open-review", "submit-review", "owner-signin"];
+  go(current + 1, actions[current]);
+}
+
+function go(index, action) {
   clearTimeout(scanTimer);
   if (index === 0 && current === 7) {
     visited = 0;
+    visit.clear();
+    runId = globalThis.crypto?.randomUUID?.();
+    sequence = 0;
+    action = "replay";
     submittedReview = null;
     rating = 5;
     note = "";
@@ -59,6 +85,7 @@ function go(index) {
     history.replaceState(null, "", location.pathname + location.search);
   }
   current = index;
+  observe(action);
   visited = Math.max(visited, index);
   render();
   byId("chapter-title").focus({preventScroll: true});
@@ -70,7 +97,7 @@ function go(index) {
 function renderSteps() {
   byId("steps").replaceChildren(...steps.map((step, index) => {
     const item = document.createElement("li");
-    const jump = button(step.label, () => go(index));
+    const jump = button(step.label, () => go(index, "revisit"));
     jump.dataset.number = String(index + 1).padStart(2, "0");
     jump.disabled = index > visited;
     if (index === current) jump.setAttribute("aria-current", "step");
@@ -135,7 +162,9 @@ function phone(bill) {
 
 window.addEventListener("message", event => {
   const frame = stage.querySelector("iframe");
-  if (current === 4 && event.origin === location.origin && event.source === frame?.contentWindow && event.data === "karte-demo-review") advance();
+  if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
+  if (current === 4 && event.data === "karte-demo-review") advance();
+  if (current === 2 && event.data === "karte-demo-menu") observe("menu-open");
 });
 
 function review() {
@@ -222,7 +251,7 @@ function sparkline(values, color) {
 function barChart(rows) {
   const max = Math.max(...rows.map(row => row.value), 1);
   return rows.map(row => {
-    const width = Math.max(8, Math.round((row.value / max) * 100));
+    const width = Math.round((row.value / max) * 100);
     return '<div class="bar-row"><span>' + row.label + "</span><strong>" + row.value +
       '</strong><i style="--share:' + width + '%"></i></div>';
   }).join("");
@@ -234,42 +263,82 @@ function dashboard() {
   card.innerHTML = '<p class="small-label">Karte Desk · ' + t("Demodaten", "Demo data") + '</p><h3>Linden Café</h3><div class="desk-nav"></div><div class="report"></div>';
   const nav = card.querySelector(".desk-nav");
   const report = card.querySelector(".report");
-  const evening = [2, 4, 6, 9, 11, 14, 12, 10, 8, 5, 3, 2];
+  // Sample Monday–Sunday activity before the guest in this walkthrough arrives.
+  const week = [
+    { day: t("Mo", "Mon"), table: 18, bill: 8, entrance: 3, clicks: 4 },
+    { day: t("Di", "Tue"), table: 16, bill: 7, entrance: 4, clicks: 5 },
+    { day: t("Mi", "Wed"), table: 22, bill: 10, entrance: 3, clicks: 6 },
+    { day: t("Do", "Thu"), table: 25, bill: 13, entrance: 5, clicks: 8 },
+    { day: t("Fr", "Fri"), table: 37, bill: 19, entrance: 8, clicks: 11 },
+    { day: t("Sa", "Sat"), table: 49, bill: 26, entrance: 11, clicks: 16 },
+    { day: t("So", "Sun"), table: 32, bill: 18, entrance: 7, clicks: 10 }
+  ];
+  const sunday = week[6];
+  for (const placement of ["table", "bill"]) {
+    if (visit.has(placement)) sunday[placement]++;
+  }
+  if (visit.has("click")) sunday.clicks++;
+  const visitScans = Number(visit.has("table")) + Number(visit.has("bill"));
+  const dailyScans = week.map(day => day.table + day.bill + day.entrance);
+  const sum = key => week.reduce((total, day) => total + day[key], 0);
+  const reviews = [
+    { day: 0, rating: 5, note: t("Die Suppe mit frischem Brot war genau richtig für die Mittagspause.", "Soup and fresh bread made a lovely lunch break.") },
+    { day: 1, rating: 4, note: t("Guter Kaffee. Am Fenster war es am Nachmittag etwas kühl.", "Good coffee. The window seat was a little chilly in the afternoon.") },
+    { day: 2, rating: 5, note: t("Die Kräuter zum Lachs waren richtig gut.", "Loved the herbs with the salmon.") },
+    { day: 3, rating: 4, note: t("Die englische Karte war für unseren Besuch sehr praktisch.", "The English menu was handy for our visitors.") },
+    { day: 4, rating: 5, note: t("Die Marktplatte hat für uns zwei als Vorspeise gereicht.", "The market plate was just right as a starter for two.") },
+    { day: 5, rating: 3, note: t("Der Kuchen war gut, aber am Samstag mussten wir lange auf den Kaffee warten.", "Lovely cake, though the coffee took a while on Saturday.") },
+    { day: 5, rating: 5, note: t("Trotz vollem Haus hat das Team einen Platz für uns gefunden.", "The team found us a table even on a busy evening.") },
+    { day: 6, rating: 5, note: t("Für die Panna cotta mit Erdbeeren komme ich wieder.", "I’d come back for the strawberry panna cotta.") }
+  ];
+  if (submittedReview) reviews.push({ ...submittedReview, day: 6, own: true });
+  const scans = dailyScans.reduce((total, value) => total + value, 0);
   function show(index) {
     panel = index;
     [...nav.children].forEach((el, i) => el.setAttribute("aria-pressed", i === index));
     if (index === 0) {
-      report.innerHTML = '<h4>' + t("Scans heute Abend", "Scans this evening") + "</h4>" +
-        sparkline(evening, "#48745c") +
-        '<div class="metrics"><p><b>2</b>Scans</p><p><b>1</b>' + t("Klick zu Google", "Google review click") + "</p></div>" +
-        '<p class="report-note">' + t("19:12 · Speisekarte geöffnet", "19:12 · Menu opened") + "<br>" +
-        t("20:36 · Google-Bewertung geöffnet", "20:36 · Google review opened") + "</p>";
+      report.innerHTML = '<h4>' + t("Scans in der Demowoche", "Scans this demo week") + "</h4>" +
+        sparkline(dailyScans, "#48745c") +
+        '<div class="daily-counts">' + week.map((day, i) => '<span>' + day.day + '<b>' + dailyScans[i] + '</b></span>').join("") + '</div>' +
+        '<div class="metrics"><p><b>' + scans + '</b>Scans</p><p><b>' + sum("clicks") + '</b>' + t("Klicks zu Google", "Google review clicks") + "</p></div>" +
+        '<p class="report-note">' + t("Dein Besuch am Sonntag", "Your Sunday visit") + ' · ' + visitScans + ' Scans · ' +
+        (visit.has("click") ? 1 : 0) + ' ' + t("Klick zu Google", "Google review click") + '</p>';
     } else if (index === 1) {
-      report.innerHTML = '<h4>' + t("Scans nach Platzierung", "Scans by placement") + "</h4>" +
+      report.innerHTML = '<h4>' + t("Scans nach Platzierung · Demowoche", "Weekly scans by placement") + "</h4>" +
         '<div class="bar-chart">' + barChart([
-          { label: steps[1].label, value: 14 },
-          { label: steps[3].label, value: 9 },
-          { label: t("Eingang", "Entrance"), value: 5 }
+          { label: steps[1].label, value: sum("table") },
+          { label: steps[3].label, value: sum("bill") },
+          { label: t("Eingang", "Entrance"), value: sum("entrance") }
         ]) + "</div>";
-    } else if (!submittedReview) {
-      report.innerHTML = '<h4>' + t("Noch keine Demo-Rezension", "No demo review yet") + "</h4>" +
-        '<p class="report-note">' + t("Gehe einen Schritt zurück und gib eine Bewertung ab.", "Go back one step and submit a review.") + "</p>";
     } else {
       const distribution = [5, 4, 3, 2, 1].map(stars => ({
         label: stars + "★",
-        value: stars === submittedReview.rating ? 1 : 0
+        value: reviews.filter(review => review.rating === stars).length
       }));
-      report.innerHTML = '<h4>' + t("Deine Demo-Rezension", "Your demo review") + "</h4>" +
-        '<div class="bar-chart">' + barChart(distribution) + "</div>";
-      const score = document.createElement("b");
-      score.textContent = "★".repeat(submittedReview.rating) + "☆".repeat(5 - submittedReview.rating);
-      score.setAttribute("aria-label", submittedReview.rating + " / 5");
-      const quote = document.createElement("blockquote");
-      quote.textContent = submittedReview.note;
-      report.append(score, quote);
+      report.innerHTML = '<h4>' + reviews.length + ' ' + t("Bewertungen in der Demowoche", "reviews this demo week") + "</h4>" +
+        '<div class="bar-chart">' + barChart(distribution) + '</div>';
+      const recent = document.createElement("details");
+      recent.className = "recent-reviews";
+      const summary = document.createElement("summary");
+      summary.textContent = t("Frühere Beispielbewertungen", "Earlier sample reviews");
+      recent.append(summary);
+      for (const review of reviews.slice().reverse()) {
+        const entry = document.createElement("div");
+        entry.className = "review-entry";
+        const heading = document.createElement("strong");
+        heading.textContent = (review.own ? t("Deine Demo-Rezension", "Your demo review") : week[review.day].day) + " · " + review.rating + "/5";
+        const quote = document.createElement("blockquote");
+        quote.textContent = review.note;
+        entry.append(heading, quote);
+        (review.own ? report : recent).append(entry);
+      }
+      report.append(recent);
     }
   }
-  tabs.forEach((name, i) => nav.append(button(name, () => show(i))));
+  tabs.forEach((name, i) => nav.append(button(name, () => {
+    observe(["overview", "placements", "reviews"][i]);
+    show(i);
+  })));
   show(panel);
   stage.append(card);
 }
@@ -305,10 +374,11 @@ function render() {
     }
   } else dashboard();
   if (current !== 5 && current !== 6) {
-    const act = current === 1 || current === 3 ? scan : current === 7 ? () => go(0) : advance;
+    const act = current === 1 || current === 3 ? scan : current === 7 ? () => go(0, "replay") : advance;
     controls.append(button(step.action, act, "primary"));
   }
-  if (current > 0) controls.append(button(t("Zurück", "Back"), () => go(current - 1), "back"));
+  if (current > 0) controls.append(button(t("Zurück", "Back"), () => go(current - 1, "back"), "back"));
   renderSteps();
 }
 render();
+observe("enter");

@@ -44,3 +44,14 @@ create table if not exists events (
 );
 
 create index if not exists events_company_time on events (company_id, occurred_at);
+
+create table if not exists demo_events (
+  run_id uuid not null,
+  sequence_no integer not null,
+  observed_at bigint not null,
+  step_no integer not null,
+  action varchar(24) not null,
+  language varchar(2) not null,
+  primary key (run_id, sequence_no)
+);
+create index if not exists demo_events_time on demo_events (observed_at);
