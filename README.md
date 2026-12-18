@@ -73,6 +73,10 @@ Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/
 
 Brand profile content (menu, hours, copy, colors) lives in **`page/brands/*.js`**, not in SQL. Creating/editing a business writes those files and runs `node build-places.mjs`.
 
+The public place template follows `profile.schemaType`. Café uses `CafeOrCoffeeShop`, restaurant uses `Restaurant`, bar uses `BarOrPub`, barbershop uses `HairSalon` and Other uses `LocalBusiness`. Barbershop and Other present menu groups as services. Café emphasizes the menu, while restaurants prioritize the reservation or call action.
+
+Set `hero.src` and `highlights[].src` to photos under `img/` or HTTPS URLs. Provide translated `heroAlt` and highlight text in each locale. Matching group IDs and dish titles reuse highlight photos. An item can also supply its own `src`. Without photos the template uses a color background. Optional `profile.pageColors` lets the place page use a separate palette from the QR card. Rebuild with `node page/build-places.mjs` and check both `/places/cafe/` and `/places/cafe/en/`.
+
 ### Auth
 
 | Mechanism | Where | Notes |

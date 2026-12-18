@@ -26,7 +26,7 @@ public class InternalTokenFilter extends OncePerRequestFilter {
   protected boolean shouldNotFilter(HttpServletRequest request) {
     String path = request.getRequestURI();
     if (path.startsWith("/actuator/")) return true;
-    return "POST".equalsIgnoreCase(request.getMethod()) && "/api/events".equals(path);
+    return "POST".equalsIgnoreCase(request.getMethod()) && ("/api/events".equals(path) || "/api/demo/events".equals(path));
   }
 
   @Override

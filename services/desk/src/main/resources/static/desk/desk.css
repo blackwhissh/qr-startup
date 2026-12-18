@@ -613,3 +613,34 @@ input[type="date"]:focus {
 }
 .export-actions .go:disabled { opacity: 0.6; }
 .export-error { color: #8d3b2a; }
+
+/* Keep wide data tables scrollable without moving surrounding controls. */
+.panel:has(> table) { overflow-x: auto; scrollbar-width: thin; }
+.side { min-height: 0; overflow-y: auto; }
+.review,.top-meta,.kpi { overflow-wrap: anywhere; }
+.top-actions,.tools > *,.top-actions > *,select { max-width: 100%; min-width: 0; }
+.dates,.page-head,.review header { flex-wrap: wrap; }
+.dates label,.export-dates label,.export-body fieldset,input[type="date"] { min-width: 0; }
+
+@media (max-width: 800px) {
+  .top { position: static; }
+  .main { padding-top: 18px; }
+  .dates { flex: 1 1 100%; }
+  .dates label { flex: 1 1 136px; }
+  .dates input { width: 100%; }
+  .side-foot { flex-wrap: wrap; gap: 8px 16px; }
+  nav button,.filters button,.segment button,.ghost { min-height: 42px; }
+  .tools input,select,input[type="date"] { font-size: 16px; }
+}
+@media (max-width: 520px) {
+  .export-dates,.export-choices { grid-template-columns: minmax(0,1fr); }
+  .export-body { padding: 16px; }
+  .kpis { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .kpi,.panel,.review { padding: 12px; }
+  .funnel-step { grid-template-columns: 90px minmax(0,1fr) auto; gap: 6px; }
+  .drop { margin-left: 96px; }
+  .segment button,.filters button { padding-inline: 9px; }
+}
+@media (max-height: 540px) and (max-width: 800px) {
+  .side { position: static; }
+}

@@ -239,3 +239,24 @@ blockquote { overflow-wrap: anywhere; max-height: 140px; overflow-y: auto; margi
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+.daily-counts { display: flex; justify-content: space-between; gap: 2px; color: var(--muted); font-size: .82rem; text-align: center; }
+.daily-counts b { display: block; color: var(--ink); font-variant-numeric: tabular-nums; }
+.review-entry { border-top: 1px solid var(--line); padding-top: 8px; }
+.review-entry strong, .recent-reviews summary { font-size: .9rem; }
+.recent-reviews summary { cursor: pointer; color: var(--green); font-weight: 700; padding-block: 8px; }
+
+@media (max-width: 900px) {
+  #steps { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  #steps button,.chapter,.surface { overflow-wrap: anywhere; }
+  .stage { grid-template-columns: minmax(0,1fr); }
+  .review-actions .primary { min-width: 0; max-width: 100%; }
+}
+@media (max-width: 440px) {
+  #steps { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .phone { width: min(94%,300px); }
+  .sign strong { font-size: min(6.3rem,24vw); }
+  .surface { padding: 16px; width: 100%; }
+  .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .metrics p { padding: 8px; }
+  .controls button { min-height: 44px; }
+}
