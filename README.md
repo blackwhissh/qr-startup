@@ -21,11 +21,13 @@ This stage is a **working vertical slice**, not the full roadmap in the PDF plan
 | Guest card + printable A6/table & bill layouts | Automated tests / CI in this repo |
 | Public place pages under `/places/{slug}/` (canonical origin `https://karte.ge`) | Live Google review sync without a token (fixtures only by default) |
 | Operator marketing site `/business/` (DE/EN) | Multi-tenant SaaS billing, SEO/GEO modules from the MVP PDF |
-| Management desk + session auth | Georgian locale / Georgia go-to-market from the plans |
+| Management desk + session auth | Georgian locale / geo defaults (pilot policy in [`docs/pilot-qr-9.md`](docs/pilot-qr-9.md); not shipped yet) |
 | Analytics ingest, dashboards, export (PDF/XLSX) | Next.js (or other) SPA frontend from the plans |
 | Three Spring Boot services behind nginx | Broader PDF roadmap items not listed here |
 
 Planning PDFs at the repo root describe a broader product. **Treat code as source of truth**; do not implement PDF-only modules unless a ticket asks for them.
+
+**Pilot (QR-9):** first city **Gori**, 1–3 location cafés — see [`docs/pilot-qr-9.md`](docs/pilot-qr-9.md).
 
 ---
 
