@@ -179,8 +179,20 @@ async function refresh(showLoading) {
       main.innerHTML = pageJourneys(data);
     } else if (state.page === "results") {
       const data = await getJson(api("/api/analytics/results"));
-      renderRange({ from: null, to: null, compareFrom: null, compareTo: null, days: state.days });
-      document.querySelector("#range-label").innerHTML = rangeLabelHtml(state.days);
+      if (data.from && data.to) {
+        renderRange({
+          from: data.from,
+          to: data.to,
+          compareFrom: null,
+          compareTo: null,
+          days: data.days || state.days,
+        });
+        document.querySelector("#range-label").innerHTML = `
+          <strong>${fullFmt.format(localDate(data.from))} – ${fullFmt.format(localDate(data.to))}</strong>
+          <span>${escapeHtml(data.timezone || "company timezone")} · review clicks stay separate from published reviews</span>`;
+      } else {
+        document.querySelector("#range-label").innerHTML = rangeLabelHtml(state.days);
+      }
       main.innerHTML = pageResults(data);
       bindResultChart(data);
     } else if (state.page === "reviews") {
@@ -194,9 +206,16 @@ async function refresh(showLoading) {
       main.innerHTML = pageLive(data);
     } else {
       const data = await getJson(
-        `/api/analytics/activity?company=${encodeURIComponent(state.company)}&kind=${encodeURIComponent(state.kind)}&limit=50`
+        api("/api/analytics/activity") +
+          `&kind=${encodeURIComponent(state.kind)}&limit=50`
       );
-      document.querySelector("#range-label").innerHTML = rangeLabelHtml(state.days);
+      if (data.from && data.to) {
+        document.querySelector("#range-label").innerHTML = `
+          <strong>${fullFmt.format(localDate(data.from))} – ${fullFmt.format(localDate(data.to))}</strong>
+          <span>${escapeHtml(data.timezone || "company timezone")} · same bounds as dashboard and export</span>`;
+      } else {
+        document.querySelector("#range-label").innerHTML = rangeLabelHtml(state.days);
+      }
       main.innerHTML = pageActivity(data);
     }
   } catch (error) {
@@ -473,12 +492,13 @@ function pageResults(data) {
       <div class="legend"><span><i style="background:var(--chart-1)"></i>Review clicks</span><span><i style="background:var(--chart-3)"></i>Published reviews</span></div>
       <div class="chart-wrap">${lineChart(rows, true)}<div class="tip" id="tip"></div></div>
     </section>
-    <section class="panel" style="margin-top:10px"><h2>By placement</h2>
-      <table><thead><tr><th>Placement</th><th class="num">Review clicks</th><th class="num">Published reviews</th><th class="num">Per 100 clicks</th></tr></thead>
+    <section class="panel" style="margin-top:10px"><h2>Review clicks by placement</h2>
+      <p class="hint" style="margin:0 0 10px">Observed guest-page clicks that open Google. Published Google reviews are counted for the location above and are not assigned to a placement.</p>
+      <table><thead><tr><th>Placement</th><th class="num">Review clicks</th></tr></thead>
       <tbody>${data.placements
         .map(
           (row) =>
-            `<tr><th>${escapeHtml(row.label)}</th><td class="num">${num.format(row.reviewClicks)}</td><td class="num">${num.format(row.published)}</td><td class="num">${row.perHundred.toFixed(0)}</td></tr>`
+            `<tr><th>${escapeHtml(row.label)}</th><td class="num">${num.format(row.reviewClicks)}</td></tr>`
         )
         .join("")}</tbody></table>
     </section>`;
@@ -597,7 +617,11 @@ function pageLive(data) {
 }
 
 function pageActivity(data) {
-  return `${head("Activity", "Guest-page events only. Google reviews stay on the Reviews page.")}
+  const rangeHint =
+    data.from && data.to
+      ? ` Same company timezone and dates as the dashboard and PDF/XLSX export (${data.from} to ${data.to}).`
+      : "";
+  return `${head("Activity", "Guest-page events only. Google reviews stay on the Reviews page." + rangeHint)}
     <div class="segment" style="margin-bottom:12px">${[
       ["all", "All"],
       ["scan", "Scans"],
