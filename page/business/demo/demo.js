@@ -33,7 +33,15 @@ let panel = 0;
 document.documentElement.lang = english ? "en" : "de";
 document.title = t("Ein Abend im Linden · Karte", "An evening at Linden · Karte");
 byId("home").href = byId("exit").href = home;
-byId("exit").textContent = t("Zur Business-Seite", "Back to business page");
+const exitLabel = t("Zur Business-Seite", "Back to business page");
+byId("exit").setAttribute("aria-label", exitLabel);
+byId("exit").querySelector("span").textContent = exitLabel;
+const languages = document.querySelector(".langs");
+languages.setAttribute("aria-label", t("Sprache", "Language"));
+languages.querySelector('a[lang="' + document.documentElement.lang + '"]').setAttribute("aria-current", "true");
+if (Object.hasOwn(scannedEntry, location.hash)) {
+  for (const link of languages.querySelectorAll("a")) link.hash = location.hash;
+}
 byId("page-title").innerHTML = t("Ein Abend im <em>Linden.</em>", "An evening at <em>Linden.</em>");
 byId("demo-label").textContent = t("Interaktive Demo", "Interactive demo");
 byId("journey").ariaLabel = t("Schritte der Demo", "Demo steps");
@@ -202,7 +210,7 @@ function review() {
   }, "text-btn"));
   const submit = document.createElement("button");
   submit.type = "submit";
-  submit.className = "primary";
+  submit.className = "btn primary";
   submit.textContent = steps[current].action;
   actions.append(submit);
   card.append(actions);
@@ -225,7 +233,7 @@ function login() {
   card.className = "surface login";
   card.innerHTML = '<p class="small-label">Karte Desk</p><h3>' + t("Willkommen zurück.", "Welcome back.") + '</h3>' +
     '<p class="account"><b>LC</b><span><strong>Linden Café</strong><small>' + t("Inhaberkonto · Demo", "Owner account · Demo") + '</small></span></p>';
-  card.append(button(steps[current].action, advance, "primary"));
+  card.append(button(steps[current].action, advance, "btn primary"));
   stage.append(card);
 }
 
@@ -375,7 +383,7 @@ function render() {
   } else dashboard();
   if (current !== 5 && current !== 6) {
     const act = current === 1 || current === 3 ? scan : current === 7 ? () => go(0, "replay") : advance;
-    controls.append(button(step.action, act, "primary"));
+    controls.append(button(step.action, act, "btn primary"));
   }
   if (current > 0) controls.append(button(t("Zurück", "Back"), () => go(current - 1, "back"), "back"));
   renderSteps();
