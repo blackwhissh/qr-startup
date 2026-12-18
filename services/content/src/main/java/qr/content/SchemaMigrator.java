@@ -10,12 +10,13 @@ import org.springframework.stereotype.Component;
  * Versioned content schema upgrades. Current baseline is {@link #CURRENT_VERSION}.
  *
  * <p>Empty and legacy (pre-{@code schema_meta}) databases adopt the current version. Unknown newer
- * versions fail before any schema writes. Version 2 adds SQL-backed brand documents (QR-17).
+ * versions fail before any schema writes. Version 2 adds SQL-backed brand documents (QR-17). Version
+ * 3 adds {@code companies.request_key} for idempotent company create (QR-18).
  */
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 2;
+  public static final int CURRENT_VERSION = 3;
 
   private final JdbcTemplate jdbc;
 
@@ -43,6 +44,7 @@ public class SchemaMigrator implements ApplicationRunner {
     if (version != null && version == CURRENT_VERSION) {
       ensureCompaniesTable();
       ensureBrandDocumentsTable();
+      ensureRequestKeyColumn();
       return;
     }
 
@@ -63,6 +65,12 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureBrandDocumentsTable();
       return;
     }
+    if (targetVersion == 3) {
+      ensureCompaniesTable();
+      ensureBrandDocumentsTable();
+      ensureRequestKeyColumn();
+      return;
+    }
     throw new IllegalStateException("No content upgrade path to version " + targetVersion);
   }
 
@@ -75,9 +83,33 @@ public class SchemaMigrator implements ApplicationRunner {
           name varchar(120) not null,
           category varchar(40) not null,
           timezone varchar(64) not null,
-          locale varchar(16) not null
+          locale varchar(16) not null,
+          request_key varchar(64) unique
         )
         """);
+  }
+
+  private void ensureRequestKeyColumn() {
+    if (columnExists("COMPANIES", "REQUEST_KEY")) return;
+    jdbc.execute("alter table companies add column request_key varchar(64)");
+    jdbc.execute(
+        """
+        create unique index if not exists companies_request_key_uidx
+        on companies (request_key)
+        """);
+  }
+
+  private boolean columnExists(String table, String column) {
+    Integer count =
+        jdbc.queryForObject(
+            """
+            select count(*) from information_schema.columns
+            where upper(table_name) = ? and upper(column_name) = ? and upper(table_schema) = 'PUBLIC'
+            """,
+            Integer.class,
+            table,
+            column);
+    return count != null && count > 0;
   }
 
   private void ensureBrandDocumentsTable() {

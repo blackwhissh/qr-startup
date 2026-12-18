@@ -10,7 +10,8 @@ create table if not exists companies (
   name varchar(120) not null,
   category varchar(40) not null,
   timezone varchar(64) not null,
-  locale varchar(16) not null
+  locale varchar(16) not null,
+  request_key varchar(64) unique
 );
 
 create table if not exists brand_documents (
