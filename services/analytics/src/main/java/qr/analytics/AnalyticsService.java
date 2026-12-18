@@ -31,17 +31,11 @@ public class AnalyticsService {
   private final CompanyRepository companies;
   private final EventStore events;
   private final ReviewStore reviews;
-  private final ReviewSyncService reviewSync;
 
-  public AnalyticsService(
-      CompanyRepository companies,
-      EventStore events,
-      ReviewStore reviews,
-      ReviewSyncService reviewSync) {
+  public AnalyticsService(CompanyRepository companies, EventStore events, ReviewStore reviews) {
     this.companies = companies;
     this.events = events;
     this.reviews = reviews;
-    this.reviewSync = reviewSync;
   }
 
   public List<CompanySummary> listCompanies() {
@@ -268,8 +262,6 @@ public class AnalyticsService {
 
   public ResultsResponse results(String slug, int days, LocalDate from, LocalDate to) {
     Company company = requireCompany(slug);
-    if (company.googleConnected()) reviewSync.ensureFixture(company);
-    company = requireCompany(slug);
     ZoneId zone = ZoneId.of(company.timezone());
     Window current = window(days, zone, from, to);
     days = current.days();
@@ -398,8 +390,6 @@ public class AnalyticsService {
     if (!company.googleConnected()) {
       return new ReviewGlance(false, 0, 0, null, null);
     }
-    reviewSync.ensureFixture(company);
-    company = companies.findById(company.id()).orElse(company);
     List<ReviewStore.ReviewRow> rows = reviews.list(company.id(), from, to, 0, "any", "any", "", "newest");
     double average =
         rows.isEmpty()

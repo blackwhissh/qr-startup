@@ -30,7 +30,7 @@ MANAGE_PASSWORD='…' docker compose up --build
 # http://localhost:8080
 ```
 
-Env **names** only: `MANAGE_PASSWORD`, `MANAGE_EMAIL`, `MANAGE_COOKIE_SECURE`, `INTERNAL_TOKEN`, `ANALYTICS_GOOGLE_ACCESS_TOKEN`, `SPRING_DATASOURCE_*`, `PAGE_DIR`, `CONTENT_BASE_URL`, `ANALYTICS_BASE_URL`. No secrets in git.
+Env **names** only: `MANAGE_PASSWORD`, `MANAGE_EMAIL`, `MANAGE_COOKIE_SECURE`, `INTERNAL_TOKEN`, `ANALYTICS_GOOGLE_ACCESS_TOKEN`, `ANALYTICS_DEMO_FIXTURES`, `SPRING_DATASOURCE_*`, `PAGE_DIR`, `CONTENT_BASE_URL`, `ANALYTICS_BASE_URL`. No secrets in git.
 
 Maven-only uses H2 under `./data/`. Guest events POST same-origin `/api/events` — need gateway **:8080** (or equivalent), not content alone.
 

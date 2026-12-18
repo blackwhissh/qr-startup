@@ -2,6 +2,8 @@ package qr.analytics;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -24,10 +26,21 @@ public class SchemaMigrator implements ApplicationRunner {
 
   private final JdbcTemplate jdbc;
   private final CompanyRepository companies;
+  private final boolean demoFixtures;
 
+  /** Test helper: upgrades without demo fixture Google IDs. */
   public SchemaMigrator(JdbcTemplate jdbc, CompanyRepository companies) {
+    this(jdbc, companies, false);
+  }
+
+  @Autowired
+  public SchemaMigrator(
+      JdbcTemplate jdbc,
+      CompanyRepository companies,
+      @Value("${analytics.demo-fixtures:false}") boolean demoFixtures) {
     this.jdbc = jdbc;
     this.companies = companies;
+    this.demoFixtures = demoFixtures;
   }
 
   @Override
@@ -98,7 +111,11 @@ public class SchemaMigrator implements ApplicationRunner {
   }
 
   private void seedCompanies() {
-    companies.upsertSeed("cafe", "Linden Café", "cafe", "Europe/Berlin", "de", true);
+    // Linden brand row stays for the guest demo page; Google fixture IDs are opt-in (QR-23).
+    companies.upsertSeed("cafe", "Linden Café", "cafe", "Europe/Berlin", "de", false);
+    if (!demoFixtures) {
+      return;
+    }
     companies
         .findBySlug("cafe")
         .ifPresent(

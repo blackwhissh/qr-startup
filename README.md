@@ -19,7 +19,7 @@ This stage is a **working vertical slice**, not the full roadmap in the PDF plan
 | Working today | Not “done” yet |
 | --- | --- |
 | Guest card + printable A6/table & bill layouts | Automated tests / CI in this repo |
-| Public place pages under `/places/{slug}/` (canonical origin `https://karte.ge`) | Live Google review sync without a token (fixtures only by default) |
+| Public place pages under `/places/{slug}/` (canonical origin `https://karte.ge`) | Live Google review sync without a token (reconnect; fixtures opt-in via `ANALYTICS_DEMO_FIXTURES`) |
 | Operator marketing site `/business/` (DE/EN) | Multi-tenant SaaS billing, SEO/GEO modules from the MVP PDF |
 | Management desk + session auth | Georgian locale / geo defaults (pilot policy in [`docs/pilot-qr-9.md`](docs/pilot-qr-9.md); not shipped yet) |
 | Analytics ingest, dashboards, export (PDF/XLSX) | Next.js (or other) SPA frontend from the plans |
@@ -70,12 +70,12 @@ Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered
 | Analytics DB | H2 file `./data/analytics` | Postgres DB `analytics` |
 | Desk DB | H2 file `./data/desk` | Postgres DB `desk` |
 
-Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **3**, desk **2**, analytics **1**). Analytics still seeds Linden / Google fixture IDs and upgrades legacy brand-scoped events when every row maps to a known company.
+Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **3**, desk **2**, analytics **1**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
 
 **Tables (summary):**
 
 - **content:** `companies` (slug, name, category, timezone, locale, optional `request_key` for idempotent create)
-- **analytics:** `companies` (+ Google review fields), `events` (scan/click), `reviews`
+- **analytics:** `companies` (+ Google review fields), `events` (scan/click), `reviews`, `demo_events` (walkthrough observation — separate from restaurant metrics)
 - **desk:** `accounts` (email, bcrypt hash, role `operator`|`owner`, company slug/name); `create_requests` (stable request key → owner create resume / password reveal)
 
 **Publication store (QR-16/17):** PostgreSQL (content DB) is the **system of record** for company profile, menu, and publishable brand JSON (`brand_documents`). Seed files under `page/brands/*.js` are import sources for existing tenants (e.g. Linden). Derived guest/place HTML is staged and published under `PUBLISH_DIR` (default `./data/publish`, Compose volume `content_publish`) — **outside** the release tree — then served ahead of `page/places/`. Desk edits go content API → SQL → staged render → atomic switch of both language routes. See [`docs/pilot-qr-16.md`](docs/pilot-qr-16.md).
@@ -162,7 +162,8 @@ Set values in your shell or a local env file that is **not** committed. Names on
 | `MANAGE_EMAIL` | desk / compose | Operator email (compose default exists in `docker-compose.yml`) |
 | `MANAGE_COOKIE_SECURE` | desk / production compose | Session cookie `Secure` flag (`true` by default in `deploy/docker-compose.yml`) |
 | `INTERNAL_TOKEN` | content, analytics, desk | Shared service-to-service token |
-| `ANALYTICS_GOOGLE_ACCESS_TOKEN` | analytics | Optional Google reviews; empty → fixture path |
+| `ANALYTICS_GOOGLE_ACCESS_TOKEN` | analytics | Optional Google reviews; empty → reconnect (no fabricated reviews) |
+| `ANALYTICS_DEMO_FIXTURES` | analytics | Optional. `true` enables Linden sample visits + fixture review sync for local demos (default off) |
 | `SPRING_DATASOURCE_URL` | each service | JDBC URL (H2 default if unset) |
 | `SPRING_DATASOURCE_USERNAME` | each service | DB user |
 | `SPRING_DATASOURCE_PASSWORD` | each service | DB password |
@@ -328,14 +329,14 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 - Linden guest card, print layouts, DE/EN place page.
 - Operator marketing pages for Karte.
 - Operator/owner manage flows (create business, edit profile, change password for owners).
-- Analytics dashboard (seeded visit history for Linden), review list, sync (fixtures or Google token), PDF/XLSX export.
+- Analytics dashboard (real guest events only by default), review list, sync (Google token or reconnect), PDF/XLSX export. Operator demo-activity report reads `demo_events` only.
 - Service split with internal token and gateway routing.
 
 ### Incomplete / fragile
 
 - Focused smoke tests only (analytics ingest, desk auth gate, two-owner edit guards); CI/CD via GitHub Actions (deploy needs host secrets + `/opt/karte/.env`).
 - `page/site.json` origin is `https://karte.ge` — place canonicals/hreflang rebuild via `node page/build-places.mjs`. Sitemap URLs only include brands with `profile.index === true` (Linden demo stays out).
-- Google reviews need `ANALYTICS_GOOGLE_ACCESS_TOKEN`; otherwise fixture reviews.
+- Google reviews need `ANALYTICS_GOOGLE_ACCESS_TOKEN`; without it sync asks to reconnect. Set `ANALYTICS_DEMO_FIXTURES=true` only for local sample Linden visits/reviews.
 - Guest events need a front that serves `POST /api/events` (Compose gateway); content alone on `:8081` does not.
 - `preview/analytics.html` is a design mock, easy to confuse with the live desk.
 - `palette-chooser.html` is a design helper, not integrated into publish.
