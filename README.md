@@ -213,10 +213,11 @@ node page/build-places.mjs
 Focused smoke tests:
 
 ```bash
-mvn -pl services/analytics,services/desk test
+mvn -pl services/analytics,services/desk,services/content test
+node page/check-guest-contracts.mjs
 ```
 
-Covers analytics event ingest rejection/acceptance and desk unauthenticated analytics API denial. Prefer Compose for full UI smoke.
+Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), and guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`). Prefer Compose for full UI smoke.
 
 ### Migrate / schema
 
