@@ -244,7 +244,7 @@ No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned
 | Already at current version | No-op (idempotent; re-running preserves row counts and keys). |
 | Unknown version (`>` current) | Startup fails **before** schema writes. Fix by restoring a backed-up DB or aligning the deployed app version. |
 
-**Rollback / recovery:** stop the service, restore the Postgres database (or Compose volume) from the pre-upgrade dump, then start the matching app build. Do not hand-edit `schema_meta` downward on a partially migrated DB. If an analytics legacy upgrade aborts after renaming to `events_legacy`, restore from backup rather than deleting that table. Fresh Postgres volumes pick up `gateway/init-databases.sh` (creates the three databases and confined roles `qr_content` / `qr_analytics` / `qr_desk`). Destructive reset: remove the Compose volume. Existing volumes that predate QR-14 still have a shared admin user only — see [`docs/internal-boundary.md`](docs/internal-boundary.md) before switching.
+**Rollback / recovery:** stop the service, restore from an encrypted coordinated backup (`deploy/restore.sh` — see [`docs/backup-restore.md`](docs/backup-restore.md)), or restore the Postgres database (or Compose volume) from a pre-upgrade dump, then start the matching app build. Do not hand-edit `schema_meta` downward on a partially migrated DB. If an analytics legacy upgrade aborts after renaming to `events_legacy`, restore from backup rather than deleting that table. Fresh Postgres volumes pick up `gateway/init-databases.sh` (creates the three databases and confined roles `qr_content` / `qr_analytics` / `qr_desk`). Destructive reset: remove the Compose volume. Existing volumes that predate QR-14 still have a shared admin user only — see [`docs/internal-boundary.md`](docs/internal-boundary.md) before switching.
 
 Customer menu/profile durability is the content DB (`brand_documents`), not files under the release `page/` mount. Derived HTML under `PUBLISH_DIR` is regenerable from SQL. Seed `page/brands/*.js` are import-only once a SQL document exists.
 
@@ -256,8 +256,8 @@ Regression coverage: `SchemaMigratorTest` in each service (empty + legacy upgrad
 
 | Workflow | When | What |
 | --- | --- | --- |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | PR + push to `master` | `mvn verify` (Temurin 21, Maven cache) + internal boundary, release-verify, secret fixture, and dependency scans (QR-20) |
-| [`.github/workflows/cd.yml`](.github/workflows/cd.yml) | Push to `master` + manual dispatch | Same verify scans → push `content` / `analytics` / `desk` images to GHCR → SSH deploy Compose; `remote-up` fails closed on a broken post-deploy health probe |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | PR + push to `master` | `mvn verify` (Temurin 21, Maven cache) + internal boundary, release-verify, secret fixture, dependency, and backup/restore scans (QR-20 / QR-19) |
+| [`.github/workflows/cd.yml`](.github/workflows/cd.yml) | Push to `master` + manual dispatch | Same verify scans → push `content` / `analytics` / `desk` images to GHCR → SSH deploy Compose (includes `backup.sh` / `restore.sh`); `remote-up` fails closed on a broken post-deploy health probe |
 
 Production layout on the host: **`/opt/karte`** (Compose file, `page/`, `gateway/`, `remote-up.sh`, `post-deploy-health.sh`). Gateway listens on **`127.0.0.1:8080`**; Caddy terminates TLS for `karte.ge` (see [`deploy/Caddyfile.snippet`](deploy/Caddyfile.snippet)).
 
@@ -266,6 +266,8 @@ Production layout on the host: **`/opt/karte`** (Compose file, `page/`, `gateway
 To prove a clean production-Compose startup and volume persistence without touching the live VM, see [`docs/isolated-release-rehearsal.md`](docs/isolated-release-rehearsal.md) and run `./scripts/isolated-release-rehearsal.sh` (throwaway project name, loopback port, local images, test secrets). That rehearsal also probes the **internal boundary** (QR-14): gateway denials, blank/default token refusal, and per-service DB role isolation — details in [`docs/internal-boundary.md`](docs/internal-boundary.md). CI runs `scripts/check-internal-boundary.sh` on every verify job.
 
 **Release verify (QR-20):** Postgres/gateway checks, secret-scan fixture, dependency scan, and redacted health diagnostics — [`docs/release-verify-ci.md`](docs/release-verify-ci.md). Rehearse without production: `./scripts/isolated-release-verify-rehearsal.sh`.
+
+**Encrypted backup / restore (QR-19):** Coordinated dump of content + analytics + desk Postgres and the `content_publish` volume, AES-256 encrypted, with schema-version and content-hash checks on isolated restore — [`docs/backup-restore.md`](docs/backup-restore.md). Ops scripts: `deploy/backup.sh`, `deploy/restore.sh`. Disposable rehearsal (login, scan, edit, lost-write proof): `./scripts/isolated-backup-restore-rehearsal.sh`.
 
 ### One-time server setup
 
@@ -398,6 +400,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 | Production Compose + CD helpers | `deploy/` |
 | GitHub Actions | `.github/workflows/ci.yml`, `.github/workflows/cd.yml` |
 | Release verify / post-deploy health (QR-20) | `scripts/check-release-verify.sh`, `scripts/check-secrets.sh`, `scripts/check-dependencies.sh`, `deploy/post-deploy-health.sh`, [`docs/release-verify-ci.md`](docs/release-verify-ci.md) |
+| Encrypted backup / isolated restore (QR-19) | `deploy/backup.sh`, `deploy/restore.sh`, `scripts/isolated-backup-restore-rehearsal.sh`, `scripts/check-backup-restore.sh`, [`docs/backup-restore.md`](docs/backup-restore.md) |
 
 ### Do not touch (unless the ticket says so)
 

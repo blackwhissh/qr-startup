@@ -82,5 +82,8 @@ services:
       - desk
 
 volumes:
+  # QR-19: pgdata + content_publish are the durable restore targets.
+  # Encrypted backups are written on the host via deploy/backup.sh (default ./backups/),
+  # not into these volumes — keep archives off the Postgres data directory.
   pgdata:
   content_publish:
