@@ -375,7 +375,15 @@ function renderActions(brand, mode) {
   );
   if (!actions.length) return null;
   const stack = el("div", "stack");
-  const quiet = [];
+  let quiet = [];
+
+  const flushQuiet = () => {
+    if (!quiet.length) return;
+    const row = el("div", quiet.length > 1 ? "pair" : "stack");
+    quiet.forEach((action) => row.append(renderAction(action, "quiet")));
+    stack.append(row);
+    quiet = [];
+  };
 
   actions.forEach((action) => {
     const tone = actionTone(action, mode);
@@ -383,14 +391,10 @@ function renderActions(brand, mode) {
       quiet.push(action);
       return;
     }
+    flushQuiet();
     stack.append(renderAction(action, tone));
   });
-
-  if (quiet.length) {
-    const row = el("div", quiet.length > 1 ? "pair" : "stack");
-    quiet.forEach((action) => row.append(renderAction(action, "quiet")));
-    stack.append(row);
-  }
+  flushQuiet();
 
   return stack;
 }
