@@ -1,8 +1,14 @@
+# Full source build (local Compose / ad-hoc). CD prefers Dockerfile.runtime + prebuilt jars.
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY pom.xml .
-COPY services ./services
+COPY services/content/pom.xml services/content/pom.xml
+COPY services/analytics/pom.xml services/analytics/pom.xml
+COPY services/desk/pom.xml services/desk/pom.xml
 ARG MODULE=content
+# Resolve deps from POMs only so source edits reuse the Maven cache layer.
+RUN mvn -pl services/${MODULE} -am -DskipTests dependency:resolve
+COPY services ./services
 RUN mvn -pl services/${MODULE} -am -DskipTests package
 
 FROM eclipse-temurin:21-jre

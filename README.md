@@ -57,7 +57,8 @@ Browser
 | `gateway/` | nginx reverse proxy + Postgres DB bootstrap SQL | host `8080` → `80` | `gateway/nginx.conf` |
 | `preview/` | Offline analytics HTML mock with sample figures | — | open file locally; **not** wired to APIs |
 | Root `pom.xml` | Maven parent, Spring Boot `4.2.0`, Java `21` | — | modules listed above |
-| `Dockerfile` | Builds one module via `MODULE=` arg; content image installs Node | — | `java -jar app.jar` |
+| `Dockerfile` | Full source build via `MODULE=` arg (local Compose); content image installs Node | — | `java -jar app.jar` |
+| `Dockerfile.runtime` | CD thin image: copies a prebuilt `services/$MODULE/target/*.jar` | — | `java -jar app.jar` |
 
 Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered packages). Persistence is **Spring JDBC** + SQL schemas, not JPA.
 
@@ -257,7 +258,7 @@ Regression coverage: `SchemaMigratorTest` in each service (empty + legacy upgrad
 | Workflow | When | What |
 | --- | --- | --- |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | PR + push to `master` | `mvn verify` (Temurin 21, Maven cache) + internal boundary, release-verify, secret fixture, dependency, and backup/restore scans (QR-20 / QR-19) |
-| [`.github/workflows/cd.yml`](.github/workflows/cd.yml) | Push to `master` + manual dispatch | Same verify scans → push `content` / `analytics` / `desk` images to GHCR → SSH deploy Compose (includes `backup.sh` / `restore.sh`); `remote-up` fails closed on a broken post-deploy health probe |
+| [`.github/workflows/cd.yml`](.github/workflows/cd.yml) | After **CI succeeds** on `master` (+ manual dispatch) | One `mvn -DskipTests package` → thin GHCR images via `Dockerfile.runtime` → SSH deploy Compose (`backup.sh` / `restore.sh`); `remote-up` fails closed on a broken post-deploy health probe. Does not re-run Maven tests or the QR-19/20 script scans. |
 
 Production layout on the host: **`/opt/karte`** (Compose file, `page/`, `gateway/`, `remote-up.sh`, `post-deploy-health.sh`). Gateway listens on **`127.0.0.1:8080`**; Caddy terminates TLS for `karte.ge` (see [`deploy/Caddyfile.snippet`](deploy/Caddyfile.snippet)).
 
@@ -298,7 +299,7 @@ Repository **Actions secrets** (or the `production` environment):
 
 Create a GitHub **Environment** named `production` (referenced by CD). Reuse the same `DEPLOY_*` values as Relay when both apps share the VM.
 
-After secrets exist, merge to `master` (or run **CD → workflow_dispatch**). Images are tagged with the commit SHA and `latest`.
+After secrets exist, merge to `master` (CI must go green, then CD starts automatically) or run **CD → workflow_dispatch**. Images are tagged with the commit SHA and `latest`.
 
 ### Start services without Compose (H2)
 
