@@ -3,19 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#183c33">
+  <meta name="theme-color" content="#f8f8f1">
   <title>Ein Abend im Linden · Karte</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&amp;family=Figtree:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
-  <link rel="stylesheet" href="/business/demo/demo.css">
+  <link rel="preload" href="/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/karte.css?v=1">
+  <link rel="stylesheet" href="/business/demo/demo.css?v=2">
   <script defer src="/js/qrcode.js"></script>
-  <script defer src="/business/demo/demo.js"></script>
+  <script defer src="/business/demo/demo.js?v=2"></script>
 </head>
 <body>
-  <header class="mast">
-    <a class="brand" id="home" href="/business/"><img src="/img/logos/orbit-scan-cafe.jpg" width="36" height="36" alt="">Karte</a>
-    <a id="exit" href="/business/">Zur Business-Seite</a>
+  <header class="site-bar">
+    <a class="brand" id="home" href="/business/"><img src="/img/logos/karte.svg" width="32" height="32" alt="">Karte</a>
+    <nav class="langs" aria-label="Sprache">
+      <a href="/business/demo/" lang="de" hreflang="de">DE</a>
+      <a href="/business/demo/?lang=en" lang="en" hreflang="en">EN</a>
+    </nav>
+    <a class="bar-cta" id="exit" href="/business/">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      <span>Zur Business-Seite</span>
+    </a>
   </header>
   <main>
     <header class="intro"><p id="demo-label" class="eyebrow">Interaktive Demo</p><h1 id="page-title">Ein Abend im <em>Linden.</em></h1></header>

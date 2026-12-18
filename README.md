@@ -185,7 +185,7 @@ Useful paths:
 
 - Guest demo: `/?brand=cafe&entry=menu`
 - Place: `/places/cafe/`
-- Marketing: `/business/`
+- Marketing: `/business/` and `/business/en/`. The walkthrough at `/business/demo/` (English `?lang=en`) shares the header, fonts and colors in `page/css/karte.css` and the mark in `page/img/logos/karte.svg`. The embedded guest page keeps the venue branding.
 - Manage: `/manage`
 - Analytics (after sign-in): `/analytics`
 
