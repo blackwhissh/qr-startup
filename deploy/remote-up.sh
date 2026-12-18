@@ -60,6 +60,27 @@ if [[ "${KARTE_SKIP_PULL:-}" == "1" ]]; then
 else
   "${COMPOSE[@]}" pull
 fi
+
+# Bring Postgres up first so existing volumes can receive confined roles before apps start.
+"${COMPOSE[@]}" up -d postgres
+if ! "${COMPOSE[@]}" up -d --wait postgres 2>/dev/null; then
+  for ((i = 1; i <= 60; i++)); do
+    if "${COMPOSE[@]}" exec -T postgres pg_isready -U "${POSTGRES_USER:-qr}" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 1
+  done
+fi
+
+ENSURE_ROLES="$ROOT/ensure-db-roles.sh"
+if [[ ! -x "$ENSURE_ROLES" ]]; then
+  echo "Missing executable $ENSURE_ROLES (CD should sync deploy/ensure-db-roles.sh)" >&2
+  exit 1
+fi
+KARTE_ROOT="$ROOT" COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-}" \
+  POSTGRES_USER="${POSTGRES_USER:-qr}" POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+  bash "$ENSURE_ROLES"
+
 "${COMPOSE[@]}" up -d --remove-orphans
 # Nginx resolves upstream hostnames at start; recreate gateway so it picks up new
 # service IPs when app containers are replaced on deploy.

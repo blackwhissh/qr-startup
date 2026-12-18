@@ -122,9 +122,9 @@ jobs:
             page/ karte-deploy:/opt/karte/page/
           rsync -az gateway/nginx.conf gateway/init-databases.sh karte-deploy:/opt/karte/gateway/
           ssh karte-deploy 'chmod a+rx /opt/karte/gateway/init-databases.sh'
-          rsync -az deploy/docker-compose.yml deploy/remote-up.sh deploy/Caddyfile.snippet \
+          rsync -az deploy/docker-compose.yml deploy/remote-up.sh deploy/ensure-db-roles.sh deploy/Caddyfile.snippet \
             karte-deploy:/opt/karte/
-          ssh karte-deploy "chmod +x /opt/karte/remote-up.sh && printf '%s\n' 'KARTE_IMAGE_PREFIX=${IMAGE_PREFIX}' 'KARTE_IMAGE_TAG=${IMAGE_TAG}' > /opt/karte/image.env"
+          ssh karte-deploy "chmod +x /opt/karte/remote-up.sh /opt/karte/ensure-db-roles.sh && printf '%s\n' 'KARTE_IMAGE_PREFIX=${IMAGE_PREFIX}' 'KARTE_IMAGE_TAG=${IMAGE_TAG}' > /opt/karte/image.env"
 
       - name: Pull images and restart Compose
         env:
