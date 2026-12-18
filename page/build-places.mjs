@@ -128,6 +128,7 @@ function localize(brand, lang) {
   }
   if (locale.reviewIntro) next.reviewIntro = { ...(brand.reviewIntro || {}), ...locale.reviewIntro };
   if (locale.facts) next.facts = locale.facts.slice();
+  next.highlights = (brand.highlights || []).map((photo, i) => ({ ...photo, ...locale.highlights?.[i] }));
   if (locale.actions) {
     next.actions = (brand.actions || []).map((action) => {
       const copy = locale.actions[action.id] || {};
@@ -170,8 +171,32 @@ function localize(brand, lang) {
   return next;
 }
 
+function placeType(brand) {
+  switch (brand.profile?.schemaType) {
+    case "CafeOrCoffeeShop": return "cafe";
+    case "Restaurant": case "FoodEstablishment": return "restaurant";
+    case "BarOrPub": return "bar";
+    case "HairSalon": return "barbershop";
+    default: return "other";
+  }
+}
+
+function photoPath(src) {
+  if (typeof src !== "string") return "";
+  if (/^https:\/\//i.test(src)) return src;
+  return /^\/?img\/[\w./-]+$/i.test(src) && !src.includes("..") ? "/" + src.replace(/^\//, "") : "";
+}
+
 function writePage(source, brand, lang, langs) {
-  const copy = COPY[lang] || COPY.de;
+  const type = placeType(brand);
+  const en = lang === "en";
+  const services = type === "barbershop" || type === "other";
+  const copy = { ...(COPY[lang] || COPY.de), all: en ? "All" : "Alle" };
+  if (services) {
+    copy.menu = en ? "Services" : "Leistungen";
+    copy.table = en ? "Digital card" : "Digitale Karte";
+    copy.serve = name => en ? `What services does ${name} offer?` : `Welche Leistungen bietet ${name} an?`;
+  }
   const base = (source.ui && source.ui.lang) || "de";
   const locale = lang === base ? null : source.locales && source.locales[lang];
   const profile = brand.profile || {};
@@ -191,14 +216,23 @@ function writePage(source, brand, lang, langs) {
   const absolute = origin ? `${origin}${slugPath}` : "";
   const indexable = profile.index === true;
   const questions = faqs(brand, copy, name);
-  const colors = brand.colors || {};
+  const colors = profile.pageColors || brand.colors || {};
   const dark = isDark(colors.paper);
   const call = action(brand, "call");
   const reserve = action(brand, "reserve");
   const review = action(brand, "review");
   const directions = directionsUrl(brand);
   const phone = (call && call.hint) || profile.telephone || "";
+  const menu = menuSection(brand, copy);
+  const photos = [
+    { ...brand.hero, alt: locale?.heroAlt || brand.hero?.alt },
+    ...(brand.highlights || []).map((photo, i) => ({ ...photo, alt: locale?.highlights?.[i]?.alt || photo.alt })),
+  ].filter(photo => photoPath(photo.src));
+  const booking = reserve && safeHref(reserve.href) ? reserve : call;
+  const book = booking ? button(booking.href, booking.label, false) : "";
+  const menuLink = menu ? `<a class="btn" href="#menu">${esc(services ? copy.menu : en ? "Explore menu" : "Zur Speisekarte")} <span aria-hidden="true">↓</span></a>` : "";
   const nav = [
+    publicAbout ? ["#about", copy.about] : null,
     (brand.menuGroups || []).length || (brand.menus || []).length ? ["#menu", copy.menu] : null,
     (brand.notices || []).length ? ["#offers", copy.offers] : null,
     (brand.hours || []).length ? ["#hours", copy.hours] : null,
@@ -222,45 +256,54 @@ function writePage(source, brand, lang, langs) {
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="${lang === "de" ? "de_DE" : "en_GB"}" />
   ${absolute ? `<meta property="og:url" content="${esc(absolute)}" />` : ""}
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,560;6..96,700&amp;family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/place.css?v=3" />
+  <link rel="stylesheet" href="/css/place.css?v=5" />
+  <script defer src="/js/place.js"></script>
   <script type="application/ld+json">${jsonLd(businessGraph(brand, name, description, absolute, questions))}</script>
 </head>
-<body style="${vars(colors)}">
+<body data-type="${type}" style="${vars(colors)}">
   <a class="skip" href="#content">${esc(copy.skip)}</a>
-  <header class="bar">
+  <main id="content">
+  <section class="hero${photos.length ? " pictured" : ""}" id="top">
+    ${photos.map((photo, i) => `<img class="slide" src="${esc(photoPath(photo.src))}" alt="${esc(photo.alt || "")}" ${i ? 'aria-hidden="true" loading="lazy"' : 'fetchpriority="high"'}>`).join("")}
+    <header class="bar">
     <a class="logo" href="#top">${esc(brand.wordmark || name)}</a>
     <nav class="nav" aria-label="${esc(name)}">
       ${nav.map(([href, label]) => `<a href="${href}">${esc(label)}</a>`).join("\n      ")}
     </nav>
-    ${langNav(lang, langs, base)}
+    ${langNav(lang, langs, base)}${directions ? button(directions, copy.directions, true) : ""}
+    <button class="toggle" hidden aria-expanded="false" aria-label="Navigation">☰</button>
   </header>
-  <main class="wrap" id="content">
-    <section class="hero" id="top">
-      ${brand.kicker || brand.place ? `<p class="kicker">${esc(brand.kicker || brand.place)}</p>` : ""}
+    <div class="intro">
+      <p class="kicker">${esc([brand.kicker || ({cafe:"Café",restaurant:"Restaurant",bar:"Bar",barbershop:"Barbershop"})[type], brand.place].filter(Boolean).join(" · "))}</p>
       <h1>${esc(name)}</h1>
       ${brand.lede ? `<p class="lede">${esc(brand.lede)}</p>` : ""}
-      ${cuisineLine(profile, copy)}
-      ${brand.address ? `<p class="address">${esc(brand.address)}</p>` : ""}
-      <div class="actions">
-        ${call && safeHref(call.href) ? button(call.href, call.label, false) : ""}
-        ${reserve && safeHref(reserve.href) ? button(reserve.href, reserve.label, true) : ""}
-        ${directions ? button(directions, copy.directions, true) : ""}
-      </div>
-      ${review && safeHref(review.href) ? `<p class="review-note">${esc((brand.reviewIntro && brand.reviewIntro.text) || "")} <a href="${esc(safeHref(review.href))}">${esc(review.label)}</a></p>` : ""}
+      <div class="actions">${services || type === "restaurant" ? book + menuLink : menuLink + book}</div>
+    </div>
+    <div class="base">
+      <span>${directions ? `<a href="${esc(directions)}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> ${esc(brand.address || copy.directions)}</a>` : esc(brand.address || "")}</span>
+      ${photos.length > 1 ? `<div class="gallery" hidden>
+        <button aria-label="${en ? "Previous photo" : "Vorheriges Foto"}">←</button>
+        <output>01 / ${String(photos.length).padStart(2,"0")}</output>
+        <button aria-label="${en ? "Next photo" : "Nächstes Foto"}">→</button>
+      </div>` : ""}
+    </div>
     </section>
-    ${publicAbout ? `<section class="about panel" id="about"><h2>${esc(copy.about)}</h2><p>${esc(publicAbout)}</p>${factList(brand.facts)}</section>` : factList(brand.facts)}
-    ${menuSection(brand, copy)}
+    <div class="wrap">
+    ${menu}
+    ${publicAbout ? `<section class="about panel" id="about"><h2>${esc(copy.about)}</h2><div><p>${esc(publicAbout)}</p>${cuisineLine(profile, copy)}${factList(brand.facts)}</div></section>` : cuisineLine(profile, copy) + factList(brand.facts)}
     ${offerSection(brand, copy)}
-    ${hoursSection(brand, copy)}
-    ${visitSection(brand, copy, directions, phone)}
+    <div class="location">${hoursSection(brand, copy)}${visitSection(brand, copy, directions, phone)}</div>
+    <div class="contact">
+      ${call ? button(call.href, call.label, false) : ""}
+      ${directions ? button(directions, copy.directions, true) : ""}
+      ${review && safeHref(review.href) ? `<p class="review-note">${esc(brand.reviewIntro?.text || "")} <a href="${esc(safeHref(review.href))}">${esc(review.label)}</a></p>` : ""}
+    </div>
     ${faqSection(questions, copy)}
     <p class="foot">
       ${brand.sampleNote ? `${esc(brand.sampleNote)} ` : ""}
       <a href="/?brand=${esc(brand.id)}&amp;entry=menu${lang === base ? "" : `&amp;lang=${esc(lang)}`}">${esc(copy.table)}</a>
     </p>
+    </div>
   </main>
 </body>
 </html>
@@ -274,7 +317,7 @@ function writePage(source, brand, lang, langs) {
 
 function businessGraph(brand, name, description, absolute, questions) {
   const profile = brand.profile || {};
-  const type = SCHEMA_TYPES.has(profile.schemaType) ? profile.schemaType : "FoodEstablishment";
+  const type = SCHEMA_TYPES.has(profile.schemaType) ? profile.schemaType : "LocalBusiness";
   const node = {
     "@type": type,
     name,
@@ -292,7 +335,7 @@ function businessGraph(brand, name, description, absolute, questions) {
   const sameAs = (brand.links || []).map((link) => safeHref(link.href)).filter((href) => href.startsWith("http"));
   if (sameAs.length) node.sameAs = [...new Set(sameAs)];
   const menu = menuNode(brand);
-  if (menu) node.hasMenu = menu;
+  if (menu && ["cafe", "restaurant", "bar"].includes(placeType(brand))) node.hasMenu = menu;
   const graph = [node];
   if (questions.length) {
     graph.push({
@@ -395,9 +438,12 @@ function menuSection(brand, copy) {
         <div class="dishes">
           ${(group.items || [])
             .map(
-              (item) => `<div class="dish"><div><strong>${esc(item.name || "")}</strong>${
+              (item) => {
+                const image = photoPath(item.src || brand.highlights?.find(photo => photo.group === group.id && photo.title === item.name)?.src);
+                return `<div class="dish">${image ? `<img loading="lazy" src="${esc(image)}" alt="">` : ""}<div><strong>${esc(item.name || "")}</strong>${
                 item.detail ? `<small>${esc(item.detail)}</small>` : ""
-              }</div>${item.price ? `<b>${esc(item.price)}</b>` : ""}</div>`
+              }</div>${item.price ? `<b>${esc(item.price)}</b>` : ""}</div>`;
+              }
             )
             .join("")}
         </div>
@@ -414,7 +460,8 @@ function menuSection(brand, copy) {
         : `<div class="card">${inner}</div>`;
     })
     .join("");
-  return `<section class="panel" id="menu"><h2>${esc(copy.menu)}</h2>${blocks}${
+  const filters = groups.length > 1 ? `<div class="filters" hidden><button aria-pressed="true">${copy.all}</button>${groups.map(group => `<button aria-pressed="false">${esc(group.title)}</button>`).join("")}</div>` : "";
+  return `<section class="panel" id="menu"><div class="menu-head"><h2>${esc(copy.menu)}</h2>${filters}</div><div class="groups">${blocks}</div>${
     cards ? `<div class="cards">${cards}</div>` : ""
   }</section>`;
 }
@@ -466,7 +513,7 @@ function visitSection(brand, copy, directions, phone) {
 
 function faqSection(questions, copy) {
   if (!questions.length) return "";
-  const blocks = questions.map((item) => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join("");
+  const blocks = questions.map((item) => `<details><summary>${esc(item.q)}</summary><p>${esc(item.a)}</p></details>`).join("");
   return `<section class="faq panel" id="faq"><h2>${esc(copy.faq)}</h2>${blocks}</section>`;
 }
 

@@ -40,7 +40,7 @@ public class BusinessService {
 
   public Created create(Draft raw) {
     Kind kind = Kind.find(raw.kindId());
-    if (kind == null) throw new ManageException("Choose a restaurant, café, bar, or barbershop.");
+    if (kind == null) throw new ManageException("Choose a business type.");
     Draft draft =
         new Draft(
             line(raw.name(), 2, 80, "Enter the business name."),
@@ -134,6 +134,7 @@ public class BusinessService {
         case "cafe" -> new Kind("cafe", "Café", "Café", "CafeOrCoffeeShop", "€€", "Café", "#c81018");
         case "bar" -> new Kind("bar", "Bar", "Bar", "BarOrPub", "€€", "", "#1e3a5f");
         case "barbershop" -> new Kind("barbershop", "Barbershop", "Barbershop", "HairSalon", "", "", "#3f3a36");
+        case "other" -> new Kind("other", "Other", "", "LocalBusiness", "", "", "#245c46");
         default -> null;
       };
     }

@@ -16,6 +16,7 @@ window.BRAND = {
   profile: {
     index: false,
     schemaType: "CafeOrCoffeeShop",
+    pageColors: { paper: "#faf6ed", ink: "#30251c", muted: "#6c6054", line: "#dbd1c2", accent: "#804127" },
     priceRange: "€€",
     telephone: "+492711234567",
     servesCuisine: ["Café", "Europäisch"],
@@ -234,7 +235,7 @@ window.BRAND = {
       place: "On the square",
       address: "Marktplatz 1",
       headline: "A table for lunch, and for the evening.",
-      lede: "Coffee in the morning, a short kitchen at midday, wine after dark.",
+      lede: "Morning coffee, lunch on the square and wine after dark.",
       about:
         "A café and restaurant with a short menu. For the next business, swap the name, photos, prices, and links in this file.",
       profile: {
