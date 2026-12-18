@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,11 +24,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * One starting history for Linden, written as the same event rows the guest page posts.
- * Later visits from the page are added on top and are not replaced on restart.
+ * Optional sample history for Linden, written as the same event rows the guest page posts.
+ * Disabled by default so live startups do not fabricate restaurant visits (QR-23). Enable with
+ * {@code analytics.demo-fixtures=true}.
  */
 @Component
 @Order(10)
+@ConditionalOnProperty(name = "analytics.demo-fixtures", havingValue = "true")
 public class VisitSeeder implements ApplicationRunner {
   private static final Logger log = LoggerFactory.getLogger(VisitSeeder.class);
   private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");

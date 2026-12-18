@@ -50,10 +50,7 @@ public class ReviewService {
       String sort) {
     Company company =
         companies.findBySlug(slug).orElseThrow(() -> new UnknownCompanyException(slug));
-    if (company.googleConnected() && reviews.count(company.id()) == 0) {
-      sync.ensureFixture(company);
-      company = companies.findBySlug(slug).orElse(company);
-    }
+    // Empty connected companies stay empty — no fixture insert on read (QR-23).
     if (!company.googleConnected()) {
       return ReviewPage.disconnected(company.slug(), company.name());
     }
