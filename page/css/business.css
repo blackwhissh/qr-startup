@@ -15,9 +15,10 @@ svg { width: 1.25em; vertical-align: middle; }
 .btn.ghost { border: 1px solid #9faea3; background: transparent; color: var(--ink); }
 .btn.ghost:hover { background: var(--sage); color: var(--ink); }
 
-/* Guest card, sample activity and the printable code scale together. */
-.hero { display: grid; grid-template-columns: 47% 50%; gap: 3%; align-items: center; padding: clamp(36px,4.2vw,64px) 0; }
-h1 { margin: .19em 0 .23em; font: 400 min(8.7vw,124px)/.95 var(--serif); letter-spacing: -.035em; }
+/* Guest card, sample activity and the printable code scale together.
+   Top-align with the demo intro so brand + title stay put across the click. */
+.hero { display: grid; grid-template-columns: 47% 50%; gap: 3%; align-items: start; padding: var(--content-top) 0; }
+h1 { margin: 0 0 .23em; font: 400 min(8.7vw,124px)/.95 var(--serif); letter-spacing: -.035em; }
 .hero-lede { font-size: clamp(17px,1.42vw,21px); max-width: 41ch; letter-spacing: -.015em; }
 .hero-actions { gap: 12px; flex-wrap: wrap; margin-top: 32px; }
 .hero .btn:first-child svg { fill: currentColor; width: 16px; }
