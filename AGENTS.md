@@ -39,7 +39,7 @@ Focused smoke tests: `mvn -pl services/analytics,services/desk test` (events + m
 ## Ticket workflow
 
 1. Read `README.md` for APIs, auth, and current reality.
-2. Edit source of truth: brands in `page/brands/*.js`; regenerate with `node page/build-places.mjs`. Do not hand-edit `page/places/**`.
+2. Content SQL (`brand_documents`) is the system of record for menus/profiles (QR-16/17). Seed brands in `page/brands/*.js` are import sources; derived places publish under `PUBLISH_DIR`. Do not hand-edit `page/places/**` as the durable store.
 3. Keep services split: browser → desk for manage/analytics; desk → content/analytics with `X-Internal-Token`.
 4. Commits: imperative subject + short product-effect body. Branch pattern for cloud agents: `cursor/<name>-…`.
 5. Docs-only unless a fix is required for true run instructions.

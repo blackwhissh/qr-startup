@@ -15,7 +15,8 @@ public record BrandProfile(
     List<MenuLink> menus,
     List<MenuGroup> groups,
     List<String> facts,
-    List<Link> links) {
+    List<Link> links,
+    Long revision) {
 
   public record Hour(String label, List<Integer> days, String open, String close) {}
 

@@ -1,6 +1,8 @@
 // Reads and updates the editable part of a brand file.
 // Usage: node brand-edit.mjs read <slug>
+//        node brand-edit.mjs read-document <slug>
 //        node brand-edit.mjs apply <slug>   (JSON on stdin)
+// Brands are resolved under BRAND_EDIT_ROOT/brands (or ./brands next to this file).
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -12,8 +14,9 @@ const root = process.env.BRAND_EDIT_ROOT
 
 const command = process.argv[2] || "";
 const slug = process.argv[3] || "";
+const commands = new Set(["read", "read-document", "apply"]);
 
-if (!/^[a-z0-9-]{2,40}$/.test(slug) || (command !== "read" && command !== "apply")) {
+if (!/^[a-z0-9-]{2,40}$/.test(slug) || !commands.has(command)) {
   fail("Unknown business.");
 }
 
@@ -24,9 +27,13 @@ if (path.dirname(file) !== brands) fail("Unknown business.");
 try {
   if (command === "read") {
     process.stdout.write(JSON.stringify(view(load())));
+  } else if (command === "read-document") {
+    process.stdout.write(JSON.stringify(load()));
   } else {
     const patch = JSON.parse(fs.readFileSync(0, "utf8"));
     const brand = load();
+    // Revision is concurrency metadata for the content API; strip before brand mutation.
+    if (patch && typeof patch === "object") delete patch.revision;
     update(brand, patch);
     const text =
       "window.BRAND = " +

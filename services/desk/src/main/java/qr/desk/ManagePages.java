@@ -206,6 +206,7 @@ final class ManagePages {
             <form class="editor" method="post" action="/manage/edit" autocomplete="off">
               <input type="hidden" name="csrf" value="%s">
               <input type="hidden" name="slug" value="%s">
+              <input type="hidden" name="revision" value="%s">
               <label>Business name <input name="name" required maxlength="80" value="%s"></label>
               <label>Phone <input name="phone" type="tel" required maxlength="24" value="%s"></label>
               <label>Street <input name="street" required maxlength="120" value="%s"></label>
@@ -227,6 +228,7 @@ final class ManagePages {
             error(error),
             esc(csrf),
             esc(company.slug()),
+            profile.revision() == null ? "" : Long.toString(profile.revision()),
             esc(profile.name()),
             esc(profile.phone()),
             esc(profile.street()),
