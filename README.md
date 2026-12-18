@@ -216,14 +216,16 @@ Focused smoke tests:
 
 ```bash
 mvn -pl services/analytics,services/desk,services/content test
+# or full reactor:
+mvn -B verify
 node page/check-guest-contracts.mjs
 ```
 
-Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), and guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`). Prefer Compose for full UI smoke.
+Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), and desk **two-owner edit guards** (`TwoOwnerEditGuardTest`): two distinct businesses on H2 in `MODE=PostgreSQL`, own menu price persists, overlong prices and cross-owner `/manage/edit` posts leave both profiles unchanged, and recreating reserved slug `cafe` is rejected before content is called. Prefer Compose for full UI smoke.
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`. Analytics additionally runs `SchemaMigrator`. Fresh Postgres volumes pick up `gateway/init.sql` (creates the three databases). To reset Docker data, remove the Compose volume (destructive).
+No Flyway/Liquibase. On startup each service runs `schema.sql`. Analytics additionally runs `SchemaMigrator`. Fresh Postgres volumes pick up `gateway/init.sql` (creates the three databases). To reset Docker data, remove the Compose volume (destructive). QR-12 did not change desk `schema.sql`; upgrade/recovery checks are unchanged (fresh `schema.sql` + Compose volume reset as above).
 
 ---
 
@@ -296,7 +298,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 
 ### Incomplete / fragile
 
-- Limited smoke tests; CI/CD via GitHub Actions (deploy needs host secrets + `/opt/karte/.env`).
+- Focused smoke tests only (analytics ingest, desk auth gate, two-owner edit guards); CI/CD via GitHub Actions (deploy needs host secrets + `/opt/karte/.env`).
 - `page/site.json` origin is `https://karte.ge` — place canonicals/hreflang rebuild via `node page/build-places.mjs`. Sitemap URLs only include brands with `profile.index === true` (Linden demo stays out).
 - Google reviews need `ANALYTICS_GOOGLE_ACCESS_TOKEN`; otherwise fixture reviews.
 - Guest events need a front that serves `POST /api/events` (Compose gateway); content alone on `:8081` does not.
@@ -308,7 +310,7 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 
 - Hitting content alone on `8081` breaks relative event posting expectations (see above).
 - SchemaMigrator includes H2-oriented legacy paths; Postgres path should be verified when changing event schema.
-- Creating a new business with slug `cafe` would collide with the seeded Linden brand.
+- Creating a new business with slug `cafe` is rejected in desk (and content) — reserved for the seeded Linden brand.
 
 ### Tech debt
 
@@ -335,7 +337,8 @@ Defaults: content `8081`, analytics `8082`, desk `8083`, desk → `http://127.0.
 
 ### Tests
 
-- None yet. When adding tests, place them under each module’s `src/test/java` and keep them runnable with plain Maven (H2-friendly).
+- Place tests under each module’s `src/test/java` and keep them runnable with plain Maven (H2-friendly, preferably `MODE=PostgreSQL`).
+- Desk: `ManageAuthGateTest` (auth gate) and `TwoOwnerEditGuardTest` (two-owner price save / reject / reserved `cafe`).
 
 ### Coding patterns already used
 
