@@ -38,6 +38,20 @@ public class AnalyticsProxy {
 
   @RequestMapping({"/api/analytics/**", "/api/reviews", "/api/reviews/sync"})
   public ResponseEntity<byte[]> forward(HttpServletRequest request) throws IOException {
+    Account account = auth.current(request);
+    if (account == null) return ResponseEntity.status(401).build();
+    // QR-21 defense in depth: never proxy another owner's company even if a filter is bypassed.
+    if (!account.operator()) {
+      String own = account.companySlug() == null ? "" : account.companySlug().trim();
+      String company = request.getParameter("company");
+      if (own.isEmpty() || company == null || company.isBlank() || !own.equals(company.trim())) {
+        return ResponseEntity.status(403).build();
+      }
+      if ("POST".equalsIgnoreCase(request.getMethod())
+          && request.getRequestURI().endsWith("/api/reviews/sync")) {
+        return ResponseEntity.status(403).build();
+      }
+    }
     String path = request.getRequestURI();
     if (request.getQueryString() != null) path = path + "?" + request.getQueryString();
     byte[] body = request.getInputStream().readAllBytes();
@@ -58,6 +72,8 @@ public class AnalyticsProxy {
           });
     } catch (RestClientResponseException error) {
       return ResponseEntity.status(error.getStatusCode()).body(error.getResponseBodyAsByteArray());
+    } catch (org.springframework.web.client.RestClientException error) {
+      return ResponseEntity.status(502).build();
     }
   }
 }
