@@ -208,3 +208,14 @@ a.button {
   .row { flex-direction: column; align-items: stretch; }
   .grid-3, .grid-2 { grid-template-columns: 1fr; }
 }
+
+/* Let nested editor rows shrink around native form controls. */
+.bar { flex-wrap: wrap; }
+.wrap,.card,.row { overflow-wrap: anywhere; }
+fieldset,form,label,input,textarea,select,.repeat,.items,.grid-2,.grid-3,.wrap > * { min-width: 0; }
+.wrap > .card { width: 100%; }
+@media (max-width: 640px) {
+  .bar nav { gap: 10px 14px; }
+  .repeat { padding: 10px; }
+  .row .links a,.bar nav a { padding-block: 8px; }
+}

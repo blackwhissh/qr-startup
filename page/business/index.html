@@ -8,7 +8,7 @@
       name="description"
       content="Karte ersetzt die gedruckte Tischkarte: QR für Gäste, öffentliche Ortsseite und Analytics zu Scans, Klicks und Google-Bewertungen."
     />
-    <meta name="theme-color" content="#8b6914" />
+    <meta name="theme-color" content="#f8f8f1" />
     <meta property="og:title" content="Karte – Digitale Gästekarte &amp; Scan-Analytics" />
     <meta
       property="og:description"
@@ -19,123 +19,76 @@
     <link rel="alternate" hreflang="de" href="/business/" />
     <link rel="alternate" hreflang="en" href="/business/en/" />
     <link rel="alternate" hreflang="x-default" href="/business/" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,560;6..96,700&amp;family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=Figtree:wght@400;500;600;700;800&amp;family=Outfit:wght@400;500;600;700&amp;display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="/css/business.css?v=6" />
+    <link rel="preload" href="/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/css/business.css?v=7" />
   </head>
   <body>
     <a class="skip" href="#content">Zum Inhalt</a>
 
     <header class="site-bar">
       <a class="brand" href="#top">
-        <img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="36" height="36" />
-        <span class="brand-text">Karte <span>für Betriebe</span></span>
+        <svg aria-hidden="true" viewBox="0 0 40 40" fill="currentColor">
+          <rect y="2" width="11" height="36" rx="3"/>
+          <path d="M12 20 25 3q1-1 3-1h11L25 20l14 18H27q-2 0-3-2z"/>
+        </svg>Karte
       </a>
-      <nav class="site-nav" aria-label="Seite">
+      <nav class="site-nav" id="navigation" aria-label="Seite">
+        <a href="#how">So geht’s</a>
         <a href="#features">Funktionen</a>
         <a href="#offers">Angebote</a>
         <a href="#examples">Beispiele</a>
         <a href="#faq">Fragen</a>
+        <a class="mobile-contact" href="#contact">Kontakt</a>
       </nav>
       <nav class="langs" aria-label="Sprache">
         <a href="/business/" hreflang="de" lang="de" aria-current="true">DE</a>
         <a href="/business/en/" hreflang="en" lang="en">EN</a>
       </nav>
-      <a class="bar-cta" href="#contact">Gespräch starten</a>
+      <a class="bar-cta" href="#contact">Kontakt <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+      <button class="toggle" aria-expanded="false" aria-controls="navigation" aria-label="Navigation öffnen oder schließen"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M3 16h18"/></svg></button>
     </header>
 
     <main id="content">
       <section class="hero" id="top" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <p class="hero-brand">Karte</p>
-          <h1 id="hero-title">Sehen, was nach dem Scan passiert.</h1>
-          <p class="hero-lede">
-            Eine QR-Gästekarte, eine öffentliche Ortsseite und Analytics für Scans,
-            Klicks und Bewertungswege – ohne die Google-Aufsteller wegzuwerfen.
-          </p>
+          <p class="eyebrow">Für Cafés &amp; Restaurants</p>
+          <h1 id="hero-title">Ein Scan.<br><em>Mehr Einblick.</em></h1>
+          <p class="hero-lede">Ihre Gäste entdecken die Speisekarte und bewerten ihren Besuch. Sie sehen, was nach dem QR-Scan passiert.</p>
           <div class="hero-actions">
-            <a class="btn" href="/business/demo/">Interaktive Demo starten</a>
-            <a class="btn ghost" href="#offers">Angebote ansehen</a>
-            <a class="btn ghost" href="/places/cafe/">Beispielseite öffnen</a>
+            <a class="btn" href="/business/demo/"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 20 12 7 20Z"/></svg> Demo starten</a>
+            <a class="btn ghost" href="/places/cafe/">Beispiel ansehen <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
           </div>
         </div>
-
-        <div class="hero-stage" aria-hidden="true">
-          <div class="stage-glow"></div>
-          <div class="product-scene">
-            <div class="place-mock theme-linden">
-              <div class="place-chrome"><i></i><i></i><i></i><span>/places/cafe</span></div>
-              <div class="place-bar">
-                <b>Linden</b>
-                <span>Speisekarte</span>
-                <span>Angebote</span>
-                <em>DE</em>
-              </div>
-              <div class="place-body">
-                <p class="place-kicker">Am Markt</p>
-                <p class="place-name">Linden</p>
-                <p class="place-lede">Kaffee am Morgen, Küche am Mittag, Wein am Abend.</p>
-                <div class="place-actions"><span>Anrufen</span><span>Wegbeschreibung</span></div>
-                <div class="place-offer">
-                  <strong>Mittagstisch</strong>
-                  <small>11:30–15:00</small>
-                </div>
-              </div>
+        <div class="scene" aria-hidden="true">
+          <div class="phone">
+            <div class="cover"><small>CAFÉ</small>Linden</div>
+            <div class="phone-content">
+              <small>● &nbsp;Geöffnet bis 22 Uhr</small>
+              <b>Speisekarte</b>
+              <div class="dish"><img src="/img/linden-plate.jpg" alt="">Marktplatte<span>16 €</span></div>
+              <div class="dish"><img src="/img/linden-fish.jpg" alt="">Lachs<span>22 €</span></div>
+              <div class="dish"><img src="/img/linden-cake.jpg" alt="">Panna cotta<span>6,50 €</span></div>
+              <div class="rate">☆ &nbsp; Auf Google bewerten <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></div>
             </div>
-            <div class="card-mock theme-linden">
-              <div class="card-notch"></div>
-              <div class="card-sheet">
-                <p class="card-kicker">Café</p>
-                <p class="card-wordmark">Linden</p>
-                <p class="card-slogan">Am Markt</p>
-                <p class="card-status"><i></i> Geöffnet · bis 22:00</p>
-                <div class="card-links">
-                  <span><b>Speisekarte</b><small>Frühstück &amp; Küche</small></span>
-                  <span><b>Angebote</b><small>Mittagstisch</small></span>
-                  <span><b>Bewertung</b><small>Google</small></span>
-                </div>
-              </div>
-            </div>
+          </div>
+          <div class="scan"><div id="code"></div>Linden</div>
+          <div class="stats">
+            <strong><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-6m5 6V9m5 11v-7m5 7V4"/></svg> Menüaufrufe</strong>
+            <svg viewBox="0 0 160 60" fill="none">
+              <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#80b990"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+              <path d="M2 50Q18 49 26 35T50 30T80 24T110 18T154 6V60H2Z" fill="url(#fade)"/>
+              <path d="M2 50Q18 49 26 35T50 30T80 24T110 18T154 6" stroke="#247453" stroke-width="3"/>
+              <circle cx="154" cy="6" r="5" fill="#247453"/>
+            </svg>
+            <small>Beispiel · 7 Tage</small>
           </div>
         </div>
       </section>
 
-      <section class="section wrap" id="how" aria-labelledby="how-title">
-        <div class="section-head reveal">
-          <p class="eyebrow">Ablauf</p>
-          <h2 id="how-title">Drei Teile. Ein System.</h2>
-          <p>
-            Gäste scannen. Ihr Betrieb steuert Inhalte. Sie sehen, welche Plätze
-            und Aktionen wirklich wirken.
-          </p>
-        </div>
-        <div class="steps">
-          <article class="step reveal">
-            <h3>QR am Tisch</h3>
-            <p>
-              Bestehende Ständer behalten, QR austauschen. Der Scan öffnet Ihre
-              Gästekarte statt einer toten Weiterleitung.
-            </p>
-          </article>
-          <article class="step reveal">
-            <h3>Seite für Gäste</h3>
-            <p>
-              Speisekarte, Angebote, Öffnungszeiten, Anruf und Wegbeschreibung –
-              auf dem Handy und als öffentliche Ortsseite.
-            </p>
-          </article>
-          <article class="step reveal">
-            <h3>Desk fürs Team</h3>
-            <p>
-              Scans, Klicks, Funnel und Review-Wege in einem Desk – inklusive
-              Live-Aktivität und Platzierungsvergleich.
-            </p>
-          </article>
-        </div>
+      <section class="steps wrap" id="how" aria-label="So geht’s">
+        <article><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4m-7 4h3m4 0v-.1M21 14v-.1"/></svg><div><h2>QR am Tisch</h2><p>Tischaufsteller und Rechnungskarten zum Ausdrucken.</p></div></article>
+        <article><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><div><h2>Digitale Speisekarte</h2><p>Gerichte, Angebote und Öffnungszeiten direkt auf dem Handy.</p></div></article>
+        <article><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-6m5 6V9m5 11v-7m5 7V4"/></svg><div><h2>Klare Auswertungen</h2><p>Scans, Menüklicks und Aufrufe des Bewertungslinks im Blick.</p></div></article>
       </section>
 
       <section class="section wrap" id="features" aria-labelledby="features-title">
@@ -210,7 +163,7 @@
       <section class="section wrap" id="offers" aria-labelledby="offers-title">
         <div class="section-head reveal">
           <p class="eyebrow">Angebote</p>
-          <h2 id="offers-title">Klar gestaffelt. Ohne Tool-Chaos.</h2>
+          <h2 id="offers-title">Das passende Angebot</h2>
           <p>
             Starten Sie mit der Gästekarte oder steigen Sie direkt mit Monitoring
             ein – besonders wenn Review-Aufsteller schon stehen.
@@ -265,58 +218,24 @@
       <section class="section wrap" id="examples" aria-labelledby="examples-title">
         <div class="section-head reveal">
           <p class="eyebrow">Beispiele</p>
-          <h2 id="examples-title">So sehen die Seiten aus</h2>
-          <p>
-            Dieselben einfachen Oberflächen, die Gäste und Suchmaschinen sehen —
-            keine generischen Mockups.
-          </p>
+          <h2 id="examples-title">Das Café Linden entdecken</h2>
+          <p>Besuchen Sie die Webseite, stöbern Sie in der Speisekarte oder testen Sie die Gästekarte auf Ihrem Handy.</p>
         </div>
         <div class="example-grid reveal">
           <a class="example-tile" href="/places/cafe/">
-            <div class="mini-place theme-linden">
-              <div class="mini-bar"><b>Linden</b><em>DE EN</em></div>
-              <p class="mini-kicker">Am Markt</p>
-              <p class="mini-name">Linden</p>
-              <p class="mini-meta">Marktplatz 1</p>
-              <div class="mini-pills"><span></span><span></span></div>
-              <div class="mini-panel">
-                <strong>Mittagstisch</strong>
-                <small>11:30–15:00</small>
-              </div>
-            </div>
-            <div class="example-cap">
+            <div class="example-cap"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg>
               <strong>Öffentliche Ortsseite</strong>
               <span>Linden · /places/cafe</span>
             </div>
           </a>
           <a class="example-tile" href="/places/cafe/#menu">
-            <div class="mini-place theme-linden">
-              <div class="mini-bar"><b>Linden</b><em>Speisekarte</em></div>
-              <div class="mini-dish"><span>Marktplatte</span><b>16 €</b></div>
-              <div class="mini-dish"><span>Suppe der Woche</span><b>8 €</b></div>
-              <div class="mini-dish"><span>Ofengemüse</span><b>15 €</b></div>
-              <div class="mini-panel">
-                <strong>Mittagstisch</strong>
-                <small>Mo–Fr · 11:30–15:00</small>
-              </div>
-            </div>
-            <div class="example-cap">
+            <div class="example-cap"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg>
               <strong>Menü &amp; Angebote</strong>
               <span>Dieselbe Linden-Seite</span>
             </div>
           </a>
           <a class="example-tile" href="/?brand=cafe&amp;entry=menu">
-            <div class="mini-card theme-linden">
-              <p class="card-kicker">Café</p>
-              <p class="card-wordmark">Linden</p>
-              <p class="card-slogan">Am Markt</p>
-              <p class="card-status"><i></i> Geöffnet</p>
-              <div class="card-links">
-                <span><b>Speisekarte</b></span>
-                <span><b>Angebote</b></span>
-              </div>
-            </div>
-            <div class="example-cap">
+            <div class="example-cap"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg>
               <strong>Tischkarte</strong>
               <span>QR-Ansicht für Gäste</span>
             </div>
@@ -386,6 +305,7 @@
       </nav>
     </footer>
 
-    <script src="/js/business.js?v=1"></script>
+    <script src="/js/qrcode.js"></script>
+    <script src="/js/business.js?v=2"></script>
   </body>
 </html>

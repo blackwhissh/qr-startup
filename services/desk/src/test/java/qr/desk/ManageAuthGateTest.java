@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(
@@ -23,6 +24,19 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class ManageAuthGateTest {
   @Autowired private MockMvc mockMvc;
+
+  @Autowired private AccountRepository accounts;
+
+  @Test
+  void demoObservationRequiresAnOperator() throws Exception {
+    accounts.insertOwner("owner@example.test", "unused", "test-cafe", "Test café");
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(ManageAuth.ACCOUNT, accounts.findOwner("test-cafe").orElseThrow().id());
+    for (String path : new String[]{"/manage/demo-activity", "/manage/demo-activity/data"}) {
+      mockMvc.perform(get(path)).andExpect(status().is3xxRedirection());
+      mockMvc.perform(get(path).session(session)).andExpect(status().isForbidden());
+    }
+  }
 
   @Test
   void analyticsApiRequiresSignIn() throws Exception {

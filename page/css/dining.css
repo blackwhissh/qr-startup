@@ -650,3 +650,11 @@ body.is-dining {
   .backdrop,
   .panel-sheet { transition: none; }
 }
+
+.dining :is(.logo,.story,.dish,.panel-sheet) { overflow-wrap: anywhere; }
+.topbar .logo { min-width: 0; }
+@media (max-width: 390px) {
+  .topbar { padding-inline: 14px; gap: 8px; }
+  .topbar .logo { font-size: clamp(1.15rem,6.6vw,1.55rem); letter-spacing: .15em; }
+  .panel-sheet { padding-inline: 16px; }
+}

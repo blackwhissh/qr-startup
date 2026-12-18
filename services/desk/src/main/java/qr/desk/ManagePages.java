@@ -40,6 +40,7 @@ final class ManagePages {
           <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>Karte</b></a>
           <nav>
             <a href="/analytics">Analytics</a>
+            <a href="/manage/demo-activity">Demo activity</a>
             %s
           </nav>
         </header>
@@ -497,7 +498,7 @@ final class ManagePages {
 
   private static String options(String selected) {
     StringBuilder html = new StringBuilder();
-    for (String[] option : new String[][] {{"restaurant", "Restaurant"}, {"cafe", "Café"}, {"bar", "Bar"}, {"barbershop", "Barbershop"}}) {
+    for (String[] option : new String[][] {{"restaurant", "Restaurant"}, {"cafe", "Café"}, {"bar", "Bar"}, {"barbershop", "Barbershop"}, {"other", "Other"}}) {
       html.append("<option value=\"")
           .append(option[0])
           .append(option[0].equals(selected) ? "\" selected>" : "\">")
