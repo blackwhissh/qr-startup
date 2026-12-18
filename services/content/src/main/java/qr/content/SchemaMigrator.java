@@ -118,7 +118,7 @@ public class SchemaMigrator implements ApplicationRunner {
         create table if not exists brand_documents (
           company_id bigint primary key,
           slug varchar(40) not null unique,
-          document_json clob not null,
+          document_json text not null,
           revision bigint not null,
           live_revision bigint not null,
           updated_at timestamp not null,

@@ -5,6 +5,7 @@
 #   GHCR_TOKEN — PAT or fine-grained token with read:packages
 # Server env file (not in git): /opt/karte/.env  (MANAGE_PASSWORD, INTERNAL_TOKEN, …)
 # QR-20: remote-up invokes post-deploy-health.sh (fail-closed; redacted diagnostics).
+# QR-19: syncs deploy/backup.sh + deploy/restore.sh; verify runs check-backup-restore.sh.
 
 name: CD
 
@@ -50,6 +51,9 @@ jobs:
 
       - name: Dependency scan
         run: bash scripts/check-dependencies.sh
+
+      - name: Backup/restore checks (QR-19)
+        run: bash scripts/check-backup-restore.sh
 
   publish:
     needs: verify
@@ -133,9 +137,9 @@ jobs:
           rsync -az gateway/nginx.conf gateway/init-databases.sh karte-deploy:/opt/karte/gateway/
           ssh karte-deploy 'chmod a+rx /opt/karte/gateway/init-databases.sh'
           rsync -az deploy/docker-compose.yml deploy/remote-up.sh deploy/ensure-db-roles.sh \
-            deploy/post-deploy-health.sh deploy/Caddyfile.snippet \
+            deploy/post-deploy-health.sh deploy/backup.sh deploy/restore.sh deploy/Caddyfile.snippet \
             karte-deploy:/opt/karte/
-          ssh karte-deploy "chmod +x /opt/karte/remote-up.sh /opt/karte/ensure-db-roles.sh /opt/karte/post-deploy-health.sh && printf '%s\n' 'KARTE_IMAGE_PREFIX=${IMAGE_PREFIX}' 'KARTE_IMAGE_TAG=${IMAGE_TAG}' > /opt/karte/image.env"
+          ssh karte-deploy "chmod +x /opt/karte/remote-up.sh /opt/karte/ensure-db-roles.sh /opt/karte/post-deploy-health.sh /opt/karte/backup.sh /opt/karte/restore.sh && mkdir -p /opt/karte/backups && chmod 700 /opt/karte/backups && printf '%s\n' 'KARTE_IMAGE_PREFIX=${IMAGE_PREFIX}' 'KARTE_IMAGE_TAG=${IMAGE_TAG}' > /opt/karte/image.env"
 
       - name: Pull images and restart Compose
         env:

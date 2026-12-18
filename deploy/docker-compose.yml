@@ -86,5 +86,8 @@ services:
       - desk
 
 volumes:
+  # QR-19: coordinated restore targets are pgdata (content/analytics/desk) and
+  # content_publish (derived place HTML). Encrypted archives land on the host under
+  # KARTE_BACKUP_OUT (default /opt/karte/backups via deploy/backup.sh) — never inside pgdata.
   pgdata:
   content_publish:
