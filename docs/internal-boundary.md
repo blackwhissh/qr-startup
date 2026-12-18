@@ -46,16 +46,17 @@ MANAGE_PASSWORD='…' docker compose up --build
 
 ### Existing production volume (shared `qr` user → confined roles)
 
-Init scripts will **not** re-run. Before switching app users to `qr_content` / `qr_analytics` / `qr_desk`:
+Init scripts will **not** re-run. **`deploy/ensure-db-roles.sh`** (invoked by `remote-up.sh` every deploy) creates/rotates `qr_content` / `qr_analytics` / `qr_desk`, grants schema rights on existing DBs, and checks foreign `CONNECT` fails.
 
-1. Snapshot (QR-13 recovery steps): `pg_dump` each of `content`, `analytics`, `desk` as the admin user; keep dumps off-volume.
-2. Schedule a short maintenance window.
-3. Either:
-   - **A.** Create roles + `REVOKE`/`GRANT`/`ALTER DATABASE … OWNER` by hand to match `gateway/init-databases.sh`, then restart apps; or
-   - **B.** Stand up a **new** Compose project/volume, restore dumps with the admin user, verify gateway + role isolation on the disposable project, then cut over (see [`isolated-release-rehearsal.md`](isolated-release-rehearsal.md)).
-4. Confirm: gateway 403 on `/internal`; each service role fails foreign `psql`; manage login and `POST /api/events` still work.
+After QR-14 first landed without that step, apps crash-looped (gateway **502**) until the next `remote-up` with `ensure-db-roles.sh` present. Manual recovery on the VM if CD has not yet run:
 
-Do **not** run `down -v` against live project `karte` as a routine step.
+```bash
+cd /opt/karte
+# after syncing ensure-db-roles.sh + updated remote-up.sh:
+bash /opt/karte/remote-up.sh
+```
+
+Optional before a risky migrate: snapshot with QR-13 `pg_dump` steps. Do **not** run `down -v` against live project `karte` as a routine step.
 
 ### Rotating `INTERNAL_TOKEN`
 
