@@ -13,7 +13,7 @@ Related: GitHub [#35](https://github.com/blackwhissh/qr-startup/issues/35) · Re
 | Secret scan | `scripts/check-secrets.sh` | Must detect the deliberate fixture; fail on high-confidence secrets elsewhere (complements org GitGuardian) |
 | Dependency scan | `scripts/check-dependencies.sh` | `mvn dependency:list`; fail on SNAPSHOT coords |
 
-CD’s verify job runs the same release-verify / secret / dependency scripts before publishing images. After SSH sync, `remote-up.sh` always invokes `deploy/post-deploy-health.sh`.
+CI is the gate for those scripts. CD starts after CI succeeds on `master` (or via `workflow_dispatch`), packages jars once with `-DskipTests`, and pushes thin images — it does not re-run Maven tests or the QR-20 scans. After SSH sync, `remote-up.sh` always invokes `deploy/post-deploy-health.sh`.
 
 ## Acceptance mapping
 
