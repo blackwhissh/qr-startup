@@ -40,7 +40,13 @@ public class CatalogClient {
               .contentType(MediaType.APPLICATION_JSON)
               .body(
                   new PlaceDraft(
-                      draft.name(), draft.kindId(), draft.city(), draft.street(), draft.phone(), draft.description()))
+                      draft.name(),
+                      draft.kindId(),
+                      draft.city(),
+                      draft.street(),
+                      draft.phone(),
+                      draft.description(),
+                      draft.requestKey()))
               .retrieve()
               .body(Created.class);
       if (created == null || created.slug() == null) throw new BusinessService.ManageException("The business could not be saved.");
@@ -99,5 +105,11 @@ public class CatalogClient {
   public record Warning(String warning) {}
 
   public record PlaceDraft(
-      String name, String kindId, String city, String street, String phone, String description) {}
+      String name,
+      String kindId,
+      String city,
+      String street,
+      String phone,
+      String description,
+      String requestKey) {}
 }

@@ -43,6 +43,7 @@ public class BusinessService {
   public Created create(Draft raw) {
     Kind kind = Kind.find(raw.kindId());
     if (kind == null) throw new ManageException("Choose a business type.");
+    String requestKey = normalizeRequestKey(raw.requestKey());
     Draft draft =
         new Draft(
             line(raw.name(), 2, 80, "Enter the business name."),
@@ -50,12 +51,18 @@ public class BusinessService {
             line(raw.city(), 2, 60, "Enter the city."),
             line(raw.street(), 2, 120, "Enter the street address."),
             phone(raw.phone()),
-            line(raw.description(), 10, 400, "Describe the business in one or two sentences."));
+            line(raw.description(), 10, 400, "Describe the business in one or two sentences."),
+            requestKey);
+    if (!requestKey.isBlank()) {
+      Created replay = replayIfPresent(requestKey, draft.name());
+      if (replay != null) return replay;
+    }
     String slug = uniqueSlug(draft.name());
     try {
       // SQL is the system of record; do not write customer brands into the release tree.
       String documentJson = publisher.documentJsonFromDraft(slug, draft);
-      long companyId = companies.insert(slug, draft.name(), draft.kindId(), "Europe/Berlin", "de");
+      long companyId =
+          companies.insert(slug, draft.name(), draft.kindId(), "Europe/Berlin", "de", requestKey);
       documents.insert(companyId, slug, documentJson, 1L, 0L);
       String warning =
           publisher.publishDocument(
@@ -65,6 +72,10 @@ public class BusinessService {
       }
       return new Created(slug, draft.name(), draft.kindId(), "Europe/Berlin", "de", warning);
     } catch (DataIntegrityViolationException error) {
+      if (!requestKey.isBlank()) {
+        Created race = replayIfPresent(requestKey, draft.name());
+        if (race != null) return race;
+      }
       rollbackCreate(slug);
       throw new ManageException("That business is already in use.");
     } catch (IOException error) {
@@ -74,6 +85,55 @@ public class BusinessService {
       rollbackCreate(slug);
       throw error;
     }
+  }
+
+  private Created replayIfPresent(String requestKey, String expectedName) {
+    return companies
+        .findByRequestKey(requestKey)
+        .map(
+            company -> {
+              if (!company.name().equals(expectedName)) {
+                throw new ConflictException(
+                    "This create request already belongs to a different business. Start again.");
+              }
+              String warning = finishPublishIfNeeded(company.slug());
+              return new Created(
+                  company.slug(),
+                  company.name(),
+                  company.category(),
+                  company.timezone(),
+                  company.locale(),
+                  warning);
+            })
+        .orElse(null);
+  }
+
+  private String finishPublishIfNeeded(String slug) {
+    return documents
+        .findBySlug(slug)
+        .map(
+            document -> {
+              if (document.liveRevision() > 0) return "";
+              String warning =
+                  publisher.publishDocument(
+                      slug,
+                      document.documentJson(),
+                      "The sign-in was created, but the public page was not rebuilt.");
+              if (warning.isBlank()) {
+                documents.markLive(slug, document.revision());
+              }
+              return warning;
+            })
+        .orElse("");
+  }
+
+  static String normalizeRequestKey(String value) {
+    String text = value == null ? "" : value.trim();
+    if (text.isEmpty()) return "";
+    if (!text.matches("[A-Za-z0-9_-]{16,64}")) {
+      throw new ManageException("The create request key is invalid.");
+    }
+    return text;
   }
 
   public void delete(String slug) {
@@ -135,7 +195,12 @@ public class BusinessService {
     return text;
   }
 
-  public record Draft(String name, String kindId, String city, String street, String phone, String description) {
+  public record Draft(
+      String name, String kindId, String city, String street, String phone, String description, String requestKey) {
+    public Draft(String name, String kindId, String city, String street, String phone, String description) {
+      this(name, kindId, city, street, phone, description, null);
+    }
+
     Kind kind() {
       return Kind.find(kindId);
     }
