@@ -11,12 +11,13 @@ import org.springframework.stereotype.Component;
  *
  * <p>Empty and legacy (pre-{@code schema_meta}) databases adopt the current version. Unknown newer
  * versions fail before any schema writes. Version 2 adds SQL-backed brand documents (QR-17). Version
- * 3 adds {@code companies.request_key} for idempotent company create (QR-18).
+ * 3 adds {@code companies.request_key} for idempotent company create (QR-18). Version 4 adds the menu
+ * revision ledger and per-item price history (QR-27).
  */
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 3;
+  public static final int CURRENT_VERSION = 4;
 
   private final JdbcTemplate jdbc;
 
@@ -45,6 +46,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureCompaniesTable();
       ensureBrandDocumentsTable();
       ensureRequestKeyColumn();
+      ensureRevisionLedger();
       return;
     }
 
@@ -69,6 +71,13 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureCompaniesTable();
       ensureBrandDocumentsTable();
       ensureRequestKeyColumn();
+      return;
+    }
+    if (targetVersion == 4) {
+      ensureCompaniesTable();
+      ensureBrandDocumentsTable();
+      ensureRequestKeyColumn();
+      ensureRevisionLedger();
       return;
     }
     throw new IllegalStateException("No content upgrade path to version " + targetVersion);
@@ -123,6 +132,34 @@ public class SchemaMigrator implements ApplicationRunner {
           live_revision bigint not null,
           updated_at timestamp not null,
           constraint brand_documents_company_fk foreign key (company_id) references companies (id) on delete cascade
+        )
+        """);
+  }
+
+  private void ensureRevisionLedger() {
+    jdbc.execute(
+        """
+        create table if not exists brand_revisions (
+          slug varchar(40) not null,
+          revision bigint not null,
+          document_json text not null,
+          editor varchar(200) not null,
+          created_at timestamp not null,
+          primary key (slug, revision)
+        )
+        """);
+    jdbc.execute(
+        """
+        create table if not exists brand_price_ledger (
+          slug varchar(40) not null,
+          revision bigint not null,
+          group_id varchar(40) not null,
+          item_id varchar(40) not null,
+          item_name varchar(80) not null,
+          price varchar(24) not null,
+          editor varchar(200) not null,
+          recorded_at timestamp not null,
+          primary key (slug, revision, item_id)
         )
         """);
   }

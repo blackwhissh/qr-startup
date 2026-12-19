@@ -146,9 +146,9 @@ window.BRAND = {
       title: "Frühstück",
       note: "Bis 11:30",
       items: [
-        { name: "Granola und Joghurt", detail: "Früchte der Saison", price: "6,50 €" },
-        { name: "Rührei auf Sauerteig", detail: "Schnittlauch", price: "9,50 €" },
-        { name: "Brötchen und Butter", detail: "Hauskonfitüre", price: "4,00 €" },
+        { id: "granola-joghurt", name: "Granola und Joghurt", detail: "Früchte der Saison", price: "6,50 €" },
+        { id: "ruehrei-sauerteig", name: "Rührei auf Sauerteig", detail: "Schnittlauch", price: "9,50 €" },
+        { id: "broetchen-butter", name: "Brötchen und Butter", detail: "Hauskonfitüre", price: "4,00 €" },
       ],
     },
     {
@@ -157,10 +157,10 @@ window.BRAND = {
       title: "Küche",
       note: "Mittag und Abend",
       items: [
-        { name: "Marktplatte", detail: "Brot, Salat, Dip", price: "16,00 €" },
-        { name: "Suppe der Woche", detail: "Brot dazu", price: "8,00 €" },
-        { name: "Ofengemüse", detail: "Kräuter, Joghurt", price: "15,00 €" },
-        { name: "Lachs", detail: "Gurke, Kräuter, Spinat", price: "22,00 €" },
+        { id: "marktplatte", name: "Marktplatte", detail: "Brot, Salat, Dip", price: "16,00 €" },
+        { id: "suppe-woche", name: "Suppe der Woche", detail: "Brot dazu", price: "8,00 €" },
+        { id: "ofengemuese", name: "Ofengemüse", detail: "Kräuter, Joghurt", price: "15,00 €" },
+        { id: "lachs", name: "Lachs", detail: "Gurke, Kräuter, Spinat", price: "22,00 €" },
       ],
     },
     {
@@ -169,9 +169,9 @@ window.BRAND = {
       title: "Bar",
       note: "Kaffee und Wein",
       items: [
-        { name: "Espresso", detail: "", price: "2,60 €" },
-        { name: "Glas Hauswein", detail: "Rot oder weiß", price: "6,00 €" },
-        { name: "Bier vom Fass", detail: "0,3 l", price: "4,20 €" },
+        { id: "espresso", name: "Espresso", detail: "", price: "2,60 €" },
+        { id: "hauswein", name: "Glas Hauswein", detail: "Rot oder weiß", price: "6,00 €" },
+        { id: "bier-fass", name: "Bier vom Fass", detail: "0,3 l", price: "4,20 €" },
       ],
     },
     {
@@ -180,8 +180,8 @@ window.BRAND = {
       title: "Süßes",
       note: "Zum Kaffee",
       items: [
-        { name: "Panna cotta", detail: "Erdbeeren", price: "6,50 €" },
-        { name: "Dunkle Schokolade", detail: "Meersalz", price: "4,50 €" },
+        { id: "panna-cotta", name: "Panna cotta", detail: "Erdbeeren", price: "6,50 €" },
+        { id: "dunkle-schokolade", name: "Dunkle Schokolade", detail: "Meersalz", price: "4,50 €" },
       ],
     },
   ],
@@ -268,39 +268,43 @@ window.BRAND = {
       ],
       menuGroups: [
         {
+          id: "fruehstueck",
           title: "Breakfast",
           note: "Until 11:30",
           items: [
-            { name: "Granola and yogurt", detail: "Seasonal fruit" },
-            { name: "Scrambled eggs on sourdough", detail: "Chives" },
-            { name: "Bread and butter", detail: "House jam" },
+            { id: "granola-joghurt", name: "Granola and yogurt", detail: "Seasonal fruit" },
+            { id: "ruehrei-sauerteig", name: "Scrambled eggs on sourdough", detail: "Chives" },
+            { id: "broetchen-butter", name: "Bread and butter", detail: "House jam" },
           ],
         },
         {
+          id: "kueche",
           title: "Kitchen",
           note: "Lunch and evening",
           items: [
-            { name: "Market plate", detail: "Bread, salad, dip" },
-            { name: "Soup of the week", detail: "Bread on the side" },
-            { name: "Oven vegetables", detail: "Herbs, yogurt" },
-            { name: "Salmon", detail: "Cucumber, herbs, spinach" },
+            { id: "marktplatte", name: "Market plate", detail: "Bread, salad, dip" },
+            { id: "suppe-woche", name: "Soup of the week", detail: "Bread on the side" },
+            { id: "ofengemuese", name: "Oven vegetables", detail: "Herbs, yogurt" },
+            { id: "lachs", name: "Salmon", detail: "Cucumber, herbs, spinach" },
           ],
         },
         {
+          id: "bar",
           title: "Bar",
           note: "Coffee and wine",
           items: [
-            { name: "Espresso", detail: "" },
-            { name: "Glass of house wine", detail: "Red or white" },
-            { name: "Draft beer", detail: "0.3 l" },
+            { id: "espresso", name: "Espresso", detail: "" },
+            { id: "hauswein", name: "Glass of house wine", detail: "Red or white" },
+            { id: "bier-fass", name: "Draft beer", detail: "0.3 l" },
           ],
         },
         {
+          id: "suess",
           title: "Dessert",
           note: "With coffee",
           items: [
-            { name: "Panna cotta", detail: "Strawberries" },
-            { name: "Dark chocolate", detail: "Sea salt" },
+            { id: "panna-cotta", name: "Panna cotta", detail: "Strawberries" },
+            { id: "dunkle-schokolade", name: "Dark chocolate", detail: "Sea salt" },
           ],
         },
       ],

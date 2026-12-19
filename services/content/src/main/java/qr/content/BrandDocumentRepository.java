@@ -62,6 +62,21 @@ public class BrandDocumentRepository {
     return updated == 1;
   }
 
+  public boolean replaceJsonKeepRevision(String slug, String documentJson, long revision) {
+    int updated =
+        jdbc.update(
+            """
+            update brand_documents
+            set document_json = ?, updated_at = ?
+            where slug = ? and revision = ?
+            """,
+            documentJson,
+            Timestamp.from(Instant.now()),
+            slug,
+            revision);
+    return updated == 1;
+  }
+
   public void markLive(String slug, long liveRevision) {
     jdbc.update(
         "update brand_documents set live_revision = ?, updated_at = ? where slug = ?",

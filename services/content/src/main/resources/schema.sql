@@ -23,3 +23,24 @@ create table if not exists brand_documents (
   updated_at timestamp not null,
   constraint brand_documents_company_fk foreign key (company_id) references companies (id) on delete cascade
 );
+
+create table if not exists brand_revisions (
+  slug varchar(40) not null,
+  revision bigint not null,
+  document_json text not null,
+  editor varchar(200) not null,
+  created_at timestamp not null,
+  primary key (slug, revision)
+);
+
+create table if not exists brand_price_ledger (
+  slug varchar(40) not null,
+  revision bigint not null,
+  group_id varchar(40) not null,
+  item_id varchar(40) not null,
+  item_name varchar(80) not null,
+  price varchar(24) not null,
+  editor varchar(200) not null,
+  recorded_at timestamp not null,
+  primary key (slug, revision, item_id)
+);

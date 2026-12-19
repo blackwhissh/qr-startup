@@ -208,13 +208,19 @@ function localize(brand, lang) {
   }
   if (locale.menuGroups) {
     next.menuGroups = (brand.menuGroups || []).map((group, index) => {
-      const copy = locale.menuGroups[index] || {};
+      const copy =
+        (group.id && locale.menuGroups.find((row) => row && row.id === group.id)) ||
+        locale.menuGroups[index] ||
+        {};
       return {
         ...group,
         title: copy.title || group.title,
         note: copy.note ?? group.note,
         items: (group.items || []).map((item, itemIndex) => {
-          const itemCopy = (copy.items && copy.items[itemIndex]) || {};
+          const itemCopy =
+            (item.id && copy.items && copy.items.find((row) => row && row.id === item.id)) ||
+            (copy.items && copy.items[itemIndex]) ||
+            {};
           return {
             ...item,
             name: itemCopy.name || item.name,
@@ -295,6 +301,7 @@ function renderDishGroups(brand, ui) {
     (group.items || []).forEach((item) => {
       if (!item || !item.name) return;
       const row = el("div", "dish-row");
+      if (item.id) row.dataset.itemId = item.id;
       const copy = el("div");
       copy.append(el("strong", "", item.name));
       if (item.detail) copy.append(el("small", "", item.detail));
@@ -958,6 +965,7 @@ function renderDiningMenu(brand, ui) {
   groups.forEach((group) => {
     const block = el("section", "group");
     block.id = group.id ? `group-${group.id}` : "";
+    if (group.id) block.dataset.groupId = group.id;
     const button = el("button", "group-toggle");
     button.type = "button";
     button.setAttribute("aria-expanded", "false");
@@ -977,6 +985,7 @@ function renderDiningMenu(brand, ui) {
     const inner = el("div", "dishes-inner");
     (group.items || []).forEach((item) => {
       const row = el("div", "dish");
+      if (item.id) row.dataset.itemId = item.id;
       const text = el("div");
       text.append(el("strong", "", item.name || ""));
       if (item.detail) text.append(el("small", "", item.detail));

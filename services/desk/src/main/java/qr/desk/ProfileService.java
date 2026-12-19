@@ -24,8 +24,21 @@ public class ProfileService {
   }
 
   public String save(Company company, BrandProfile profile) {
-    String warning = catalog.saveProfile(company.slug(), profile);
+    return save(company, profile, "system");
+  }
+
+  public String save(Company company, BrandProfile profile, String editor) {
+    String warning = catalog.saveProfile(company.slug(), profile, editor);
     analytics.rename(company.slug(), profile.name());
+    return warning == null ? "" : warning;
+  }
+
+  public java.util.List<CatalogClient.RevisionSummary> history(String slug) {
+    return catalog.revisions(slug);
+  }
+
+  public String revert(Company company, long targetRevision, Long expectedRevision, String editor) {
+    String warning = catalog.revertProfile(company.slug(), targetRevision, expectedRevision, editor);
     return warning == null ? "" : warning;
   }
 
@@ -142,6 +155,7 @@ public class ProfileService {
   private List<BrandProfile.MenuGroup> groups(HttpServletRequest request, boolean strict) {
     String[] titles = values(request, "groupTitle");
     String[] notes = values(request, "groupNote");
+    String[] ids = values(request, "groupId");
     int count = Math.max(titles.length, notes.length);
     if (strict && count > 8) throw new BusinessService.ManageException("Too many menu groups.");
     count = Math.min(count, 8);
@@ -149,16 +163,17 @@ public class ProfileService {
     for (int i = 0; i < count; i++) {
       String title = clip(at(titles, i), 60);
       String note = clip(at(notes, i), 80);
+      String id = clip(at(ids, i), 40);
       List<BrandProfile.Dish> items = dishes(request, i, strict);
       if (title.isBlank() && note.isBlank() && items.isEmpty()) continue;
       if (!strict) {
-        groups.add(new BrandProfile.MenuGroup(title, note, items));
+        groups.add(new BrandProfile.MenuGroup(id, title, note, items));
         continue;
       }
       title = BusinessService.line(title, 1, 60, "Each menu group needs a title.");
       note = note.isBlank() ? "" : BusinessService.line(note, 1, 80, "The menu note is too long.");
       if (items.isEmpty()) throw new BusinessService.ManageException("Add a dish to " + title + ", or remove the group.");
-      groups.add(new BrandProfile.MenuGroup(title, note, items));
+      groups.add(new BrandProfile.MenuGroup(id, title, note, items));
     }
     return List.copyOf(groups);
   }
@@ -167,6 +182,7 @@ public class ProfileService {
     String[] names = values(request, "itemName" + group);
     String[] details = values(request, "itemDetail" + group);
     String[] prices = values(request, "itemPrice" + group);
+    String[] ids = values(request, "itemId" + group);
     int count = Math.max(names.length, Math.max(details.length, prices.length));
     if (strict && count > 40) throw new BusinessService.ManageException("Too many dishes in one group.");
     count = Math.min(count, 40);
@@ -174,18 +190,19 @@ public class ProfileService {
     for (int i = 0; i < count; i++) {
       String name = clip(at(names, i), 80);
       String detail = clip(at(details, i), 120);
+      String id = clip(at(ids, i), 40);
       // Validate prices before clipping so overlong input is rejected instead of silently truncated.
       String priceInput = normalize(at(prices, i));
       String price = strict ? priceInput : clip(at(prices, i), 24);
       if (name.isBlank() && detail.isBlank() && priceInput.isBlank()) continue;
       if (!strict) {
-        items.add(new BrandProfile.Dish(name, detail, price));
+        items.add(new BrandProfile.Dish(id, name, detail, price));
         continue;
       }
       name = BusinessService.line(name, 1, 80, "Each dish needs a name.");
       detail = detail.isBlank() ? "" : BusinessService.line(detail, 1, 120, "A dish detail is too long.");
       price = priceInput.isBlank() ? "" : BusinessService.line(priceInput, 1, 24, "A price is too long.");
-      items.add(new BrandProfile.Dish(name, detail, price));
+      items.add(new BrandProfile.Dish(id, name, detail, price));
     }
     return List.copyOf(items);
   }

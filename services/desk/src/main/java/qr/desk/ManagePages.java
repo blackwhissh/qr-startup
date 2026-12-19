@@ -191,6 +191,17 @@ final class ManagePages {
   }
 
   static String editor(String csrf, Company company, BrandProfile profile, String error, boolean saved, String warning) {
+    return editor(csrf, company, profile, error, saved, warning, List.of());
+  }
+
+  static String editor(
+      String csrf,
+      Company company,
+      BrandProfile profile,
+      String error,
+      boolean saved,
+      String warning,
+      List<CatalogClient.RevisionSummary> revisions) {
     StringBuilder body = new StringBuilder();
     body.append("""
         <header class="bar wide">
@@ -255,6 +266,7 @@ final class ManagePages {
         .append("</textarea></label><p class=\"hint\">One detail per line, such as WLAN or step-free entrance.</p>");
     body.append(linksBlock(profile));
     body.append("<button type=\"submit\">Save</button></form>");
+    body.append(historyBlock(csrf, company, profile, revisions));
     body.append(templates());
     body.append("</section></main>");
     return layout("Edit " + company.name(), body.toString(), "<script src=\"/manage-edit.js?v=1\"></script>");
@@ -323,6 +335,10 @@ final class ManagePages {
     List<BrandProfile.Dish> items = group == null || group.items() == null ? List.of() : group.items();
     StringBuilder html = new StringBuilder();
     html.append("<section class=\"repeat group\"><div class=\"grid-2\">");
+    String id = group == null || group.id() == null ? "" : group.id();
+    html.append("<input type=\"hidden\" data-name=\"groupId\" name=\"groupId\" value=\"")
+        .append(esc(id))
+        .append("\">");
     html.append("<label>Group <input data-name=\"groupTitle\" name=\"groupTitle\" maxlength=\"60\" value=\"")
         .append(esc(title))
         .append("\" placeholder=\"Kitchen\"></label>");
@@ -340,8 +356,10 @@ final class ManagePages {
     String name = dish == null || dish.name() == null ? "" : dish.name();
     String detail = dish == null || dish.detail() == null ? "" : dish.detail();
     String price = dish == null || dish.price() == null ? "" : dish.price();
+    String id = dish == null || dish.id() == null ? "" : dish.id();
     return """
         <div class="repeat item">
+          <input type="hidden" data-name="itemId" name="itemId%d" value="%s">
           <div class="grid-3">
             <label>Dish <input data-name="itemName" name="itemName%d" maxlength="80" value="%s"></label>
             <label>Detail <input data-name="itemDetail" name="itemDetail%d" maxlength="120" value="%s"></label>
@@ -350,7 +368,7 @@ final class ManagePages {
           <button type="button" class="text" data-remove=".item">Remove dish</button>
         </div>
         """
-        .formatted(group, esc(name), group, esc(detail), group, esc(price));
+        .formatted(group, esc(id), group, esc(name), group, esc(detail), group, esc(price));
   }
 
   private static String menusBlock(BrandProfile profile) {
@@ -429,6 +447,7 @@ final class ManagePages {
         </template>
         <template id="dish-template">
           <div class="repeat item">
+            <input type="hidden" data-name="itemId" value="">
             <div class="grid-3">
               <label>Dish <input data-name="itemName" maxlength="80"></label>
               <label>Detail <input data-name="itemDetail" maxlength="120"></label>
@@ -439,12 +458,14 @@ final class ManagePages {
         </template>
         <template id="group-template">
           <section class="repeat group">
+            <input type="hidden" data-name="groupId" value="">
             <div class="grid-2">
               <label>Group <input data-name="groupTitle" maxlength="60" placeholder="Kitchen"></label>
               <label>Note <input data-name="groupNote" maxlength="80"></label>
             </div>
             <div class="items">
               <div class="repeat item">
+                <input type="hidden" data-name="itemId" value="">
                 <div class="grid-3">
                   <label>Dish <input data-name="itemName" maxlength="80"></label>
                   <label>Detail <input data-name="itemDetail" maxlength="120"></label>
@@ -477,6 +498,38 @@ final class ManagePages {
           </div>
         </template>
         """;
+  }
+
+  private static String historyBlock(
+      String csrf, Company company, BrandProfile profile, List<CatalogClient.RevisionSummary> revisions) {
+    if (revisions == null || revisions.size() < 2) return "";
+    StringBuilder html = new StringBuilder();
+    html.append("<h2>Earlier saves</h2>");
+    html.append("<p class=\"hint\">Restoring a save writes a new revision. Guests then see that menu.</p><ul>");
+    long current = profile.revision() == null ? -1 : profile.revision();
+    for (CatalogClient.RevisionSummary row : revisions) {
+      html.append("<li>Revision ")
+          .append(row.revision())
+          .append(" · ")
+          .append(esc(row.editor() == null ? "" : row.editor()))
+          .append(" · ")
+          .append(esc(row.createdAt() == null ? "" : row.createdAt()));
+      if (row.revision() != current) {
+        html.append(
+                "<form method=\"post\" action=\"/manage/edit/revert\"><input type=\"hidden\" name=\"csrf\" value=\"")
+            .append(esc(csrf))
+            .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+            .append(esc(company.slug()))
+            .append("\"><input type=\"hidden\" name=\"revision\" value=\"")
+            .append(profile.revision() == null ? "" : Long.toString(profile.revision()))
+            .append("\"><input type=\"hidden\" name=\"target\" value=\"")
+            .append(row.revision())
+            .append("\"><button type=\"submit\" class=\"text\">Restore this save</button></form>");
+      }
+      html.append("</li>");
+    }
+    html.append("</ul>");
+    return html.toString();
   }
 
   private static String rows(List<BusinessRow> rows, String csrf) {
