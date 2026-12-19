@@ -37,7 +37,7 @@ ARCHIVE="${1:-}"
 # App schema baselines (must match SchemaMigrator.CURRENT_VERSION).
 EXPECTED_CONTENT=7
 EXPECTED_ANALYTICS=4
-EXPECTED_DESK=8
+EXPECTED_DESK=9
 
 set -a
 # shellcheck disable=SC1091

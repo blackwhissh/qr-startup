@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 8;
+  public static final int CURRENT_VERSION = 9;
 
   private final JdbcTemplate jdbc;
 
@@ -55,6 +55,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureInboxTable();
       ensureCommitmentColumns();
       ensureHandoverTable();
+      ensureCarryColumns();
       return;
     }
 
@@ -132,7 +133,26 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureHandoverTable();
       return;
     }
+    if (targetVersion == 9) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureCarryColumns() {
+    jdbc.execute("alter table handover_notes add column if not exists acknowledged_at bigint");
+    jdbc.execute("alter table handover_notes add column if not exists acknowledged_by varchar(200)");
+    jdbc.execute("alter table handover_notes add column if not exists resolved boolean default false not null");
   }
 
   private void ensureHandoverTable() {
