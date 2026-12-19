@@ -41,6 +41,7 @@ public class ManageController {
   private final RecoveryService recovery;
   private final AccountCloseService closures;
   private final LocationCompare compare;
+  private final ReputationStore reputation;
   private final String publicOrigin;
 
   public ManageController(
@@ -60,6 +61,7 @@ public class ManageController {
       RecoveryService recovery,
       AccountCloseService closures,
       LocationCompare compare,
+      ReputationStore reputation,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -77,6 +79,7 @@ public class ManageController {
     this.recovery = recovery;
     this.closures = closures;
     this.compare = compare;
+    this.reputation = reputation;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -657,6 +660,59 @@ public class ManageController {
         hoursNote,
         current.requestKey(),
         organizationSlug);
+  }
+
+  @GetMapping("/manage/reputation")
+  public ResponseEntity<String> reputationPage(HttpServletRequest request, @RequestParam String slug) {
+    Account account = auth.current(request);
+    if (account == null || (!account.operator() && !access.allows(account, slug, AccessPolicy.Capability.VIEW))) {
+      return ResponseEntity.status(403).build();
+    }
+    return page(reputationHtml(request, slug));
+  }
+
+  @PostMapping("/manage/reputation/draft")
+  public ResponseEntity<String> reputationDraft(
+      HttpServletRequest request,
+      @RequestParam String slug,
+      @RequestParam String reviewId,
+      @RequestParam(defaultValue = "") String body) {
+    Account account = auth.current(request);
+    if (account == null || (!account.operator() && !access.allows(account, slug, AccessPolicy.Capability.EDIT))) {
+      return ResponseEntity.status(403).build();
+    }
+    if (!auth.csrfOk(request)) return page(reputationHtml(request, slug));
+    String text = body == null ? "" : body.trim();
+    if (text.length() > 2000) text = text.substring(0, 2000);
+    reputation.saveDraft(slug, reviewId, text);
+    return ResponseEntity.status(303)
+        .header("Location", "/manage/reputation?slug=" + slug)
+        .cacheControl(CacheControl.noStore())
+        .build();
+  }
+
+  private String reputationHtml(HttpServletRequest request, String slug) {
+    Map<String, Object> page = analytics.reviews(slug);
+    List<Map<String, String>> rows = new java.util.ArrayList<>();
+    Object items = page.get("items");
+    if (items instanceof List<?> list) {
+      for (Object item : list) {
+        if (!(item instanceof Map<?, ?> review)) continue;
+        String id = String.valueOf(review.get("reviewId"));
+        reputation.noteReview(slug, id);
+        Map<String, String> row = new java.util.LinkedHashMap<>();
+        row.put("id", id);
+        row.put("name", String.valueOf(review.get("reviewerName")));
+        row.put("stars", String.valueOf(review.get("stars")));
+        row.put("draft", reputation.draft(slug, id));
+        rows.add(row);
+      }
+    }
+    String sample =
+        rows.size() < 5
+            ? "Limited sample: " + rows.size() + (rows.size() == 1 ? " review." : " reviews.")
+            : rows.size() + (rows.size() == 1 ? " review." : " reviews.");
+    return ManagePages.reputation(auth.csrf(request), slug, sample, reputation.alerts(slug), rows);
   }
 
   @GetMapping("/manage/google")

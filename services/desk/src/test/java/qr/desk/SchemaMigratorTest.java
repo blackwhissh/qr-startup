@@ -93,6 +93,19 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v15UpgradeAddsReputationTables() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 15 where singleton = 1");
+    jdbc.execute("drop table reputation_alerts");
+    jdbc.execute("drop table review_drafts");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from reputation_alerts", Integer.class));
+    assertEquals(0, jdbc.queryForObject("select count(*) from review_drafts", Integer.class));
+  }
+
+  @Test
   void v14UpgradeAddsAccountClosure() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 14 where singleton = 1");

@@ -127,6 +127,20 @@ public class AnalyticsClient {
     }
   }
 
+  public Map<String, Object> reviews(String slug) {
+    try {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> body =
+          http.get()
+              .uri(builder -> builder.path("/api/reviews").queryParam("company", slug).queryParam("days", 28).build())
+              .retrieve()
+              .body(Map.class);
+      return body == null ? Map.of() : body;
+    } catch (RuntimeException error) {
+      return Map.of();
+    }
+  }
+
   public Map<String, Object> googleStatus(String slug) {
     @SuppressWarnings("unchecked")
     Map<String, Object> body =
