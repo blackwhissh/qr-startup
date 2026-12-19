@@ -471,35 +471,38 @@ public class ManageController {
   }
 
   @GetMapping("/manage/signup")
-  public ResponseEntity<String> signupForm(HttpServletRequest request) {
-    return page(ManagePages.signup(auth.csrf(request), ""));
+  public ResponseEntity<String> signupForm(HttpServletRequest request, @RequestParam(defaultValue = "") String lang) {
+    return page(ManagePages.signup(auth.csrf(request), "", lang));
   }
 
   @PostMapping("/manage/signup")
   public ResponseEntity<String> signup(
       HttpServletRequest request,
       @RequestParam(defaultValue = "") String email,
-      @RequestParam(defaultValue = "") String password) {
-    if (!auth.csrfOk(request)) return page(ManagePages.signup(auth.csrf(request), "The form expired. Try again."));
+      @RequestParam(defaultValue = "") String password,
+      @RequestParam(defaultValue = "") String lang) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.signup(auth.csrf(request), UiCatalog.text(lang, "form.expired"), lang));
+    }
     String normalized = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
     if (!normalized.contains("@") || password == null || password.length() < 10) {
-      return page(ManagePages.signup(auth.csrf(request), "Use an email and a password of at least 10 characters."));
+      return page(ManagePages.signup(auth.csrf(request), UiCatalog.text(lang, "signup.invalid"), lang));
     }
     if (accounts.findByEmail(normalized).isEmpty()) {
       accounts.insertSignup(normalized, auth.hash(password));
       accounts.findByEmail(normalized).ifPresent(account -> onboarding.start(account.id(), BusinessService.newRequestKey()));
-      recovery.requestVerify(normalized);
+      recovery.requestVerify(normalized, lang);
     }
-    return page(ManagePages.signup(auth.csrf(request), "If that address can be used, a verification link is on its way."));
+    return page(ManagePages.signup(auth.csrf(request), UiCatalog.text(lang, "signup.sent"), lang));
   }
 
   @GetMapping("/manage/onboarding")
-  public ResponseEntity<String> onboardingForm(HttpServletRequest request) {
+  public ResponseEntity<String> onboardingForm(HttpServletRequest request, @RequestParam(defaultValue = "") String lang) {
     Account account = auth.current(request);
     if (account == null) return ResponseEntity.status(303).header("Location", "/manage").build();
     OnboardingStore.Progress progress =
         onboarding.find(account.id()).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN));
-    return page(ManagePages.onboarding(auth.csrf(request), progress, ""));
+    return page(ManagePages.onboarding(auth.csrf(request), progress, "", lang));
   }
 
   @PostMapping("/manage/onboarding")
@@ -512,20 +515,27 @@ public class ManageController {
       @RequestParam(defaultValue = "") String phone,
       @RequestParam(defaultValue = "") String description,
       @RequestParam(defaultValue = "") String menuNote,
-      @RequestParam(defaultValue = "") String hoursNote) {
+      @RequestParam(defaultValue = "") String hoursNote,
+      @RequestParam(defaultValue = "") String lang) {
     Account account = auth.current(request);
     if (account == null) return ResponseEntity.status(303).header("Location", "/manage").build();
     if (!auth.csrfOk(request)) {
-      return page(ManagePages.onboarding(auth.csrf(request), onboarding.find(account.id()).orElse(null), "The form expired. Try again."));
+      return page(
+          ManagePages.onboarding(
+              auth.csrf(request), onboarding.find(account.id()).orElse(null), UiCatalog.text(lang, "form.expired"), lang));
     }
     OnboardingStore.Progress current =
         onboarding.find(account.id()).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN));
     try {
       OnboardingStore.Progress next = advance(account, current, businessType, businessName, city, street, phone, description, menuNote, hoursNote);
       onboarding.save(next);
-      return ResponseEntity.status(303).header("Location", "/manage/onboarding").cacheControl(CacheControl.noStore()).build();
+      String nextLang = UiCatalog.lang(lang);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/onboarding?lang=" + nextLang)
+          .cacheControl(CacheControl.noStore())
+          .build();
     } catch (BusinessService.ManageException error) {
-      return page(ManagePages.onboarding(auth.csrf(request), current, error.getMessage()));
+      return page(ManagePages.onboarding(auth.csrf(request), current, error.getMessage(), lang));
     }
   }
 
@@ -1493,7 +1503,7 @@ public class ManageController {
 
   private static ResponseEntity<String> page(String html) {
     return ResponseEntity.ok()
-        .contentType(MediaType.TEXT_HTML)
+        .contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
         .cacheControl(CacheControl.noStore())
         .header("X-Content-Type-Options", "nosniff")
         .header("X-Frame-Options", "DENY")

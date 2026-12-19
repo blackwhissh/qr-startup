@@ -103,11 +103,11 @@ class BillingHistoryTest {
     mockMvc
         .perform(get("/manage/billing").session(owner).param("slug", HOME))
         .andExpect(status().isOk())
-        .andExpect(content().string(Matchers.containsString("EUR 22.61")))
-        .andExpect(content().string(Matchers.containsString("VAT EUR 3.61")))
-        .andExpect(content().string(Matchers.containsString("EUR 19.00")))
-        .andExpect(content().string(Matchers.containsString("Paid")))
-        .andExpect(content().string(Matchers.containsString("Failed")));
+        .andExpect(content().string(Matchers.containsString("22,61")))
+        .andExpect(content().string(Matchers.containsString("VAT 3,61")))
+        .andExpect(content().string(Matchers.containsString("19,00")))
+        .andExpect(content().string(Matchers.containsString("Bezahlt")))
+        .andExpect(content().string(Matchers.containsString("Fehlgeschlagen")));
 
     MockHttpSession other = signIn("beta@example.test", "beta-password-1");
     mockMvc

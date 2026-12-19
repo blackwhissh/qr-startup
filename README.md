@@ -233,6 +233,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Account close (QR-59):** `/manage/account` exports only the signed-in location. Ownership can move to another verified member. The last owner cannot close the account, and a legal hold blocks deletion. A repeated close keeps one closure. See [`docs/pilot-qr-59.md`](docs/pilot-qr-59.md).
 
+**Locale journey (QR-60):** Signup and onboarding follow `?lang=de`, `?lang=en`, or `?lang=ka`. Invoice amounts follow the company locale. Owner menu names stay unchanged. See [`docs/pilot-qr-60.md`](docs/pilot-qr-60.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).

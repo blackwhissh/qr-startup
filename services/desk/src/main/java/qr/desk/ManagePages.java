@@ -257,31 +257,49 @@ final class ManagePages {
   }
 
   static String billing(String csrf, Company company, List<SubscriptionService.Invoice> invoices) {
+    return billing(csrf, company, invoices, company == null ? "en" : company.locale());
+  }
+
+  static String billing(String csrf, Company company, List<SubscriptionService.Invoice> invoices, String lang) {
+    String chosen = UiCatalog.lang(lang);
     StringBuilder rows = new StringBuilder();
     if (invoices == null || invoices.isEmpty()) {
-      rows.append("<p>No invoices.</p>");
+      rows.append("<p>").append(esc(UiCatalog.text(chosen, "billing.empty"))).append("</p>");
     } else {
-      rows.append("<table class=\"report-table\"><thead><tr><th>Invoice</th><th>Subtotal</th><th>Tax</th><th>Total</th><th>Status</th></tr></thead><tbody>");
+      rows.append("<table class=\"report-table\"><thead><tr><th>")
+          .append(esc(UiCatalog.text(chosen, "billing.invoice")))
+          .append("</th><th>")
+          .append(esc(UiCatalog.text(chosen, "billing.subtotal")))
+          .append("</th><th>")
+          .append(esc(UiCatalog.text(chosen, "billing.tax")))
+          .append("</th><th>")
+          .append(esc(UiCatalog.text(chosen, "billing.total")))
+          .append("</th><th>")
+          .append(esc(UiCatalog.text(chosen, "billing.status")))
+          .append("</th></tr></thead><tbody>");
       for (SubscriptionService.Invoice invoice : invoices) {
-        String status = "failed".equals(invoice.status()) ? "Failed" : "Paid";
+        String status =
+            "failed".equals(invoice.status())
+                ? UiCatalog.text(chosen, "billing.failed")
+                : UiCatalog.text(chosen, "billing.paid");
         rows.append("<tr><td>")
             .append(esc(invoice.id()))
             .append("</td><td>")
-            .append(money(invoice.subtotal(), invoice.currency()))
+            .append(esc(UiCatalog.money(chosen, invoice.subtotal(), invoice.currency())))
             .append("</td><td>")
             .append(esc(invoice.taxName()))
             .append(" ")
-            .append(money(invoice.tax(), invoice.currency()))
+            .append(esc(UiCatalog.money(chosen, invoice.tax(), invoice.currency())))
             .append("</td><td>")
-            .append(money(invoice.total(), invoice.currency()))
+            .append(esc(UiCatalog.money(chosen, invoice.total(), invoice.currency())))
             .append("</td><td>")
-            .append(status)
+            .append(esc(status))
             .append("</td></tr>");
       }
       rows.append("</tbody></table>");
     }
     return layout(
-        "Billing",
+        UiCatalog.text(chosen, "billing.title"),
         """
         <header class="bar">
           <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
@@ -290,18 +308,20 @@ final class ManagePages {
         <main class="wrap">
           <section class="card">
             <p class="kicker">Organization settings</p>
-            <h1>Billing</h1>
+            <h1>%s</h1>
             <p class="lede">Invoices for this organization. A failed payment stays marked Failed.</p>
             %s
             <p class="links"><a href="/manage">Back</a></p>
           </section>
         </main>
         """
-            .formatted(esc(company.name()), signOut(csrf), rows.toString()));
+            .formatted(esc(company.name()), signOut(csrf), esc(UiCatalog.text(chosen, "billing.title")), rows.toString()),
+        "",
+        chosen);
   }
 
   private static String money(long minor, String currency) {
-    return esc(currency) + " " + (minor / 100) + "." + String.format("%02d", Math.abs(minor % 100));
+    return esc(UiCatalog.money("en", minor, currency));
   }
 
   record RadarAlert(String title, String detail, String href, String action) {}
@@ -1158,99 +1178,146 @@ final class ManagePages {
   }
 
   static String signup(String csrf, String message) {
+    return signup(csrf, message, "en");
+  }
+
+  static String signup(String csrf, String message, String lang) {
+    String chosen = UiCatalog.lang(lang);
     return layout(
-        "Create an account",
+        UiCatalog.text(chosen, "signup.title"),
         """
         <div class="login-shell">
           <main class="card">
-            <h1>Create an account</h1>
-            <p class="lede">Verify the email before the business steps. The saved steps stay private to this account.</p>
+            <p class="links"><a href="/manage/signup?lang=de">DE</a> <a href="/manage/signup?lang=en">EN</a> <a href="/manage/signup?lang=ka">KA</a></p>
+            <h1>%s</h1>
+            <p class="lede">%s</p>
             %s
-            <form method="post" action="/manage/signup">
+            <form method="post" action="/manage/signup?lang=%s">
               <input type="hidden" name="csrf" value="%s">
-              <label>Email <input name="email" type="email" required></label>
-              <label>Password <input name="password" type="password" minlength="10" required></label>
-              <button type="submit">Send verification</button>
+              <input type="hidden" name="lang" value="%s">
+              <label>%s <input name="email" type="email" required></label>
+              <label>%s <input name="password" type="password" minlength="10" required></label>
+              <button type="submit">%s</button>
             </form>
-            <p><a href="/manage">Sign in</a></p>
+            <p><a href="/manage">%s</a></p>
           </main>
         </div>
         """
-            .formatted(message == null || message.isBlank() ? "" : "<p class=\"error\">" + esc(message) + "</p>", esc(csrf)));
+            .formatted(
+                esc(UiCatalog.text(chosen, "signup.title")),
+                esc(UiCatalog.text(chosen, "signup.lede")),
+                message == null || message.isBlank() ? "" : "<p class=\"error\">" + esc(message) + "</p>",
+                esc(chosen),
+                esc(csrf),
+                esc(chosen),
+                esc(UiCatalog.text(chosen, "signup.email")),
+                esc(UiCatalog.text(chosen, "signup.password")),
+                esc(UiCatalog.text(chosen, "signup.submit")),
+                esc(UiCatalog.text(chosen, "signup.signin"))),
+        "",
+        chosen);
   }
 
   static String onboarding(String csrf, OnboardingStore.Progress progress, String error) {
+    return onboarding(csrf, progress, error, "en");
+  }
+
+  static String onboarding(String csrf, OnboardingStore.Progress progress, String error, String lang) {
+    String chosen = UiCatalog.lang(lang);
     String step = progress == null ? "type" : progress.step();
     String fields =
         switch (step) {
           case "profile" ->
               """
-              <label>Business name <input name="businessName" value="%s" required></label>
-              <label>City <input name="city" value="%s" required></label>
-              <label>Street <input name="street" value="%s"></label>
-              <label>Phone <input name="phone" value="%s"></label>
-              <label>What guests should know <input name="description" value="%s" required></label>
+              <label>%s <input name="businessName" value="%s" required></label>
+              <label>%s <input name="city" value="%s" required></label>
+              <label>%s <input name="street" value="%s"></label>
+              <label>%s <input name="phone" value="%s"></label>
+              <label>%s <input name="description" value="%s" required></label>
               """
                   .formatted(
+                      esc(UiCatalog.text(chosen, "onboarding.name")),
                       esc(nz(progress.businessName())),
+                      esc(UiCatalog.text(chosen, "onboarding.city")),
                       esc(nz(progress.city())),
+                      esc(UiCatalog.text(chosen, "onboarding.street")),
                       esc(nz(progress.street())),
+                      esc(UiCatalog.text(chosen, "onboarding.phone")),
                       esc(nz(progress.phone())),
+                      esc(UiCatalog.text(chosen, "onboarding.description")),
                       esc(nz(progress.description())));
           case "menu" ->
-              "<label>Menu note <input name=\"menuNote\" value=\"" + esc(nz(progress.menuNote())) + "\" required></label>";
+              "<label>"
+                  + esc(UiCatalog.text(chosen, "onboarding.menu"))
+                  + " <input name=\"menuNote\" value=\""
+                  + esc(nz(progress.menuNote()))
+                  + "\" required></label>";
           case "hours" ->
-              "<label>Hours note <input name=\"hoursNote\" value=\"" + esc(nz(progress.hoursNote())) + "\" required></label>";
-          case "trial" -> "<p>Start the trial for this business. A second submit keeps the same organization.</p>";
+              "<label>"
+                  + esc(UiCatalog.text(chosen, "onboarding.hours"))
+                  + " <input name=\"hoursNote\" value=\""
+                  + esc(nz(progress.hoursNote()))
+                  + "\" required></label>";
+          case "trial" -> "<p>" + esc(UiCatalog.text(chosen, "onboarding.trial")) + "</p>";
           case "done" ->
-              "<p>Onboarding is finished for " + esc(nz(progress.organizationSlug())) + ".</p>";
-          default -> typeOptions(progress == null ? "" : progress.businessType());
+              "<p>"
+                  + esc(UiCatalog.text(chosen, "onboarding.done").formatted(nz(progress.organizationSlug())))
+                  + "</p>";
+          default -> typeOptions(progress == null ? "" : progress.businessType(), chosen);
         };
     String form =
         "done".equals(step)
-            ? fields + "<p class=\"links\"><a href=\"/manage\">Open the desk</a></p>"
+            ? fields
             : """
-              <form method="post" action="/manage/onboarding">
+              <form method="post" action="/manage/onboarding?lang=%s">
                 <input type="hidden" name="csrf" value="%s">
+                <input type="hidden" name="lang" value="%s">
                 %s
-                <button type="submit">Save and continue</button>
+                <button type="submit">%s</button>
               </form>
               """
-                  .formatted(esc(csrf), fields);
+                  .formatted(esc(chosen), esc(csrf), esc(chosen), fields, esc(UiCatalog.text(chosen, "onboarding.save")));
     return layout(
-        "Onboarding",
+        UiCatalog.text(chosen, "onboarding.title"),
         """
         <main class="wrap">
           <section class="card">
-            <p class="kicker">Private setup</p>
-            <h1>Onboarding</h1>
-            <p class="lede">Step: %s. Only this signed-in account can resume these steps.</p>
+            <p class="links"><a href="/manage/onboarding?lang=de">DE</a> <a href="/manage/onboarding?lang=en">EN</a> <a href="/manage/onboarding?lang=ka">KA</a></p>
+            <p class="kicker">%s</p>
+            <h1>%s</h1>
+            <p class="lede">%s</p>
             %s
             %s
             <form method="post" action="/manage/logout">
               <input type="hidden" name="csrf" value="%s">
-              <button type="submit" class="text">Sign out</button>
+              <button type="submit" class="text">%s</button>
             </form>
           </section>
         </main>
         """
             .formatted(
-                esc(step),
+                esc(UiCatalog.text(chosen, "onboarding.kicker")),
+                esc(UiCatalog.text(chosen, "onboarding.title")),
+                esc(UiCatalog.text(chosen, "onboarding.lede").formatted(step)),
                 error == null || error.isBlank() ? "" : "<p class=\"error\">" + esc(error) + "</p>",
-                form,
-                esc(csrf)));
+                "done".equals(step) ? form + "<p class=\"links\"><a href=\"/manage\">" + esc(UiCatalog.text(chosen, "onboarding.desk")) + "</a></p>" : form,
+                esc(csrf),
+                esc(UiCatalog.text(chosen, "onboarding.signout"))),
+        "",
+        chosen);
   }
 
-  private static String typeOptions(String selected) {
+  private static String typeOptions(String selected, String lang) {
     String current = selected == null ? "" : selected;
-    StringBuilder options = new StringBuilder("<label>Business type <select name=\"businessType\">");
+    StringBuilder options =
+        new StringBuilder("<label>" + esc(UiCatalog.text(lang, "onboarding.type")) + " <select name=\"businessType\">");
     for (String[] option :
         new String[][] {
-          {"cafe", "Cafe"},
-          {"restaurant", "Restaurant"},
-          {"bar", "Bar"},
-          {"barbershop", "Barbershop"},
-          {"other", "Other"}
+          {"cafe", UiCatalog.text(lang, "kind.cafe")},
+          {"restaurant", UiCatalog.text(lang, "kind.restaurant")},
+          {"bar", UiCatalog.text(lang, "kind.bar")},
+          {"barbershop", UiCatalog.text(lang, "kind.barbershop")},
+          {"other", UiCatalog.text(lang, "kind.other")}
         }) {
       options
           .append("<option value=\"")
@@ -1258,7 +1325,7 @@ final class ManagePages {
           .append("\"")
           .append(option[0].equals(current) ? " selected" : "")
           .append(">")
-          .append(option[1])
+          .append(esc(option[1]))
           .append("</option>");
     }
     return options.append("</select></label>").toString();
@@ -1391,13 +1458,17 @@ final class ManagePages {
       String campaign,
       String placement,
       String error) {
+    String chosen = UiCatalog.lang(company == null ? "en" : company.locale());
     StringBuilder rows = new StringBuilder();
     Object rawRows = report.get("rows");
     if (rawRows instanceof List<?> list) {
       for (Object item : list) {
         if (!(item instanceof java.util.Map<?, ?> row)) continue;
         Object rate = row.get("actionRate");
-        String rateText = rate == null ? "No rate" : String.format(java.util.Locale.ROOT, "%.0f%%", ((Number) rate).doubleValue() * 100);
+        String rateText =
+            rate == null
+                ? UiCatalog.text(chosen, "report.none")
+                : String.format(java.util.Locale.ROOT, "%.0f%%", ((Number) rate).doubleValue() * 100);
         rows.append("<tr><td>")
             .append(esc(String.valueOf(row.get("label"))))
             .append("</td><td>")
@@ -1413,10 +1484,14 @@ final class ManagePages {
             .append("</td></tr>");
       }
     }
-    if (rows.isEmpty()) rows.append("<tr><td colspan=\"6\">No events in this filter.</td></tr>");
+    if (rows.isEmpty()) {
+      rows.append("<tr><td colspan=\"6\">").append(esc(UiCatalog.text(chosen, "report.empty"))).append("</td></tr>");
+    }
     Object totalRate = report.get("actionRate");
     String totalRateText =
-        totalRate == null ? "No rate" : String.format(java.util.Locale.ROOT, "%.0f%%", ((Number) totalRate).doubleValue() * 100);
+        totalRate == null
+            ? UiCatalog.text(chosen, "report.none")
+            : String.format(java.util.Locale.ROOT, "%.0f%%", ((Number) totalRate).doubleValue() * 100);
     String body =
         """
         <header class="bar wide">
@@ -1424,9 +1499,9 @@ final class ManagePages {
         </header>
         <main class="wrap wide">
           <section class="card">
-            <p class="kicker">This location only</p>
-            <h1>Placement activity</h1>
-            <p class="lede">Opens are page scans. Actions are clicks. An action is not a purchase or a posted review. The action rate is actions divided by opens. A placement with zero opens has no rate.</p>
+            <p class="kicker">%s</p>
+            <h1>%s</h1>
+            <p class="lede">%s An action is not a purchase or a posted review. The action rate is actions divided by opens. A placement with zero opens has no rate.</p>
             %s
             <form method="get" action="/manage/placements/report">
               <input type="hidden" name="slug" value="%s">
@@ -1451,6 +1526,9 @@ final class ManagePages {
             .formatted(
                 esc(company.slug()),
                 esc(company.name()),
+                esc(UiCatalog.text(chosen, "report.kicker")),
+                esc(UiCatalog.text(chosen, "report.title")),
+                esc(UiCatalog.text(chosen, "report.lede")),
                 error(error),
                 esc(company.slug()),
                 days,
@@ -1463,7 +1541,7 @@ final class ManagePages {
                 esc(totalRateText),
                 esc(String.valueOf(report.getOrDefault("rawEvents", 0))),
                 rows);
-    return layout("Placement activity", body);
+    return layout(UiCatalog.text(chosen, "report.title"), body, "", chosen);
   }
 
   static String passport(
@@ -1864,9 +1942,13 @@ final class ManagePages {
   }
 
   private static String layout(String title, String body, String extra) {
+    return layout(title, body, extra, "en");
+  }
+
+  private static String layout(String title, String body, String extra, String lang) {
     return """
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang="%s">
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1884,7 +1966,7 @@ final class ManagePages {
         </body>
         </html>
         """
-        .formatted(esc(title), body, extra);
+        .formatted(esc(UiCatalog.lang(lang)), esc(title), body, extra);
   }
 
   private static String esc(String value) {
