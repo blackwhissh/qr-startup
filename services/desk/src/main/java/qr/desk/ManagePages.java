@@ -25,6 +25,7 @@ final class ManagePages {
               <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
               <button type="submit">Sign in</button>
             </form>
+            <p><a href="/manage/recover">Forgot password</a></p>
           </main>
         </div>
         """
@@ -832,6 +833,70 @@ final class ManagePages {
         </div>
         """
             .formatted(error(error), form));
+  }
+
+  static String recover(String csrf, String message) {
+    return layout(
+        "Reset password",
+        """
+        <div class="login-shell">
+          <main class="card">
+            <p class="kicker">Management</p>
+            <h1>Reset password</h1>
+            <p class="lede">%s</p>
+            <form method="post" action="/manage/recover">
+              <input type="hidden" name="csrf" value="%s">
+              <label>Email <input name="email" type="email" required></label>
+              <button type="submit">Send reset link</button>
+            </form>
+            <p><a href="/manage">Back to sign in</a></p>
+          </main>
+        </div>
+        """
+            .formatted(esc(message == null || message.isBlank() ? "Enter the email for this sign-in." : message), esc(csrf)));
+  }
+
+  static String reset(String csrf, String token, String error) {
+    boolean open = error == null || error.isBlank();
+    String form =
+        open
+            ? """
+            <form method="post" action="/manage/reset">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="token" value="%s">
+              <label>New password <input name="password" type="password" minlength="10" required></label>
+              <button type="submit">Save password</button>
+            </form>
+            """
+                .formatted(esc(csrf), esc(token == null ? "" : token))
+            : "<p><a href=\"/manage/recover\">Request a new link</a></p>";
+    return layout(
+        "Choose a password",
+        """
+        <div class="login-shell">
+          <main class="card">
+            <h1>Choose a password</h1>
+            %s
+            %s
+          </main>
+        </div>
+        """
+            .formatted(error(error), form));
+  }
+
+  static String verified(String message) {
+    return layout(
+        "Email",
+        """
+        <div class="login-shell">
+          <main class="card">
+            <h1>Email</h1>
+            <p class="lede">%s</p>
+            <p><a href="/manage">Sign in</a></p>
+          </main>
+        </div>
+        """
+            .formatted(esc(message)));
   }
 
   private static String signOut(String csrf) {

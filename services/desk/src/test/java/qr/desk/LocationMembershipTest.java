@@ -57,8 +57,8 @@ class LocationMembershipTest {
     if (accounts.findByEmail("staff@example.test").isEmpty()) {
       jdbc.update(
           """
-          insert into accounts (email, password_hash, role, company_slug, company_name, created_at)
-          values ('staff@example.test', ?, 'member', ?, 'Alpha Bistro', 1)
+          insert into accounts (email, password_hash, role, company_slug, company_name, created_at, session_version, email_verified)
+          values ('staff@example.test', ?, 'member', ?, 'Alpha Bistro', 1, 0, true)
           """,
           auth.hash("staff-password-1"),
           HOME);
