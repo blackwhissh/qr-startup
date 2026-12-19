@@ -167,6 +167,7 @@ Set values in your shell or a local env file that is **not** committed. Names on
 | `ANALYTICS_EVENT_RETENTION_DAYS` | analytics | Guest event retention (default **90**, QR-26 draft) |
 | `ANALYTICS_DEMO_RETENTION_DAYS` | analytics | Demo observation retention (default **30**, QR-26 draft) |
 | `KARTE_PUBLIC_CONTACT` | content | Public operator contact on `/contact` (falls back to `hello@karte.local`) |
+| `KARTE_PUBLIC_ORIGIN` | desk | Optional public origin printed on placement cards. Empty uses the desk request host |
 | `SPRING_DATASOURCE_URL` | each service | JDBC URL (H2 default if unset) |
 | `SPRING_DATASOURCE_USERNAME` | each service | DB user |
 | `SPRING_DATASOURCE_PASSWORD` | each service | DB password |
