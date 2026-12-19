@@ -58,7 +58,8 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.equals("/manage/recover")
         || path.equals("/manage/reset")
         || path.equals("/manage/verify")
-        || path.equals("/manage/receipt")) {
+        || path.equals("/manage/receipt")
+        || path.equals("/api/billing/webhook")) {
       return false;
     }
     if (path.equals("/manage") || path.startsWith("/manage/")) return true;

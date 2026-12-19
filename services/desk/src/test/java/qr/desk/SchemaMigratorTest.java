@@ -93,6 +93,39 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v10UpgradeKeepsThePlanAndAddsSubscriptionEvents() {
+    migrator.upgradeSchema();
+    jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
+    jdbc.update("delete from organization_plans");
+    jdbc.update(
+        """
+        insert into organization_plans (organization_id, plan, trial_ends_at, updated_at)
+        select id, 'pilot', null, 1 from organizations where slug = 'cafe'
+        """);
+    jdbc.update("update schema_meta set version = 10 where singleton = 1");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        "pilot",
+        jdbc.queryForObject(
+            "select plan from organization_plans p join organizations o on o.id = p.organization_id where o.slug = 'cafe'",
+            String.class));
+    assertEquals(
+        "active",
+        jdbc.queryForObject(
+            "select status from organization_plans p join organizations o on o.id = p.organization_id where o.slug = 'cafe'",
+            String.class));
+    jdbc.update(
+        """
+        insert into subscription_events (event_id, organization_id, kind, occurred_at, applied)
+        select 'evt_keep', id, 'checkout.completed', 2, true from organizations where slug = 'cafe'
+        """);
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from subscription_events", Integer.class));
+  }
+
+  @Test
   void v9UpgradeKeepsTheOrganizationAndAddsAPilotPlan() {
     migrator.upgradeSchema();
     jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");

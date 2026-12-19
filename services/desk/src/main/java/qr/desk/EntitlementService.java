@@ -42,10 +42,13 @@ public class EntitlementService {
 
   public boolean expired(String locationSlug) {
     Plan plan = planFor(locationSlug);
-    return plan != null
-        && "trial".equals(plan.name())
-        && plan.trialEndsAt() != null
-        && plan.trialEndsAt() <= Instant.now().toEpochMilli();
+    if (plan == null) return false;
+    long now = Instant.now().toEpochMilli();
+    if ("past_due".equals(plan.status()) || "cancelled".equals(plan.status())) {
+      return plan.graceUntil() == null || plan.graceUntil() <= now;
+    }
+    if ("active".equals(plan.status()) && !"trial".equals(plan.name())) return false;
+    return "trial".equals(plan.name()) && plan.trialEndsAt() != null && plan.trialEndsAt() <= now;
   }
 
   public Plan planFor(String locationSlug) {
@@ -160,14 +163,19 @@ public class EntitlementService {
   private Plan planRow(long organizationId) {
     List<Plan> rows =
         jdbc.query(
-            "select plan, trial_ends_at from organization_plans where organization_id = ?",
+            """
+            select plan, trial_ends_at, status, grace_until
+            from organization_plans where organization_id = ?
+            """,
             (rs, row) ->
                 new Plan(
                     rs.getString("plan"),
-                    rs.getObject("trial_ends_at") == null ? null : rs.getLong("trial_ends_at")),
+                    rs.getObject("trial_ends_at") == null ? null : rs.getLong("trial_ends_at"),
+                    rs.getString("status") == null ? "active" : rs.getString("status"),
+                    rs.getObject("grace_until") == null ? null : rs.getLong("grace_until")),
             organizationId);
     return rows.stream().findFirst().orElse(null);
   }
 
-  public record Plan(String name, Long trialEndsAt) {}
+  public record Plan(String name, Long trialEndsAt, String status, Long graceUntil) {}
 }

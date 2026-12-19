@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 10;
+  public static final int CURRENT_VERSION = 11;
 
   private final JdbcTemplate jdbc;
 
@@ -58,6 +58,8 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureCarryColumns();
       ensurePlanTable();
       backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
       return;
     }
 
@@ -163,7 +165,45 @@ public class SchemaMigrator implements ApplicationRunner {
       backfillPilotPlans();
       return;
     }
+    if (targetVersion == 11) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureSubscriptionColumns() {
+    jdbc.execute("alter table organization_plans add column if not exists status varchar(16) default 'active' not null");
+    jdbc.execute("alter table organization_plans add column if not exists billing_interval varchar(16)");
+    jdbc.execute("alter table organization_plans add column if not exists period_end bigint");
+    jdbc.execute("alter table organization_plans add column if not exists grace_until bigint");
+    jdbc.execute("alter table organization_plans add column if not exists last_event_at bigint");
+  }
+
+  private void ensureSubscriptionEvents() {
+    jdbc.execute(
+        """
+        create table if not exists subscription_events (
+          event_id varchar(80) primary key,
+          organization_id bigint not null,
+          kind varchar(40) not null,
+          occurred_at bigint not null,
+          applied boolean not null
+        )
+        """);
   }
 
   private void ensurePlanTable() {
