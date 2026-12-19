@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Datenschutz · Karte</title>
+    <link rel="stylesheet" href="/css/karte.css" />
+    <style>
+      body { margin: 0; background: #efe6dc; color: #1b1412; font-family: Outfit, "Segoe UI", sans-serif; }
+      main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+      a { color: #c81018; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="/business/">Karte</a></p>
+      <h1>Datenschutzhinweis (Pilot)</h1>
+      <p>
+        Dieser Hinweis gilt für den Gori-Pilot und folgt dem Entwurf in
+        <code>docs/pilot-qr-25.md</code>. Eine qualifizierte Prüfung steht noch aus.
+      </p>
+      <h2>Was wir speichern</h2>
+      <ul>
+        <li>Optionale Scan- und Klick-Ereignisse: Betrieb, Einstieg, grobes Gerät, Sprache, pseudonyme Besucher-ID.</li>
+        <li>Keine IP-Adresse, kein vollständiger User-Agent, kein Name im Ereignis-Schema.</li>
+        <li>Demo-Durchläufe liegen getrennt von Restaurant-Metriken.</li>
+        <li>Öffentliche Google-Bewertungen, wenn ein Standort verbunden ist.</li>
+        <li>Management-Konten: E-Mail und Passwort-Hash.</li>
+      </ul>
+      <h2>Wahl</h2>
+      <p>
+        Die Speisekarte bleibt nutzbar, wenn Sie optionales Tracking ablehnen. Die Wahl liegt in
+        <code>localStorage</code> unter <code>qr-tracking</code>.
+      </p>
+      <h2>Aufbewahrung</h2>
+      <p>Ereignisse: 90 Tage. Demo-Beobachtung: 30 Tage. Danach werden sie gelöscht.</p>
+      <h2>Betreiber</h2>
+      <p>Kontakt: <a href="/contact">/contact</a></p>
+      <p><a href="/privacy?lang=en">English</a></p>
+    </main>
+    <script>
+      if (new URLSearchParams(location.search).get("lang") === "en") {
+        document.documentElement.lang = "en";
+        document.title = "Privacy · Karte";
+        document.querySelector("main").innerHTML = `
+          <p><a href="/business/en/">Karte</a></p>
+          <h1>Privacy notice (pilot)</h1>
+          <p>This notice covers the Gori pilot and follows the draft in docs/pilot-qr-25.md. Qualified review is still pending.</p>
+          <h2>What we store</h2>
+          <ul>
+            <li>Optional scan and click events: venue, entry, coarse device, language, pseudonymous visitor id.</li>
+            <li>No IP address, full user-agent, or name in the event schema.</li>
+            <li>Demo walkthroughs stay separate from restaurant metrics.</li>
+            <li>Public Google reviews when a location is connected.</li>
+            <li>Management accounts: email and password hash.</li>
+          </ul>
+          <h2>Choice</h2>
+          <p>The menu stays usable if you decline optional tracking. The choice is stored in localStorage as qr-tracking.</p>
+          <h2>Retention</h2>
+          <p>Events: 90 days. Demo observation: 30 days. Older rows are deleted.</p>
+          <h2>Operator</h2>
+          <p>Contact: <a href="/contact">/contact</a></p>
+          <p><a href="/privacy">Deutsch</a></p>`;
+      }
+    </script>
+  </body>
+</html>

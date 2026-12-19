@@ -48,7 +48,10 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.equals("/manage/login")) return false;
     if (path.equals("/manage") || path.startsWith("/manage/")) return true;
     if (path.equals("/analytics") || path.startsWith("/desk")) return true;
-    if (path.equals("/api/companies") || path.startsWith("/api/analytics") || path.startsWith("/api/reviews")) {
+    if (path.equals("/api/companies")
+        || path.startsWith("/api/analytics")
+        || path.startsWith("/api/reviews")
+        || path.startsWith("/api/privacy")) {
       return true;
     }
     return false;
@@ -94,6 +97,7 @@ public class ManageFilter extends OncePerRequestFilter {
   private static boolean requiresExplicitScope(String path) {
     if (path.startsWith("/api/analytics")) return true;
     if (path.equals("/api/reviews") || path.startsWith("/api/reviews/")) return true;
+    if (path.startsWith("/api/privacy")) return true;
     return false;
   }
 
@@ -140,7 +144,10 @@ public class ManageFilter extends OncePerRequestFilter {
   private static boolean deskSurface(String path) {
     if (path.equals("/manage") || path.startsWith("/manage/")) return true;
     if (path.equals("/analytics") || path.startsWith("/desk")) return true;
-    if (path.equals("/api/companies") || path.startsWith("/api/analytics") || path.startsWith("/api/reviews")) {
+    if (path.equals("/api/companies")
+        || path.startsWith("/api/analytics")
+        || path.startsWith("/api/reviews")
+        || path.startsWith("/api/privacy")) {
       return true;
     }
     return false;

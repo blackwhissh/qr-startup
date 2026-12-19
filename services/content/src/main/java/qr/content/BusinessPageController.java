@@ -32,4 +32,14 @@ public class BusinessPageController {
   public String businessEnglish() {
     return "forward:/business/en/index.html";
   }
+
+  @GetMapping({"/privacy", "/privacy/"})
+  public String privacy() {
+    return "forward:/privacy.html";
+  }
+
+  @GetMapping({"/contact", "/contact/"})
+  public String contact() {
+    return "forward:/contact.html";
+  }
 }
