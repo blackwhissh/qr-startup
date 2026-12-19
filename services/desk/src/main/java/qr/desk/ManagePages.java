@@ -116,6 +116,7 @@ final class ManagePages {
             <div class="links">
               <a class="button" href="/manage/setup">Finish first publication</a>
               <a href="/manage/edit">Edit menu and hours</a>
+              <a href="/manage/team">Team</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
               <a href="/analytics?company=%s">Analytics</a>
@@ -743,6 +744,94 @@ final class ManagePages {
           .append("</option>");
     }
     return html.toString();
+  }
+
+  static String team(
+      String csrf,
+      String slug,
+      List<MembershipRepository.Member> members,
+      String inviteLink,
+      String error) {
+    StringBuilder rows = new StringBuilder();
+    for (MembershipRepository.Member member : members) {
+      rows.append("<li><b>")
+          .append(esc(member.email()))
+          .append("</b> · ")
+          .append(esc(member.role()))
+          .append(
+              "<form method=\"post\" action=\"/manage/team/remove\"><input type=\"hidden\" name=\"csrf\" value=\"")
+          .append(esc(csrf))
+          .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+          .append(esc(slug))
+          .append("\"><input type=\"hidden\" name=\"accountId\" value=\"")
+          .append(member.accountId())
+          .append("\"><button type=\"submit\">Remove</button></form></li>");
+    }
+    String link =
+        inviteLink == null || inviteLink.isBlank()
+            ? ""
+            : "<p class=\"lede\">Invitation link, shown once: <a href=\""
+                + esc(inviteLink)
+                + "\">"
+                + esc(inviteLink)
+                + "</a></p>";
+    return layout(
+        "Team",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Team</p>
+            <h1>People at this location</h1>
+            %s
+            %s
+            <ul>%s</ul>
+            <form method="post" action="/manage/team/invite">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Email <input name="email" type="email" required></label>
+              <label>Role
+                <select name="role">
+                  <option value="staff">Staff</option>
+                  <option value="manager">Manager</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </label>
+              <button type="submit">Create invitation</button>
+            </form>
+            <p><a href="/manage">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(error(error), link, rows, esc(csrf), esc(slug)));
+  }
+
+  static String invite(String csrf, String token, String error) {
+    boolean open = error == null || error.isBlank();
+    String form =
+        open
+            ? """
+            <form method="post" action="/manage/invite">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="token" value="%s">
+              <label>Password <input name="password" type="password" autocomplete="new-password" required minlength="10"></label>
+              <button type="submit">Accept invitation</button>
+            </form>
+            """
+                .formatted(esc(csrf), esc(token == null ? "" : token))
+            : "<p><a href=\"/manage\">Back to sign in</a></p>";
+    return layout(
+        "Join the team",
+        """
+        <div class="login-shell">
+          <main class="card">
+            <p class="kicker">Invitation</p>
+            <h1>Join this location</h1>
+            %s
+            %s
+          </main>
+        </div>
+        """
+            .formatted(error(error), form));
   }
 
   private static String signOut(String csrf) {

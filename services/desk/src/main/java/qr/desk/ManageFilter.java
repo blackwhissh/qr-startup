@@ -47,7 +47,7 @@ public class ManageFilter extends OncePerRequestFilter {
   }
 
   private static boolean protectedPath(String path) {
-    if (path.equals("/manage/login")) return false;
+    if (path.equals("/manage/login") || path.equals("/manage/invite")) return false;
     if (path.equals("/manage") || path.startsWith("/manage/")) return true;
     if (path.equals("/analytics") || path.startsWith("/desk")) return true;
     if (path.equals("/api/companies")
