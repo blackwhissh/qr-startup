@@ -968,7 +968,19 @@ final class ManagePages {
         body.append("<input type=\"hidden\" name=\"id\" value=\"").append(esc(row.id())).append("\">");
         body.append("<input type=\"hidden\" name=\"paused\" value=\"").append(row.paused() ? "false" : "true").append("\">");
         body.append("<button type=\"submit\">").append(row.paused() ? "Resume" : "Pause").append("</button>");
-        body.append("</form></li>");
+        body.append("</form>");
+        body.append("<form method=\"post\" action=\"/manage/placements/reassign\">");
+        body.append("<input type=\"hidden\" name=\"csrf\" value=\"").append(esc(csrf)).append("\">");
+        body.append("<input type=\"hidden\" name=\"slug\" value=\"").append(esc(company.slug())).append("\">");
+        body.append("<input type=\"hidden\" name=\"id\" value=\"").append(esc(row.id())).append("\">");
+        boolean bill = row.destination() != null && row.destination().contains("entry=review");
+        body.append("<label>Reassign card <select name=\"kind\">");
+        body.append("<option value=\"table\"").append(bill ? "" : " selected").append(">Table</option>");
+        body.append("<option value=\"bill\"").append(bill ? " selected" : "").append(">Bill</option>");
+        body.append("</select></label>");
+        body.append("<label>Campaign <input name=\"campaign\" required maxlength=\"40\" value=\"").append(esc(row.campaign())).append("\"></label>");
+        body.append("<label>Placement name <input name=\"label\" required maxlength=\"80\" value=\"").append(esc(row.label())).append("\"></label>");
+        body.append("<button type=\"submit\">Reassign</button></form></li>");
       }
       body.append("</ul>");
     }

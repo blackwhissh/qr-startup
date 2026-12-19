@@ -334,6 +334,37 @@ public class ManageController {
     }
   }
 
+  @PostMapping("/manage/placements/reassign")
+  public ResponseEntity<String> reassignPlacement(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String id,
+      @RequestParam(defaultValue = "") String kind,
+      @RequestParam(defaultValue = "") String campaign,
+      @RequestParam(defaultValue = "") String label) {
+    Company company;
+    try {
+      company = editable(request, slug);
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+    if (!auth.csrfOk(request)) {
+      return page(
+          ManagePages.placements(
+              auth.csrf(request), company, companies.placements(company.slug()), "The form expired. Try again.", ""));
+    }
+    try {
+      companies.reassignPlacement(company.slug(), id, kind, campaign, label);
+      return ResponseEntity.status(HttpStatus.SEE_OTHER)
+          .header("Location", "/manage/placements?slug=" + company.slug())
+          .build();
+    } catch (BusinessService.ManageException error) {
+      return page(
+          ManagePages.placements(
+              auth.csrf(request), company, companies.placements(company.slug()), error.getMessage(), ""));
+    }
+  }
+
   @GetMapping("/manage/prices")
   public ResponseEntity<String> prices(
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam(required = false) String saved) {

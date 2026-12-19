@@ -420,7 +420,7 @@ public class AnalyticsService {
                     CLOCK.format(Instant.ofEpochMilli(row.at()).atZone(zone)),
                     row.at(),
                     row.name(),
-                    labelFor("placement", row.placement()),
+                    "unknown".equals(row.placementState()) ? "Unknown" : labelFor("placement", row.placement()),
                     row.placement(),
                     "scan".equals(row.name()) ? "Scan" : labelFor("target", row.target()),
                     row.target(),

@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 2;
+  public static final int CURRENT_VERSION = 3;
 
   private static final Logger log = LoggerFactory.getLogger(SchemaMigrator.class);
 
@@ -64,6 +64,7 @@ public class SchemaMigrator implements ApplicationRunner {
     if (version != null && version == CURRENT_VERSION) {
       ensureCurrentEventsTable();
       ensurePlacementIdColumn();
+      ensureAttributionColumns();
       return;
     }
 
@@ -82,6 +83,12 @@ public class SchemaMigrator implements ApplicationRunner {
     if (targetVersion == 2) {
       ensureCurrentEventsTable();
       ensurePlacementIdColumn();
+      return;
+    }
+    if (targetVersion == 3) {
+      ensureCurrentEventsTable();
+      ensurePlacementIdColumn();
+      ensureAttributionColumns();
       return;
     }
     throw new IllegalStateException("No analytics upgrade path to version " + targetVersion);
@@ -207,10 +214,31 @@ public class SchemaMigrator implements ApplicationRunner {
           target varchar(40) not null,
           device varchar(16) not null,
           language varchar(8) not null,
-          placement_id varchar(32) not null default ''
+          placement_id varchar(32) not null default '',
+          placement_revision int not null default 0,
+          placement_label varchar(80) not null default '',
+          placement_campaign varchar(40) not null default '',
+          destination varchar(200) not null default '',
+          placement_state varchar(16) not null default 'legacy',
+          request_id varchar(64)
         )
         """);
     ensureEventsIndex();
+  }
+
+  private void ensureAttributionColumns() {
+    if (!tableExists("EVENTS") || !columnExists("EVENTS", "COMPANY_ID")) return;
+    addColumn("PLACEMENT_REVISION", "alter table events add column placement_revision int not null default 0");
+    addColumn("PLACEMENT_LABEL", "alter table events add column placement_label varchar(80) not null default ''");
+    addColumn("PLACEMENT_CAMPAIGN", "alter table events add column placement_campaign varchar(40) not null default ''");
+    addColumn("DESTINATION", "alter table events add column destination varchar(200) not null default ''");
+    addColumn("PLACEMENT_STATE", "alter table events add column placement_state varchar(16) not null default 'legacy'");
+    addColumn("REQUEST_ID", "alter table events add column request_id varchar(64)");
+    jdbc.execute("create unique index if not exists events_company_request on events (company_id, request_id)");
+  }
+
+  private void addColumn(String column, String sql) {
+    if (!columnExists("EVENTS", column)) jdbc.execute(sql);
   }
 
   private void ensurePlacementIdColumn() {

@@ -1215,6 +1215,7 @@ function recordEvent(brand, mode, lang, kind, target) {
       device: deviceKind(),
       visitor: visitorId(),
       placementId: placementId(),
+      requestId: crypto.randomUUID(),
     });
     const url = eventEndpoint();
     const blob = new Blob([payload], { type: "application/json" });
