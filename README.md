@@ -185,6 +185,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 | **Linden owner** | **Not seeded.** Linden is the demo brand in content/analytics only. There is no `cafe` owner row in desk unless you create one outside this repo’s seed path. |
 | **Owner (any new business)** | Operator creates a business under `/manage` → one-time owner email/password is shown on the created page. Do **not** create slug `cafe` (reserved for Linden). |
 
+**Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
+
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
 
 **Management scope (QR-21):** Owners may edit/export only their own `company`/`slug`. Missing, blank, duplicated, or foreign scope on `/api/analytics/**` and `/api/reviews` fails closed (HTTP 403). Anonymous callers get 401 on those APIs and a redirect to `/manage` for HTML routes. `/api/companies` returns only the signed-in owner’s row.
@@ -252,7 +254,7 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 5** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts); **desk is at version 3** (`create_requests`, location memberships); analytics remains at **1**.
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 5** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts); **desk is at version 4** (`create_requests`, location memberships, invitations); analytics remains at **1**.
 
 | Starting state | Behaviour |
 | --- | --- |

@@ -18,17 +18,21 @@ public class AccountRepository {
   }
 
   public Optional<Account> findByEmail(String email) {
-    return one("select id, email, password_hash, role, company_slug, company_name from accounts where email = ?", email);
+    return one(
+        "select id, email, password_hash, role, company_slug, company_name, session_version from accounts where email = ?",
+        email);
   }
 
   public Optional<Account> findById(long id) {
-    return one("select id, email, password_hash, role, company_slug, company_name from accounts where id = ?", id);
+    return one(
+        "select id, email, password_hash, role, company_slug, company_name, session_version from accounts where id = ?",
+        id);
   }
 
   public Optional<Account> findOwner(String slug) {
     return one(
         """
-        select id, email, password_hash, role, company_slug, company_name
+        select id, email, password_hash, role, company_slug, company_name, session_version
         from accounts
         where company_slug = ? and role = 'owner'
         """,
@@ -75,6 +79,23 @@ public class AccountRepository {
     jdbc.update("update accounts set password_hash = ? where id = ?", passwordHash, id);
   }
 
+  public void bumpSession(long id) {
+    jdbc.update("update accounts set session_version = session_version + 1 where id = ?", id);
+  }
+
+  public void insertMember(String email, String passwordHash, String slug, String name) {
+    jdbc.update(
+        """
+        insert into accounts (email, password_hash, role, company_slug, company_name, created_at, session_version)
+        values (?, ?, 'member', ?, ?, ?, 0)
+        """,
+        email,
+        passwordHash,
+        slug,
+        name,
+        System.currentTimeMillis());
+  }
+
   private Optional<Account> one(String sql, Object id) {
     List<Account> rows = jdbc.query(sql, (rs, row) -> map(rs), id);
     return rows.stream().findFirst();
@@ -88,6 +109,7 @@ public class AccountRepository {
         rs.getString("role"),
         null,
         rs.getString("company_slug"),
-        rs.getString("company_name"));
+        rs.getString("company_name"),
+        rs.getInt("session_version"));
   }
 }
