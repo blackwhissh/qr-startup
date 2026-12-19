@@ -46,6 +46,7 @@ public class ManageController {
   private final ChecklistStore checklists;
   private final EquipmentStore equipment;
   private final ContinuityStore continuity;
+  private final QueueStore queue;
   private final String publicOrigin;
 
   public ManageController(
@@ -70,6 +71,7 @@ public class ManageController {
       ChecklistStore checklists,
       EquipmentStore equipment,
       ContinuityStore continuity,
+      QueueStore queue,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -92,6 +94,7 @@ public class ManageController {
     this.checklists = checklists;
     this.equipment = equipment;
     this.continuity = continuity;
+    this.queue = queue;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -950,6 +953,73 @@ public class ManageController {
       Company company = viewable(request, slug);
       refreshInbox(company.slug());
       return page(ManagePages.radar(auth.csrf(request), company, radarAlerts(company.slug())));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/queue/{slug}")
+  public ResponseEntity<String> queueJoin(@PathVariable String slug) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    return page(ManagePages.queueJoin(slug));
+  }
+
+  @PostMapping("/queue/{slug}/join")
+  public ResponseEntity<String> queueJoinPost(@PathVariable String slug) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    QueueStore.Ticket ticket = queue.join(slug);
+    return ResponseEntity.status(303)
+        .header("Location", "/queue/" + slug + "/" + ticket.token())
+        .cacheControl(CacheControl.noStore())
+        .build();
+  }
+
+  @GetMapping("/queue/{slug}/{token}")
+  public ResponseEntity<String> queueGuest(@PathVariable String slug, @PathVariable String token) {
+    if (!slug.matches("[a-z0-9-]{2,40}") || !token.matches("[0-9a-f]{32}")) {
+      return ResponseEntity.status(404).build();
+    }
+    return page(ManagePages.queueGuest(slug, queue.view(slug, token)));
+  }
+
+  @PostMapping("/queue/{slug}/{token}/cancel")
+  public ResponseEntity<String> queueCancel(@PathVariable String slug, @PathVariable String token) {
+    if (!slug.matches("[a-z0-9-]{2,40}") || !token.matches("[0-9a-f]{32}")) {
+      return ResponseEntity.status(404).build();
+    }
+    queue.cancel(slug, token);
+    return ResponseEntity.status(303)
+        .header("Location", "/queue/" + slug + "/" + token)
+        .cacheControl(CacheControl.noStore())
+        .build();
+  }
+
+  @GetMapping("/manage/queue")
+  public ResponseEntity<String> queueStaff(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = continuitySlug(request, slug);
+      return page(ManagePages.queueStaff(auth.csrf(request), chosen, queue.waiting(chosen)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/queue/serve")
+  public ResponseEntity<String> queueServe(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String token) {
+    try {
+      String chosen = continuitySlug(request, slug);
+      if (auth.csrfOk(request)) queue.serve(chosen, token);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/queue?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
     } catch (ResponseStatusException error) {
       throw error;
     } catch (BusinessService.ManageException error) {

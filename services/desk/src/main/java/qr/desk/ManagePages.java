@@ -166,6 +166,7 @@ final class ManagePages {
               <a href="/manage/checklist?slug=%s">Checklist</a>
               <a href="/manage/equipment?slug=%s">Equipment</a>
               <a href="/manage/continuity?slug=%s">Continuity</a>
+              <a href="/manage/queue?slug=%s">Queue</a>
             </div>
           </section>
         </main>
@@ -193,7 +194,94 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String queueJoin(String slug) {
+    return layout(
+        "Queue",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Waiting queue</p>
+            <h1>Join the queue</h1>
+            <p class="lede">This token is anonymous. You will see only your own position.</p>
+            <form method="post" action="/queue/%s/join">
+              <button type="submit">Join</button>
+            </form>
+          </section>
+        </main>
+        """
+            .formatted(esc(slug)));
+  }
+
+  static String queueGuest(String slug, QueueStore.View view) {
+    String detail;
+    if (view == null) {
+      detail = "<p>This token is not in the queue.</p>";
+    } else if ("waiting".equals(view.state())) {
+      detail =
+          "<p>Your position is "
+              + view.position()
+              + ".</p><p>Estimated window: about "
+              + view.waitMinutes()
+              + " minutes.</p>"
+              + "<form method=\"post\" action=\"/queue/"
+              + esc(slug)
+              + "/"
+              + esc(view.token())
+              + "/cancel\"><button type=\"submit\">Cancel</button></form>";
+    } else {
+      String ending =
+          "served".equals(view.state())
+              ? "This token expired after service."
+              : "This token was cancelled.";
+      detail = "<p>" + ending + "</p>";
+    }
+    return layout(
+        "Queue",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Waiting queue</p>
+            <h1>Your place</h1>
+            %s
+          </section>
+        </main>
+        """
+            .formatted(detail));
+  }
+
+  static String queueStaff(String csrf, String slug, List<QueueStore.Ticket> waiting) {
+    StringBuilder rows = new StringBuilder();
+    for (QueueStore.Ticket ticket : waiting) {
+      rows.append("<li>")
+          .append(esc(ticket.token()))
+          .append("<form method=\"post\" action=\"/manage/queue/serve\"><input type=\"hidden\" name=\"csrf\" value=\"")
+          .append(esc(csrf))
+          .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+          .append(esc(slug))
+          .append("\"><input type=\"hidden\" name=\"token\" value=\"")
+          .append(esc(ticket.token()))
+          .append("\"><button type=\"submit\">Serve</button></form></li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No one is waiting.</li>");
+    return layout(
+        "Queue",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Waiting queue</p>
+            <h1>Serve the queue</h1>
+            <p class="lede">Serving a token expires it. Guests see only their own position.</p>
+            <p><a href="/queue/%s">Guest join page</a></p>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(esc(slug), rows, esc(slug)));
   }
 
   static String continuity(

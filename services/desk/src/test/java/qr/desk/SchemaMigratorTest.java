@@ -93,6 +93,17 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v20UpgradeAddsWaitingQueue() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 20 where singleton = 1");
+    jdbc.execute("drop table queue_tokens");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from queue_tokens", Integer.class));
+  }
+
+  @Test
   void v19UpgradeAddsContinuityTables() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 19 where singleton = 1");
