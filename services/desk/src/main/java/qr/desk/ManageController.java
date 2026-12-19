@@ -43,6 +43,7 @@ public class ManageController {
   private final LocationCompare compare;
   private final ReputationStore reputation;
   private final KnowledgeStore knowledge;
+  private final ChecklistStore checklists;
   private final String publicOrigin;
 
   public ManageController(
@@ -64,6 +65,7 @@ public class ManageController {
       LocationCompare compare,
       ReputationStore reputation,
       KnowledgeStore knowledge,
+      ChecklistStore checklists,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -83,6 +85,7 @@ public class ManageController {
     this.compare = compare;
     this.reputation = reputation;
     this.knowledge = knowledge;
+    this.checklists = checklists;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -941,6 +944,36 @@ public class ManageController {
       Company company = viewable(request, slug);
       refreshInbox(company.slug());
       return page(ManagePages.radar(auth.csrf(request), company, radarAlerts(company.slug())));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/manage/checklist")
+  public ResponseEntity<String> checklist(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      Company company = handoverFor(request, slug);
+      ChecklistStore.Checklist list = checklists.generate(company.slug(), company.timezone(), java.time.Instant.now());
+      return page(ManagePages.checklist(auth.csrf(request), company, list));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/checklist/done")
+  public ResponseEntity<String> checklistDone(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam long taskId) {
+    try {
+      Company company = handoverFor(request, slug);
+      if (auth.csrfOk(request)) checklists.complete(company.slug(), taskId);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/checklist?slug=" + company.slug())
+          .cacheControl(CacheControl.noStore())
+          .build();
     } catch (ResponseStatusException error) {
       throw error;
     } catch (BusinessService.ManageException error) {

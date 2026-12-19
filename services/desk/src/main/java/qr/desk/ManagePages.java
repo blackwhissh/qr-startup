@@ -163,6 +163,7 @@ final class ManagePages {
               <a href="/manage/google?slug=%s">Google</a>
               <a href="/manage/reputation?slug=%s">Reputation</a>
               <a href="/manage/knowledge?slug=%s">Knowledge</a>
+              <a href="/manage/checklist?slug=%s">Checklist</a>
             </div>
           </section>
         </main>
@@ -187,7 +188,47 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String checklist(String csrf, Company company, ChecklistStore.Checklist list) {
+    StringBuilder rows = new StringBuilder();
+    for (ChecklistStore.Task task : list.tasks()) {
+      rows.append("<li>")
+          .append(esc(task.label()))
+          .append(task.carried() ? " · carried over" : "")
+          .append(task.done() ? " · done" : "");
+      if (!task.done()) {
+        rows.append("<form method=\"post\" action=\"/manage/checklist/done\"><input type=\"hidden\" name=\"csrf\" value=\"")
+            .append(esc(csrf))
+            .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+            .append(esc(company.slug()))
+            .append("\"><input type=\"hidden\" name=\"taskId\" value=\"")
+            .append(task.id())
+            .append("\"><button type=\"submit\">Mark done</button></form>");
+      }
+      rows.append("</li>");
+    }
+    return layout(
+        "Checklist",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Shift checklist</p>
+            <h1>%s</h1>
+            <p class="lede">%s · %s. A retry keeps this same list. An unfinished task carries to the next shift once.</p>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(company.name()),
+                esc(list.localDate()),
+                esc(list.shift()),
+                rows,
+                esc(company.slug())));
   }
 
   static String knowledge(String csrf, String slug, List<KnowledgeStore.Card> cards, boolean editor, String error) {

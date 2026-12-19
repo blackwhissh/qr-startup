@@ -93,6 +93,18 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v17UpgradeAddsShiftChecklists() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 17 where singleton = 1");
+    jdbc.execute("drop table shift_tasks");
+    jdbc.execute("drop table shift_checklists");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from shift_checklists", Integer.class));
+  }
+
+  @Test
   void v16UpgradeAddsKnowledgeCards() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 16 where singleton = 1");
