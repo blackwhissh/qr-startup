@@ -1532,7 +1532,7 @@ final class ManagePages {
             <p class="kicker">Printed codes</p>
             <h1>QR placements</h1>
             <p class="lede">Each code belongs to this location. A table card opens the menu. A bill card opens the review page. Older cards that still use the brand address keep working.</p>
-            <p class="links"><a href="/manage/placements/print?slug=%s">Print cards for this location</a> · <a href="/manage/placements/report?slug=%s">Compare placement activity</a></p>
+            <p class="links"><a href="/manage/placements/print?slug=%s">Print cards for this location</a> · <a href="/manage/placements/report?slug=%s">Compare placement activity</a> · <a href="/manage/weekly?slug=%s">Weekly menu report</a></p>
             %s
             %s
             <form method="post" action="/manage/placements" autocomplete="off">
@@ -1553,6 +1553,7 @@ final class ManagePages {
                 esc(company.name()),
                 esc(company.slug()),
                 signOut(csrf),
+                esc(company.slug()),
                 esc(company.slug()),
                 esc(company.slug()),
                 error(error),
@@ -1613,6 +1614,70 @@ final class ManagePages {
     }
     body.append("</section></main>");
     return layout("QR placements", body.toString());
+  }
+
+  static String weekly(Company company, java.util.Map<String, Object> report, String error) {
+    StringBuilder items = new StringBuilder();
+    Object rawItems = report.get("itemOpens");
+    if (rawItems instanceof List<?> list) {
+      for (Object item : list) {
+        if (!(item instanceof java.util.Map<?, ?> row)) continue;
+        items.append("<li>")
+            .append(esc(String.valueOf(row.get("itemId"))))
+            .append(" · ")
+            .append(esc(String.valueOf(row.get("opens"))))
+            .append(" opens</li>");
+      }
+    }
+    if (items.isEmpty()) items.append("<li>No item opens this week.</li>");
+    StringBuilder codes = new StringBuilder();
+    Object rawCodes = report.get("placements");
+    if (rawCodes instanceof List<?> list) {
+      for (Object item : list) {
+        if (!(item instanceof java.util.Map<?, ?> row)) continue;
+        codes.append("<li>")
+            .append(esc(String.valueOf(row.get("label"))))
+            .append(" · ")
+            .append(esc(String.valueOf(row.get("placementId"))))
+            .append(" · ")
+            .append(esc(String.valueOf(row.get("opens"))))
+            .append(" opens · ")
+            .append(esc(String.valueOf(row.get("actions"))))
+            .append(" actions · ")
+            .append(esc(String.valueOf(row.get("health"))))
+            .append("</li>");
+      }
+    }
+    if (codes.isEmpty()) codes.append("<li>No placement codes.</li>");
+    String slug = company.slug();
+    return layout(
+        "Weekly menu report",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Weekly report</p>
+            <h1>Menu engagement</h1>
+            <p class="lede">%s to %s. Qualified actions: %s. A quiet code is marked inspect. Inactivity alone is not a fault.</p>
+            %s
+            <h2>Item opens</h2>
+            <ul>%s</ul>
+            <h2>Placement health</h2>
+            <ul>%s</ul>
+            <p class="links"><a href="/api/analytics/weekly/export?company=%s&amp;format=pdf">Download PDF</a> · <a href="/api/analytics/weekly/export?company=%s&amp;format=xlsx">Download spreadsheet</a></p>
+            <p><a href="/manage/placements?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(String.valueOf(report.getOrDefault("from", ""))),
+                esc(String.valueOf(report.getOrDefault("to", ""))),
+                esc(String.valueOf(report.getOrDefault("qualifiedActions", "0"))),
+                error == null || error.isBlank() ? "" : "<p class=\"error\">" + esc(error) + "</p>",
+                items,
+                codes,
+                esc(slug),
+                esc(slug),
+                esc(slug)));
   }
 
   static String placementReport(

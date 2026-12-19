@@ -1,5 +1,6 @@
 package qr.analytics;
 
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -11,6 +12,16 @@ public class PlacementLookup {
 
   public PlacementLookup(@Value("${content.base-url}") String baseUrl, @Value("${internal.token}") String token) {
     this.http = RestClient.builder().baseUrl(baseUrl).defaultHeader("X-Internal-Token", token).build();
+  }
+
+  public List<Placement> list(String slug) {
+    try {
+      Placement[] rows =
+          http.get().uri("/internal/placements/{slug}", slug).retrieve().body(Placement[].class);
+      return rows == null ? List.of() : List.of(rows);
+    } catch (RuntimeException error) {
+      return List.of();
+    }
   }
 
   public Snapshot find(String brand, String placementId) {

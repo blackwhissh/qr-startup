@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class EventController {
   private static final Pattern BRAND = Pattern.compile("[a-z0-9-]{1,40}");
   private static final Pattern TOKEN = Pattern.compile("[a-z0-9-]{0,40}");
+  private static final Pattern ITEM = Pattern.compile("item:[a-z0-9-]{1,32}");
   private static final Pattern LANG = Pattern.compile("[a-z]{0,2}");
   private static final Pattern VISITOR = Pattern.compile("[A-Za-z0-9-]{8,64}");
   private static final Pattern PLACEMENT = Pattern.compile("[a-z0-9]{0,32}");
@@ -69,7 +70,7 @@ public class EventController {
     if (!BRAND.matcher(brand).matches()) return null;
     if (!entry.equals("menu") && !entry.equals("review")) return null;
     if (!kind.equals("scan") && !kind.equals("click")) return null;
-    if (!TOKEN.matcher(target).matches()) return null;
+    if (!TOKEN.matcher(target).matches() && !(kind.equals("click") && ITEM.matcher(target).matches())) return null;
     if (!LANG.matcher(lang).matches()) return null;
     if (!device.equals("phone") && !device.equals("desk")) return null;
     if (!VISITOR.matcher(visitor).matches()) return null;

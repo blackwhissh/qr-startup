@@ -14,10 +14,28 @@ import org.springframework.web.bind.annotation.RestController;
 public class AnalyticsController {
   private final AnalyticsService analytics;
   private final AnalyticsExportService exports;
+  private final WeeklyReportService weekly;
 
-  public AnalyticsController(AnalyticsService analytics, AnalyticsExportService exports) {
+  public AnalyticsController(
+      AnalyticsService analytics, AnalyticsExportService exports, WeeklyReportService weekly) {
     this.analytics = analytics;
     this.exports = exports;
+    this.weekly = weekly;
+  }
+
+  @GetMapping("/api/analytics/weekly")
+  public ResponseEntity<?> weekly(@RequestParam String company) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(weekly.report(company));
+  }
+
+  @GetMapping("/api/analytics/weekly/export")
+  public ResponseEntity<byte[]> weeklyExport(
+      @RequestParam String company, @RequestParam(defaultValue = "pdf") String format) {
+    WeeklyReportService.File file = weekly.export(company, format);
+    return ResponseEntity.ok()
+        .header("Content-Disposition", "attachment; filename=\"" + file.filename() + "\"")
+        .contentType(org.springframework.http.MediaType.parseMediaType(file.mediaType()))
+        .body(file.bytes());
   }
 
   @GetMapping("/api/companies")

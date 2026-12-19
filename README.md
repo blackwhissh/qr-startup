@@ -243,6 +243,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Reputation radar (QR-65):** `/manage/reputation` shows one alert per new review, a limited-sample label when fewer than five reviews are present, and a private reply draft. See [`docs/pilot-qr-65.md`](docs/pilot-qr-65.md).
 
+**Weekly menu report (QR-66):** `/manage/weekly` shows item opens, qualified actions, and placement health for the last seven days, with PDF and spreadsheet export. A quiet code is marked inspect. See [`docs/pilot-qr-66.md`](docs/pilot-qr-66.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).

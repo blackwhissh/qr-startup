@@ -130,7 +130,8 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.startsWith("/api/account")
         || path.startsWith("/manage/account")
         || path.equals("/api/analytics/export")
-        || path.startsWith("/api/analytics/export")) {
+        || path.startsWith("/api/analytics/export")
+        || path.startsWith("/api/analytics/weekly/export")) {
       return AccessPolicy.Capability.EXPORT;
     }
     if (path.equals("/manage/placements/report")) {
