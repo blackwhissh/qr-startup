@@ -117,6 +117,9 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.startsWith("/manage/availability")) {
       return AccessPolicy.Capability.AVAILABILITY;
     }
+    if (path.startsWith("/manage/handover")) {
+      return AccessPolicy.Capability.HANDOVER;
+    }
     if (path.startsWith("/manage/edit")
         || path.startsWith("/manage/prices")
         || path.startsWith("/manage/setup")

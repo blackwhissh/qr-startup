@@ -93,6 +93,45 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v7UpgradeAddsHandoverNotesAndKeepsTheInboxRow() {
+    ensureMeta(7);
+    jdbc.execute(
+        """
+        create table assist_inbox (
+          request_id varchar(32) primary key,
+          location_slug varchar(40) not null,
+          placement_id varchar(16) not null,
+          kind varchar(16) not null,
+          assignee varchar(200),
+          acknowledged boolean not null default false,
+          notify_state varchar(16) not null,
+          notify_attempts int not null default 0,
+          created_at bigint not null,
+          due_at bigint default 0 not null,
+          escalated_at bigint,
+          resolved boolean default false not null,
+          receipt_hash varchar(64),
+          receipt_token varchar(64)
+        )
+        """);
+    jdbc.update(
+        """
+        insert into assist_inbox
+          (request_id, location_slug, placement_id, kind, assignee, acknowledged, notify_state, notify_attempts, created_at, due_at, receipt_token)
+        values ('reqkeep00000007', 'cafe', 'cccccccccccc', 'help', null, false, 'delivered', 1, 1000, 181000, 'abc')
+        """);
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertTrue(tableExists("HANDOVER_NOTES"));
+    assertEquals(
+        "help",
+        jdbc.queryForObject("select kind from assist_inbox where request_id = 'reqkeep00000007'", String.class));
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from assist_inbox", Integer.class));
+  }
+
+  @Test
   void v6InboxKeepsTheRequestAndGainsADeadline() {
     ensureMeta(6);
     jdbc.execute(

@@ -120,6 +120,7 @@ final class ManagePages {
               <a href="/manage/availability?slug=%s">Sold out</a>
               <a href="/manage/passport?slug=%s">Passport</a>
               <a href="/manage/assist?slug=%s">Requests</a>
+              <a href="/manage/handover?slug=%s">Handover</a>
               <a href="/manage/team">Team</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
@@ -132,6 +133,7 @@ final class ManagePages {
                 esc(account.companyName() == null ? "Management" : account.companyName()),
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -1287,6 +1289,100 @@ final class ManagePages {
                 rows,
                 retryForm);
     return layout("Inbox", body);
+  }
+
+  static String handover(
+      String csrf,
+      Company company,
+      List<HandoverStore.Note> notes,
+      List<InboxStore.Row> openRequests,
+      List<InboxStore.Row> knownRequests,
+      String error,
+      String draft) {
+    StringBuilder requestOptions = new StringBuilder("<option value=\"\">No linked request</option>");
+    if (openRequests != null) {
+      for (InboxStore.Row request : openRequests) {
+        requestOptions
+            .append("<option value=\"")
+            .append(esc(request.requestId()))
+            .append("\">")
+            .append(esc(request.kind()))
+            .append(" · ")
+            .append(esc(request.placementId()))
+            .append("</option>");
+      }
+    }
+    StringBuilder rows = new StringBuilder();
+    if (notes == null || notes.isEmpty()) {
+      rows.append("<li>No handover notes yet.</li>");
+    } else {
+      for (HandoverStore.Note note : notes) {
+        rows.append("<li><p>")
+            .append(esc(note.category()))
+            .append(" · ")
+            .append(esc(note.responsibility()))
+            .append("</p><p>")
+            .append(esc(note.body()))
+            .append("</p>");
+        if (note.requestId() != null && !note.requestId().isBlank()) {
+          rows.append("<p>Linked request ").append(esc(requestLabel(knownRequests, note.requestId()))).append("</p>");
+        }
+        rows.append("<p>").append(esc(note.authorEmail())).append("</p></li>");
+      }
+    }
+    String body =
+        """
+        <header class="bar">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>%s</nav>
+        </header>
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">This location only</p>
+            <h1>Handover</h1>
+            <p class="lede">Save a short note for the next shift. Category and responsibility are required.</p>
+            %s
+            <form method="post" action="/manage/handover">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Category
+                <select name="category" required>
+                  <option value="service">Service</option>
+                  <option value="stock">Stock</option>
+                  <option value="equipment">Equipment</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label>Responsible <input name="responsibility" maxlength="80" required></label>
+              <label>Note <input name="body" maxlength="280" value="%s" required></label>
+              <label>Open request <select name="requestId">%s</select></label>
+              <button type="submit">Save note</button>
+            </form>
+            <ul class="plain">%s</ul>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(company.name()),
+                signOut(csrf),
+                error(error),
+                esc(csrf),
+                esc(company.slug()),
+                esc(draft == null ? "" : draft),
+                requestOptions,
+                rows);
+    return layout("Handover", body);
+  }
+
+  private static String requestLabel(List<InboxStore.Row> requests, String requestId) {
+    if (requests != null) {
+      for (InboxStore.Row request : requests) {
+        if (requestId.equals(request.requestId())) {
+          return request.kind() + " · " + request.placementId();
+        }
+      }
+    }
+    return requestId;
   }
 
   static String receipt(InboxStore.Receipt receipt) {

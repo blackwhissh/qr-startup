@@ -32,6 +32,7 @@ public class ManageController {
   private final AccessPolicy access;
   private final AnalyticsClient analytics;
   private final InboxStore inbox;
+  private final HandoverStore handovers;
   private final String publicOrigin;
 
   public ManageController(
@@ -43,6 +44,7 @@ public class ManageController {
       AccessPolicy access,
       AnalyticsClient analytics,
       InboxStore inbox,
+      HandoverStore handovers,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -52,6 +54,7 @@ public class ManageController {
     this.access = access;
     this.analytics = analytics;
     this.inbox = inbox;
+    this.handovers = handovers;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -422,6 +425,83 @@ public class ManageController {
                 ResponseEntity.status(404)
                     .contentType(MediaType.TEXT_HTML)
                     .body(ManagePages.note("This receipt was not found.", "")));
+  }
+
+  @GetMapping("/manage/handover")
+  public ResponseEntity<String> handover(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      Company company = handoverFor(request, slug);
+      refreshInbox(company.slug());
+      return page(
+          ManagePages.handover(
+              auth.csrf(request),
+              company,
+              handovers.list(company.slug()),
+              openRequests(company.slug()),
+              inbox.list(company.slug()),
+              "",
+              ""));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/handover")
+  public ResponseEntity<String> saveHandover(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String category,
+      @RequestParam(defaultValue = "") String responsibility,
+      @RequestParam(defaultValue = "") String body,
+      @RequestParam(defaultValue = "") String requestId) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
+    }
+    try {
+      Company company = handoverFor(request, slug);
+      String chosen = category == null ? "" : category.trim().toLowerCase(java.util.Locale.ROOT);
+      String owner = responsibility == null ? "" : responsibility.trim();
+      String note = body == null ? "" : body.trim();
+      String linked = requestId == null ? "" : requestId.trim();
+      if (!HandoverStore.CATEGORIES.contains(chosen)) {
+        throw new BusinessService.ManageException("Choose service, stock, equipment, or other.");
+      }
+      if (owner.isEmpty() || owner.length() > 80) {
+        throw new BusinessService.ManageException("Name who is responsible, in 80 characters or fewer.");
+      }
+      if (note.isEmpty() || note.length() > 280) {
+        throw new BusinessService.ManageException("Write a short note, in 280 characters or fewer.");
+      }
+      if (!linked.isEmpty() && !openRequest(company.slug(), linked)) {
+        throw new BusinessService.ManageException("Link an open request from this location, or leave the link empty.");
+      }
+      Account account = auth.current(request);
+      handovers.add(company.slug(), chosen, owner, note, linked, account.email(), java.time.Instant.now());
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/handover?slug=" + company.slug())
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      try {
+        Company company = handoverFor(request, slug);
+        return page(
+            ManagePages.handover(
+                auth.csrf(request),
+                company,
+                handovers.list(company.slug()),
+                openRequests(company.slug()),
+                inbox.list(company.slug()),
+                error.getMessage(),
+                body));
+      } catch (RuntimeException ignored) {
+        return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+      }
+    }
   }
 
   @PostMapping("/manage/assist/retry")
@@ -886,6 +966,44 @@ public class ManageController {
     int port = request.getServerPort();
     if (port != 80 && port != 443) origin += ":" + port;
     return origin + "/q/" + id;
+  }
+
+  private Company handoverFor(HttpServletRequest request, String slug) {
+    Account account = auth.current(request);
+    if (account == null) throw new BusinessService.ManageException("Sign in required.");
+    String chosen = slug == null ? "" : slug.trim();
+    if (!account.operator()) {
+      String own = access.primarySlug(account);
+      if (own.isEmpty()) throw new BusinessService.ManageException("This sign-in is not attached to a business.");
+      if (!chosen.isEmpty() && !access.allows(account, chosen, AccessPolicy.Capability.HANDOVER)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+      chosen = chosen.isEmpty() ? own : chosen;
+      if (!access.allows(account, chosen, AccessPolicy.Capability.HANDOVER)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+    } else if (chosen.isEmpty()) {
+      throw new BusinessService.ManageException("Choose a business from the list.");
+    }
+    if (!chosen.matches("[a-z0-9-]{2,40}")) throw new BusinessService.ManageException("Unknown business.");
+    return companies.findBySlug(chosen).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
+  }
+
+  private void refreshInbox(String slug) {
+    try {
+      inbox.sync(slug, analytics.assistRequests(slug));
+      inbox.escalateOverdue(java.time.Instant.now());
+    } catch (BusinessService.ManageException ignored) {
+      // The note page still lists saved requests when the live list cannot refresh.
+    }
+  }
+
+  private List<InboxStore.Row> openRequests(String slug) {
+    return inbox.list(slug).stream().filter(row -> !row.resolved()).toList();
+  }
+
+  private boolean openRequest(String slug, String requestId) {
+    return openRequests(slug).stream().anyMatch(row -> requestId.equals(row.requestId()));
   }
 
   private Company availableFor(HttpServletRequest request, String slug) {
