@@ -343,7 +343,7 @@ function renderDishGroups(brand, ui) {
   if (!groups.length) return null;
   const section = el("section", "dish-groups");
   section.id = "menu-dishes";
-  const title = ui.menuTitle || ui.menus || (ui.lang === "en" ? "Menu" : "Speisekarte");
+  const title = ui.menuTitle || ui.menus || (ui.lang === "en" ? "Menu" : ui.lang === "ka" ? "მენიუ" : "Speisekarte");
   section.append(el("h2", "section-label", title));
   groups.forEach((group) => {
     section.append(el("h3", "", group.title || ""));
@@ -360,7 +360,7 @@ function renderDishGroups(brand, ui) {
       row.append(copy);
       if (item.available === false) {
         row.classList.add("sold-out");
-        copy.append(el("small", "sold-out-label", ui.lang === "en" ? "Sold out" : "Ausverkauft"));
+        copy.append(el("small", "sold-out-label", ui.lang === "en" ? "Sold out" : ui.lang === "ka" ? "ამოწურულია" : "Ausverkauft"));
       }
       if (item.price) row.append(el("b", "", item.price));
       section.append(row);
@@ -1053,7 +1053,7 @@ function renderDiningMenu(brand, ui) {
       if (passport) text.append(el("small", "passport", passport));
       if (item.available === false) {
         row.classList.add("sold-out");
-        text.append(el("small", "sold-out-label", ui.lang === "en" ? "Sold out" : "Ausverkauft"));
+        text.append(el("small", "sold-out-label", ui.lang === "en" ? "Sold out" : ui.lang === "ka" ? "ამოწურულია" : "Ausverkauft"));
       }
       row.append(text);
       if (item.price) row.append(el("b", "", item.price));

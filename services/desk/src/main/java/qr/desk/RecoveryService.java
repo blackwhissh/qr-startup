@@ -29,12 +29,30 @@ public class RecoveryService {
   }
 
   public String requestReset(String email) {
-    issue(email, "reset", "Reset your Karte password", "/manage/reset?token=");
+    return requestReset(email, "en");
+  }
+
+  public String requestReset(String email, String lang) {
+    String chosen = UiCatalog.lang(lang);
+    issue(
+        email,
+        "reset",
+        UiCatalog.text(chosen, "mail.reset.subject"),
+        UiCatalog.text(chosen, "mail.reset.body") + "/manage/reset?token=");
     return GENERIC;
   }
 
   public String requestVerify(String email) {
-    issue(email, "verify", "Verify your Karte email", "/manage/verify?token=");
+    return requestVerify(email, "en");
+  }
+
+  public String requestVerify(String email, String lang) {
+    String chosen = UiCatalog.lang(lang);
+    issue(
+        email,
+        "verify",
+        UiCatalog.text(chosen, "mail.verify.subject"),
+        UiCatalog.text(chosen, "mail.verify.body") + "/manage/verify?lang=" + chosen + "&token=");
     return GENERIC;
   }
 

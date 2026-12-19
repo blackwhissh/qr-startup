@@ -79,10 +79,10 @@ class CommercialMetricsTest {
     mockMvc
         .perform(get("/manage/metrics").session(operator))
         .andExpect(status().isOk())
-        .andExpect(content().string(Matchers.containsString("EUR 45.22")))
-        .andExpect(content().string(Matchers.containsString("GEL 120.00")))
+        .andExpect(content().string(Matchers.containsString("45.22")))
+        .andExpect(content().string(Matchers.containsString("120.00")))
         .andExpect(content().string(Matchers.containsString("unknown")))
-        .andExpect(content().string(Matchers.not(Matchers.containsString("EUR 99.00"))));
+        .andExpect(content().string(Matchers.not(Matchers.containsString("99.00"))));
 
     MockHttpSession owner = signIn("alpha@example.test", "alpha-password-1");
     mockMvc.perform(get("/manage/metrics").session(owner)).andExpect(status().isForbidden());

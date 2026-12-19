@@ -89,7 +89,7 @@ function applyScheduledMenu() {
       if (item.available === false) {
         const sold = document.createElement("small");
         sold.className = "sold-out-label";
-        sold.textContent = lang === "en" ? "Sold out" : "Ausverkauft";
+        sold.textContent = lang === "en" ? "Sold out" : lang === "ka" ? "ამოწურულია" : "Ausverkauft";
         copy.append(sold);
       }
       row.append(copy);

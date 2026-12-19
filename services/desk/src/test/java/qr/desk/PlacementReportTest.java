@@ -109,7 +109,7 @@ class PlacementReportTest {
             .andExpect(status().isOk())
             .andReturn();
     String html = page.getResponse().getContentAsString();
-    assertThat(html).contains("No rate");
+    assertThat(html).contains("Keine Rate");
     assertThat(html).contains("An action is not a purchase or a posted review.");
     assertThat(html).contains("<th>Opens</th>");
     assertThat(html).contains("<th>Actions</th>");
