@@ -339,7 +339,8 @@ function writePage(source, incoming, lang, langs) {
   <meta property="og:locale" content="${lang === "de" ? "de_DE" : lang === "ka" ? "ka_GE" : "en_GB"}" />
   ${absolute ? `<meta property="og:url" content="${esc(absolute)}" />` : ""}
   <link rel="stylesheet" href="/css/place.css?v=6" />
-  <script defer src="/js/place.js"></script>
+  <script src="/js/menu-schedule.js?v=1"></script>
+  <script defer src="/js/place.js?v=2"></script>
   <script type="application/ld+json">${jsonLd(businessGraph(brand, name, description, absolute, questions))}</script>
 </head>
 <body data-type="${type}" style="${vars(colors)}">
@@ -389,6 +390,12 @@ function writePage(source, incoming, lang, langs) {
     </p>
     </div>
   </main>
+  ${source.menuSchedule ? `<script type="application/json" id="menu-schedule">${jsonLd({
+    timezone: source.timezone || resolveMarket(source).timezone,
+    allowTimePreview: Boolean(source.allowTimePreview),
+    menuGroups: source.menuGroups || [],
+    menuSchedule: source.menuSchedule,
+  })}</script>` : ""}
 </body>
 </html>
 `;
