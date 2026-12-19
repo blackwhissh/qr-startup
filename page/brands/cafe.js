@@ -6,6 +6,7 @@
 
 window.BRAND = {
   id: "cafe",
+  market: "DE",
   layout: "dining",
   name: "Linden",
   wordmark: "Linden",
