@@ -26,6 +26,7 @@ final class ManagePages {
               <button type="submit">Sign in</button>
             </form>
             <p><a href="/manage/recover">Forgot password</a></p>
+            <p><a href="/manage/signup">Create an account</a></p>
           </main>
         </div>
         """
@@ -1032,6 +1033,117 @@ final class ManagePages {
         </div>
         """
             .formatted(error(error), form));
+  }
+
+  static String signup(String csrf, String message) {
+    return layout(
+        "Create an account",
+        """
+        <div class="login-shell">
+          <main class="card">
+            <h1>Create an account</h1>
+            <p class="lede">Verify the email before the business steps. The saved steps stay private to this account.</p>
+            %s
+            <form method="post" action="/manage/signup">
+              <input type="hidden" name="csrf" value="%s">
+              <label>Email <input name="email" type="email" required></label>
+              <label>Password <input name="password" type="password" minlength="10" required></label>
+              <button type="submit">Send verification</button>
+            </form>
+            <p><a href="/manage">Sign in</a></p>
+          </main>
+        </div>
+        """
+            .formatted(message == null || message.isBlank() ? "" : "<p class=\"error\">" + esc(message) + "</p>", esc(csrf)));
+  }
+
+  static String onboarding(String csrf, OnboardingStore.Progress progress, String error) {
+    String step = progress == null ? "type" : progress.step();
+    String fields =
+        switch (step) {
+          case "profile" ->
+              """
+              <label>Business name <input name="businessName" value="%s" required></label>
+              <label>City <input name="city" value="%s" required></label>
+              <label>Street <input name="street" value="%s"></label>
+              <label>Phone <input name="phone" value="%s"></label>
+              <label>What guests should know <input name="description" value="%s" required></label>
+              """
+                  .formatted(
+                      esc(nz(progress.businessName())),
+                      esc(nz(progress.city())),
+                      esc(nz(progress.street())),
+                      esc(nz(progress.phone())),
+                      esc(nz(progress.description())));
+          case "menu" ->
+              "<label>Menu note <input name=\"menuNote\" value=\"" + esc(nz(progress.menuNote())) + "\" required></label>";
+          case "hours" ->
+              "<label>Hours note <input name=\"hoursNote\" value=\"" + esc(nz(progress.hoursNote())) + "\" required></label>";
+          case "trial" -> "<p>Start the trial for this business. A second submit keeps the same organization.</p>";
+          case "done" ->
+              "<p>Onboarding is finished for " + esc(nz(progress.organizationSlug())) + ".</p>";
+          default -> typeOptions(progress == null ? "" : progress.businessType());
+        };
+    String form =
+        "done".equals(step)
+            ? fields + "<p class=\"links\"><a href=\"/manage\">Open the desk</a></p>"
+            : """
+              <form method="post" action="/manage/onboarding">
+                <input type="hidden" name="csrf" value="%s">
+                %s
+                <button type="submit">Save and continue</button>
+              </form>
+              """
+                  .formatted(esc(csrf), fields);
+    return layout(
+        "Onboarding",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Private setup</p>
+            <h1>Onboarding</h1>
+            <p class="lede">Step: %s. Only this signed-in account can resume these steps.</p>
+            %s
+            %s
+            <form method="post" action="/manage/logout">
+              <input type="hidden" name="csrf" value="%s">
+              <button type="submit" class="text">Sign out</button>
+            </form>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(step),
+                error == null || error.isBlank() ? "" : "<p class=\"error\">" + esc(error) + "</p>",
+                form,
+                esc(csrf)));
+  }
+
+  private static String typeOptions(String selected) {
+    String current = selected == null ? "" : selected;
+    StringBuilder options = new StringBuilder("<label>Business type <select name=\"businessType\">");
+    for (String[] option :
+        new String[][] {
+          {"cafe", "Cafe"},
+          {"restaurant", "Restaurant"},
+          {"bar", "Bar"},
+          {"barbershop", "Barbershop"},
+          {"other", "Other"}
+        }) {
+      options
+          .append("<option value=\"")
+          .append(option[0])
+          .append("\"")
+          .append(option[0].equals(current) ? " selected" : "")
+          .append(">")
+          .append(option[1])
+          .append("</option>");
+    }
+    return options.append("</select></label>").toString();
+  }
+
+  private static String nz(String value) {
+    return value == null ? "" : value;
   }
 
   static String verified(String message) {

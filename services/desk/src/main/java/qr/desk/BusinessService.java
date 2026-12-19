@@ -163,6 +163,61 @@ public class BusinessService {
     entitlements.startTrialIfMissing(slug);
   }
 
+  public Result finishSignup(Account account, Draft raw, String requestKey) {
+    if (account == null || !accounts.verified(account.id())) {
+      throw new ManageException("Verify the email before finishing signup.");
+    }
+    String email = email(account.email());
+    Draft draft =
+        new Draft(
+            raw.name(),
+            raw.kindId(),
+            raw.city(),
+            raw.street(),
+            raw.phone(),
+            raw.description(),
+            email,
+            normalizeRequestKey(requestKey));
+    if ("cafe".equals(slugify(draft.name()))) {
+      throw new ManageException("The cafe slug is reserved for the Linden demo. Choose another name.");
+    }
+    if (Kind.find(draft.kindId()) == null) {
+      throw new ManageException("Choose a business type.");
+    }
+    CreateRequestRepository.CreateRequest prior = createRequests.find(draft.requestKey()).orElse(null);
+    if (prior != null && prior.complete() && prior.hasContent()) {
+      accounts.attachCompany(account.id(), prior.slug(), prior.companyName());
+      entitlements.startTrialIfMissing(prior.slug());
+      return new Result(prior.slug(), prior.companyName(), email, "", prior.warning() == null ? "" : prior.warning());
+    }
+    if (prior == null) {
+      try {
+        createRequests.start(draft.requestKey(), email);
+      } catch (DataIntegrityViolationException error) {
+        prior = createRequests.find(draft.requestKey()).orElse(null);
+        if (prior == null) throw new ManageException("The business could not be saved.");
+      }
+    }
+    CatalogClient.Created created = ensureContent(draft, createRequests.find(draft.requestKey()).orElse(null));
+    createRequests.rememberContent(
+        draft.requestKey(), created.slug(), created.name(), created.warning() == null ? "" : created.warning());
+    try {
+      analytics.register(created.slug(), created.name(), created.category(), created.timezone(), created.locale());
+      accounts.attachCompany(account.id(), created.slug(), created.name());
+      entitlements.startTrialIfMissing(created.slug());
+      createRequests.markComplete(draft.requestKey());
+    } catch (RuntimeException error) {
+      if (error instanceof ManageException manage) throw manage;
+      throw new ManageException("The business could not be saved.");
+    }
+    return new Result(
+        created.slug(),
+        created.name(),
+        email,
+        "",
+        created.warning() == null ? "" : created.warning());
+  }
+
   public Result resetPassword(String slug) {
     if (slug == null || !slug.matches("[a-z0-9-]{2,40}")) throw new ManageException("Unknown business.");
     Company company = catalog.findBySlug(slug).orElseThrow(() -> new ManageException("Unknown business."));

@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 13;
+  public static final int CURRENT_VERSION = 14;
 
   private final JdbcTemplate jdbc;
 
@@ -62,6 +62,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureSubscriptionEvents();
       ensureInvoiceTable();
       ensureInvoiceInterval();
+      ensureOnboardingTable();
       return;
     }
 
@@ -221,7 +222,48 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureInvoiceInterval();
       return;
     }
+    if (targetVersion == 14) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      ensureInvoiceTable();
+      ensureInvoiceInterval();
+      ensureOnboardingTable();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureOnboardingTable() {
+    jdbc.execute(
+        """
+        create table if not exists onboarding_progress (
+          account_id bigint primary key,
+          step varchar(16) not null,
+          business_type varchar(40),
+          business_name varchar(120),
+          city varchar(80),
+          street varchar(120),
+          phone varchar(40),
+          description varchar(280),
+          menu_note varchar(280),
+          hours_note varchar(280),
+          request_key varchar(64) not null,
+          organization_slug varchar(40),
+          updated_at bigint not null
+        )
+        """);
   }
 
   private void ensureInvoiceInterval() {
