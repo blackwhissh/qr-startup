@@ -114,7 +114,8 @@ final class ManagePages {
             <h1>%s</h1>
             <p class="lede">You can change the menu, hours, and the text guests read. This sign-in opens only this business.</p>
             <div class="links">
-              <a class="button" href="/manage/edit">Edit menu and hours</a>
+              <a class="button" href="/manage/setup">Finish first publication</a>
+              <a href="/manage/edit">Edit menu and hours</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
               <a href="/analytics?company=%s">Analytics</a>
@@ -152,6 +153,7 @@ final class ManagePages {
               <div><dt>Password</dt><dd><input readonly value="%s"></dd></div>
             </dl>
             <div class="links">
+              <a class="button" href="/manage/setup?slug=%s">Finish first publication</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
               <a href="/manage">Back</a>
@@ -167,6 +169,7 @@ final class ManagePages {
                 esc(signIn),
                 esc(result.email()),
                 esc(result.password()),
+                esc(result.slug()),
                 esc(result.slug()),
                 esc(result.slug())));
   }
@@ -518,6 +521,89 @@ final class ManagePages {
           </div>
         </template>
         """;
+  }
+
+  static String setup(
+      String csrf, Company company, BrandProfile profile, String error, boolean saved, String warning) {
+    StringBuilder body = new StringBuilder();
+    body.append("""
+        <header class="bar wide">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>
+            <a href="/manage/edit?slug=%s">Full edit</a>
+            %s
+          </nav>
+        </header>
+        <main class="wrap wide">
+          <section class="card">
+            <p class="kicker">First publication</p>
+            <h1>Set up %s</h1>
+            <p class="lede">Walk through contacts, hours, currency, and the menu, then publish. No files need to be edited. Contact links must start with https://.</p>
+            %s
+            %s
+            %s
+            <ol class="setup-steps">
+              <li>Business type: %s</li>
+              <li>Contacts and links</li>
+              <li>Opening hours</li>
+              <li>Currency: Euro (€)</li>
+              <li>Menu</li>
+              <li>Printable test scan</li>
+            </ol>
+            <form class="editor" method="post" action="/manage/setup" autocomplete="off">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <input type="hidden" name="revision" value="%s">
+              <input type="hidden" name="name" value="%s">
+              <input type="hidden" name="description" value="%s">
+              <input type="hidden" name="about" value="%s">
+              <input type="hidden" name="street" value="%s">
+              <input type="hidden" name="postalCode" value="%s">
+              <input type="hidden" name="city" value="%s">
+              <input type="hidden" name="place" value="%s">
+              <label>Phone <input name="phone" type="tel" required maxlength="24" value="%s"></label>
+              <label>Currency
+                <select name="currency" required>
+                  <option value="EUR" selected>Euro (€)</option>
+                </select>
+              </label>
+        """
+        .formatted(
+            esc(company.name()),
+            esc(company.slug()),
+            signOut(csrf),
+            esc(company.name()),
+            saved && (warning == null || warning.isBlank())
+                ? "<p class=\"ok\">Published. Scan the printed card, then open the guest card.</p>"
+                : "",
+            warning == null || warning.isBlank() ? "" : error(warning),
+            error(error),
+            esc(company.category()),
+            esc(csrf),
+            esc(company.slug()),
+            profile.revision() == null ? "" : Long.toString(profile.revision()),
+            esc(profile.name()),
+            esc(profile.description()),
+            esc(profile.about()),
+            esc(profile.street()),
+            esc(profile.postalCode()),
+            esc(profile.city()),
+            esc(profile.place()),
+            esc(profile.phone())));
+    body.append(hoursBlock(profile));
+    body.append(groupsBlock(profile));
+    body.append(menusBlock(profile));
+    body.append(linksBlock(profile));
+    body.append("<div class=\"links\"><button type=\"submit\">Publish first menu</button></div></form>");
+    body.append("<h2>Printable test scan</h2>");
+    body.append("<p class=\"hint\">Print the cards, scan the table QR, and check that the menu and prices match.</p>");
+    body.append("<div class=\"links\">");
+    body.append("<a href=\"/places/").append(esc(company.slug())).append("/\">Public page</a>");
+    body.append("<a href=\"/?brand=").append(esc(company.slug())).append("&amp;entry=menu\">Guest card</a>");
+    body.append("<a href=\"/?brand=").append(esc(company.slug())).append("&amp;print=cards\">Printable cards</a>");
+    body.append("</div></section></main>");
+    return layout(
+        "Set up " + company.name(), body.toString(), "<script src=\"/manage-edit.js?v=2\"></script>");
   }
 
   static String prices(

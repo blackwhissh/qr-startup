@@ -47,6 +47,10 @@ public class BrandPublisher {
     return publishDir.resolve("live").resolve("places");
   }
 
+  public Path liveBrandsRoot() {
+    return publishDir.resolve("live").resolve("brands");
+  }
+
   public Path seedBrandFile(String slug) {
     return pageDir.resolve("brands").resolve(slug + ".js");
   }
@@ -139,8 +143,25 @@ public class BrandPublisher {
 
   public void removeLive(String slug) {
     Path place = livePlacesRoot().resolve(slug).normalize();
-    if (!place.startsWith(livePlacesRoot())) return;
-    deleteTree(place);
+    if (place.startsWith(livePlacesRoot())) deleteTree(place);
+    Path brand = liveBrandsRoot().resolve(slug + ".js").normalize();
+    if (brand.startsWith(liveBrandsRoot())) delete(brand);
+  }
+
+  /** Guest card and print read brands/{slug}.js. Keep that file beside the live place HTML. */
+  public void writeLiveBrand(String slug, String documentJson) throws IOException {
+    if (!safeSlug(slug)) throw new IOException("Unknown business");
+    Path root = liveBrandsRoot();
+    Files.createDirectories(root);
+    Path target = root.resolve(slug + ".js").normalize();
+    if (!target.startsWith(root)) throw new IOException("Live brand path escaped publish dir");
+    Path temporary = root.resolve(slug + ".js.tmp");
+    Files.writeString(temporary, brandSource(documentJson), StandardCharsets.UTF_8);
+    try {
+      Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    } catch (IOException error) {
+      Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+    }
   }
 
   public void delete(Path file) {
@@ -200,6 +221,7 @@ public class BrandPublisher {
         return failure;
       }
       switchLive(slug, places.resolve(slug));
+      writeLiveBrand(slug, documentJson);
       return "";
     } catch (InterruptedException error) {
       Thread.currentThread().interrupt();
@@ -387,9 +409,14 @@ public class BrandPublisher {
                   }
             """
                 .formatted(js(phone), js("tel:" + tel));
+    String layout =
+        "cafe".equals(kind.id()) || "restaurant".equals(kind.id()) || "bar".equals(kind.id())
+            ? "dining"
+            : "";
     return """
         window.BRAND = {
           id: %s,
+          layout: %s,
           name: %s,
           kicker: %s,
           wordmark: %s,
@@ -451,6 +478,7 @@ public class BrandPublisher {
         """
         .formatted(
             js(slug),
+            js(layout),
             js(draft.name()),
             js(kind.kicker()),
             js(draft.name()),

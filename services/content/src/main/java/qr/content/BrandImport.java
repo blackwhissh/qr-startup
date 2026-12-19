@@ -33,6 +33,23 @@ public class BrandImport implements ApplicationRunner {
   @Override
   public void run(ApplicationArguments args) {
     importMissing();
+    refreshLiveBrands();
+  }
+
+  /** Guest cards load brands/{slug}.js from the publish tree after SQL became the source of truth. */
+  public void refreshLiveBrands() {
+    for (Company company : companies.list()) {
+      documents
+          .findBySlug(company.slug())
+          .ifPresent(
+              document -> {
+                try {
+                  publisher.writeLiveBrand(document.slug(), document.documentJson());
+                } catch (Exception error) {
+                  log.warn("Could not refresh guest brand file for {}", company.slug(), error);
+                }
+              });
+    }
   }
 
   public List<String> importMissing() {
