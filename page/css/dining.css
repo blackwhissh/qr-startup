@@ -228,7 +228,8 @@ body.is-dining {
   line-height: 1.08;
 }
 
-.story .cta + h2 {
+.story .cta + h2,
+.story .cta + #tracking-banner + h2 {
   margin-top: 32px;
 }
 

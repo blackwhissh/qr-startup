@@ -527,7 +527,7 @@ th button { border: 0; background: transparent; padding: 0; color: inherit; font
     border-bottom: 1px solid color-mix(in srgb, var(--side-ink) 10%, transparent);
   }
   .mark { padding-bottom: 10px; }
-  nav { display: flex; gap: 6px; overflow-x: auto; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; overflow-x: visible; }
   .nav-label { display: none; }
   nav button { width: auto; white-space: nowrap; }
   nav button[aria-current="page"]::before { display: none; }

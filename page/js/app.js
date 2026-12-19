@@ -1185,7 +1185,11 @@ function mountPrivacyChrome(lang) {
     banner.remove();
   });
   banner.append(text, allow, deny);
-  document.body.appendChild(banner);
+  const sheet = document.querySelector("#app");
+  const actions = sheet && sheet.querySelector(".cta, .stack");
+  if (actions) actions.insertAdjacentElement("afterend", banner);
+  else if (sheet) sheet.append(banner);
+  else document.body.append(banner);
 }
 
 function watchPage(brand, mode, lang) {
