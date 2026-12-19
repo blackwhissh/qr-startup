@@ -1194,6 +1194,18 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/weekly")
+  public ResponseEntity<String> weeklyReport(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      Company company = viewable(request, slug);
+      return page(ManagePages.weekly(company, analytics.weekly(company.slug()), ""));
+    } catch (BusinessService.ManageException error) {
+      Company company = viewable(request, slug);
+      return page(ManagePages.weekly(company, java.util.Map.of(), error.getMessage()));
+    }
+  }
+
   @GetMapping("/manage/placements/report")
   public ResponseEntity<String> placementReport(
       HttpServletRequest request,

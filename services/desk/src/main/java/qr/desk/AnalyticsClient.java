@@ -98,6 +98,17 @@ public class AnalyticsClient {
     }
   }
 
+  public Map<String, Object> weekly(String slug) {
+    try {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> body =
+          http.get().uri("/api/analytics/weekly?company={c}", slug).retrieve().body(Map.class);
+      return body == null ? Map.of() : body;
+    } catch (RuntimeException error) {
+      throw new BusinessService.ManageException("The weekly report could not be loaded.");
+    }
+  }
+
   public Map<String, Object> privacyExport(String slug) {
     @SuppressWarnings("unchecked")
     Map<String, Object> body =
