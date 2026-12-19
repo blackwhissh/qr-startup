@@ -66,6 +66,23 @@ public class InternalContentController {
     return new Warning(profiles.saveDraft(slug, profile, editor));
   }
 
+  @GetMapping("/internal/profiles/{slug}/menu")
+  public java.util.List<ProfileStore.MenuItem> liveMenu(@PathVariable String slug) {
+    return profiles.liveMenu(slug);
+  }
+
+  @PostMapping("/internal/profiles/{slug}/availability")
+  public Warning availability(
+      @PathVariable String slug,
+      @RequestBody AvailabilityRequest body,
+      @RequestHeader(value = "X-Editor", required = false) String editor) {
+    String itemId = body == null ? "" : body.itemId();
+    boolean available = body != null && Boolean.TRUE.equals(body.available());
+    return new Warning(profiles.setAvailability(slug, itemId, available, editor));
+  }
+
+  public record AvailabilityRequest(String itemId, Boolean available) {}
+
   @GetMapping("/internal/profiles/{slug}/draft")
   public DraftStatus draft(@PathVariable String slug) {
     return new DraftStatus(profiles.hasDraft(slug));

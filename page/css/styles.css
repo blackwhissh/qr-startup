@@ -345,6 +345,8 @@ summary:focus-visible {
 .dish-row strong { display: block; }
 .dish-row small { color: var(--muted); }
 .dish-row b { white-space: nowrap; }
+.dish-row.sold-out strong { text-decoration: line-through; }
+.sold-out-label { color: var(--accent, #804127); font-weight: 650; }
 
 .facts {
   display: flex;

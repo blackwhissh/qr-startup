@@ -499,6 +499,8 @@ body.is-dining {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+.dish.sold-out strong { text-decoration: line-through; }
+.sold-out-label { color: var(--accent, #804127); font-weight: 650; }
 
 .dining-foot {
   padding: 28px 22px 0;

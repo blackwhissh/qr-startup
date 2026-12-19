@@ -117,6 +117,7 @@ final class ManagePages {
             <div class="links">
               <a class="button" href="/manage/setup">Finish first publication</a>
               <a href="/manage/edit">Edit menu and hours</a>
+              <a href="/manage/availability?slug=%s">Sold out</a>
               <a href="/manage/team">Team</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
@@ -129,6 +130,7 @@ final class ManagePages {
                 esc(account.companyName() == null ? "Management" : account.companyName()),
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug)));
@@ -1082,6 +1084,58 @@ final class ManagePages {
                 esc(String.valueOf(report.getOrDefault("rawEvents", 0))),
                 rows);
     return layout("Placement activity", body);
+  }
+
+  static String availability(
+      String csrf, Company company, List<CatalogClient.MenuItem> items, String error, String saved) {
+    StringBuilder rows = new StringBuilder();
+    for (CatalogClient.MenuItem item : items) {
+      rows.append("<li><b>")
+          .append(esc(item.name()))
+          .append("</b>")
+          .append(item.available() ? "" : " · sold out")
+          .append("<form method=\"post\" action=\"/manage/availability\">")
+          .append("<input type=\"hidden\" name=\"csrf\" value=\"")
+          .append(esc(csrf))
+          .append("\">")
+          .append("<input type=\"hidden\" name=\"slug\" value=\"")
+          .append(esc(company.slug()))
+          .append("\">")
+          .append("<input type=\"hidden\" name=\"itemId\" value=\"")
+          .append(esc(item.id()))
+          .append("\">")
+          .append("<input type=\"hidden\" name=\"available\" value=\"")
+          .append(item.available() ? "false" : "true")
+          .append("\">")
+          .append("<button type=\"submit\">")
+          .append(item.available() ? "Mark sold out" : "Mark available")
+          .append("</button></form></li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No menu items yet.</li>");
+    String body =
+        """
+        <header class="bar wide">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>%s</nav>
+        </header>
+        <main class="wrap wide">
+          <section class="card">
+            <p class="kicker">During service</p>
+            <h1>Sold out</h1>
+            <p class="lede">One tap marks an item sold out on the guest card and the public page. Another location stays unchanged. An unpublished price draft stays private.</p>
+            %s
+            %s
+            <ul class="plain">%s</ul>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(company.name()),
+                signOut(csrf),
+                error(error),
+                saved == null || saved.isBlank() ? "" : "<p class=\"ok\">" + esc(saved) + "</p>",
+                rows);
+    return layout("Sold out", body);
   }
 
   static String printCards(String csrf, Company company, List<PrintCard> cards) {

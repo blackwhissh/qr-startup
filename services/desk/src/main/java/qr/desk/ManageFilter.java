@@ -113,6 +113,9 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.equals("/manage/placements/report")) {
       return AccessPolicy.Capability.VIEW;
     }
+    if (path.startsWith("/manage/availability")) {
+      return AccessPolicy.Capability.AVAILABILITY;
+    }
     if (path.startsWith("/manage/edit")
         || path.startsWith("/manage/prices")
         || path.startsWith("/manage/setup")

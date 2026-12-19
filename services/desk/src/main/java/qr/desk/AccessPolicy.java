@@ -16,7 +16,8 @@ public class AccessPolicy {
     EDIT,
     EXPORT,
     BILLING,
-    SYNC
+    SYNC,
+    AVAILABILITY
   }
 
   private final MembershipRepository memberships;
@@ -33,8 +34,9 @@ public class AccessPolicy {
     if (role == null) return false;
     return switch (role) {
       case "owner", "admin" -> capability != Capability.SYNC;
-      case "manager" -> capability == Capability.VIEW || capability == Capability.EDIT;
-      case "staff" -> capability == Capability.VIEW;
+      case "manager" ->
+          capability == Capability.VIEW || capability == Capability.EDIT || capability == Capability.AVAILABILITY;
+      case "staff" -> capability == Capability.VIEW || capability == Capability.AVAILABILITY;
       default -> false;
     };
   }

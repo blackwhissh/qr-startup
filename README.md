@@ -196,6 +196,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Placement activity (QR-38):** `/manage/placements/report` compares opens, actions, and the action rate by location, campaign, placement, and period. Zero opens shows no rate. A click is not a purchase or a posted review. See [`docs/pilot-qr-38.md`](docs/pilot-qr-38.md).
 
+**Sold out (QR-39):** `/manage/availability` lets staff mark one item sold out. The guest card and the public page update on publish, and another location stays unchanged. See [`docs/pilot-qr-39.md`](docs/pilot-qr-39.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
