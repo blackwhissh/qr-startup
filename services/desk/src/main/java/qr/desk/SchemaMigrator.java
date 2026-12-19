@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 5;
+  public static final int CURRENT_VERSION = 6;
 
   private final JdbcTemplate jdbc;
 
@@ -50,6 +50,7 @@ public class SchemaMigrator implements ApplicationRunner {
       backfillLegacyOwners();
       ensureInviteTables();
       ensureRecoveryTables();
+      ensureInboxTable();
       return;
     }
 
@@ -94,7 +95,34 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureRecovery();
       return;
     }
+    if (targetVersion == 6) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureInboxTable() {
+    jdbc.execute(
+        """
+        create table if not exists assist_inbox (
+          request_id varchar(32) primary key,
+          location_slug varchar(40) not null,
+          placement_id varchar(16) not null,
+          kind varchar(16) not null,
+          assignee varchar(200),
+          acknowledged boolean not null default false,
+          notify_state varchar(16) not null,
+          notify_attempts int not null default 0,
+          created_at bigint not null
+        )
+        """);
   }
 
   private void ensureRecovery() {

@@ -1196,19 +1196,56 @@ final class ManagePages {
     return layout("Sold out", body);
   }
 
-  static String assist(String csrf, Company company, List<java.util.Map<String, Object>> requests) {
+  static String assist(String csrf, Company company, List<InboxStore.Row> requests, String notice) {
     StringBuilder rows = new StringBuilder();
+    boolean retry = false;
     if (requests == null || requests.isEmpty()) {
       rows.append("<li>No open requests.</li>");
     } else {
-      for (java.util.Map<String, Object> request : requests) {
-        rows.append("<li>")
-            .append(esc(String.valueOf(request.getOrDefault("kind", ""))))
+      for (InboxStore.Row request : requests) {
+        if (!"delivered".equals(request.notifyState())) retry = true;
+        String assignee = request.assignee() == null || request.assignee().isBlank() ? "Unassigned" : request.assignee();
+        rows.append("<li><p>")
+            .append(esc(request.kind()))
             .append(" · ")
-            .append(esc(String.valueOf(request.getOrDefault("placementId", ""))))
-            .append("</li>");
+            .append(esc(request.placementId()))
+            .append(" · ")
+            .append(esc(assignee))
+            .append(request.acknowledged() ? " · Acknowledged" : "")
+            .append(" · Notice ")
+            .append(esc(request.notifyState()))
+            .append("</p>");
+        if (request.assignee() == null || request.assignee().isBlank()) {
+          rows.append("<form method=\"post\" action=\"/manage/assist/claim\">")
+              .append("<input type=\"hidden\" name=\"csrf\" value=\"")
+              .append(esc(csrf))
+              .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+              .append(esc(company.slug()))
+              .append("\"><input type=\"hidden\" name=\"requestId\" value=\"")
+              .append(esc(request.requestId()))
+              .append("\"><button type=\"submit\">Claim</button></form>");
+        }
+        if (!request.acknowledged()) {
+          rows.append("<form method=\"post\" action=\"/manage/assist/ack\">")
+              .append("<input type=\"hidden\" name=\"csrf\" value=\"")
+              .append(esc(csrf))
+              .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+              .append(esc(company.slug()))
+              .append("\"><input type=\"hidden\" name=\"requestId\" value=\"")
+              .append(esc(request.requestId()))
+              .append("\"><button type=\"submit\">Acknowledge</button></form>");
+        }
+        rows.append("</li>");
       }
     }
+    String retryForm =
+        retry
+            ? "<form method=\"post\" action=\"/manage/assist/retry\"><input type=\"hidden\" name=\"csrf\" value=\""
+                + esc(csrf)
+                + "\"><input type=\"hidden\" name=\"slug\" value=\""
+                + esc(company.slug())
+                + "\"><button type=\"submit\">Retry notice</button></form>"
+            : "";
     String body =
         """
         <header class="bar">
@@ -1218,14 +1255,21 @@ final class ManagePages {
         <main class="wrap">
           <section class="card">
             <p class="kicker">Table requests</p>
-            <h1>Requests</h1>
-            <p class="lede">Bill, help, and private issue requests from this location stay here. Assignment comes later.</p>
+            <h1>Inbox</h1>
+            <p class="lede">Requests from this location only. One person can claim each request.</p>
+            %s
             <ul class="plain">%s</ul>
+            %s
           </section>
         </main>
         """
-            .formatted(esc(company.name()), signOut(csrf), rows);
-    return layout("Requests", body);
+            .formatted(
+                esc(company.name()),
+                signOut(csrf),
+                notice == null || notice.isBlank() ? "" : "<p class=\"error\">" + esc(notice) + "</p>",
+                rows,
+                retryForm);
+    return layout("Inbox", body);
   }
 
   static String printCards(String csrf, Company company, List<PrintCard> cards) {
