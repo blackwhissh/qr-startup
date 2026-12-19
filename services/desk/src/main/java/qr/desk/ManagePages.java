@@ -167,6 +167,7 @@ final class ManagePages {
               <a href="/manage/equipment?slug=%s">Equipment</a>
               <a href="/manage/continuity?slug=%s">Continuity</a>
               <a href="/manage/queue?slug=%s">Queue</a>
+              <a href="/manage/suppliers?slug=%s">Suppliers</a>
             </div>
           </section>
         </main>
@@ -195,7 +196,80 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String suppliers(
+      String csrf, String slug, List<SupplierStore.Line> confirmed, List<SupplierStore.Line> pending, String notice) {
+    StringBuilder compared = new StringBuilder();
+    for (SupplierStore.Line line : confirmed) {
+      compared
+          .append("<li>")
+          .append(esc(line.item()))
+          .append(" · ")
+          .append(esc(line.unitPrice()))
+          .append(" per ")
+          .append(esc(line.baseUnit()))
+          .append(" · ")
+          .append(sourceLink(line.source()))
+          .append("</li>");
+    }
+    if (compared.isEmpty()) compared.append("<li>No confirmed lines yet.</li>");
+    StringBuilder waiting = new StringBuilder();
+    for (SupplierStore.Line line : pending) {
+      waiting
+          .append("<li>")
+          .append(esc(line.item()))
+          .append(" · ")
+          .append(esc(line.quantity()))
+          .append(" ")
+          .append(esc(line.unit()))
+          .append(" · needs a unit")
+          .append("<form method=\"post\" action=\"/manage/suppliers/confirm\">")
+          .append("<input type=\"hidden\" name=\"csrf\" value=\"")
+          .append(esc(csrf))
+          .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+          .append(esc(slug))
+          .append("\"><input type=\"hidden\" name=\"id\" value=\"")
+          .append(line.id())
+          .append("\"><label>Unit <input name=\"unit\" placeholder=\"kg\" required></label>")
+          .append("<button type=\"submit\">Confirm unit</button></form></li>");
+    }
+    if (waiting.isEmpty()) waiting.append("<li>No ambiguous lines.</li>");
+    String message = notice == null || notice.isBlank() ? "" : "<p class=\"lede\">" + esc(notice) + "</p>";
+    return layout(
+        "Suppliers",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Supplier prices</p>
+            <h1>Compare a reviewed sample</h1>
+            <p class="lede">Each line is item, quantity, unit, amount, and source. Grams compare with kilograms. Millilitres compare with litres.</p>
+            %s
+            <form method="post" action="/manage/suppliers/import">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Sample <textarea name="sample" rows="6" placeholder="Flour,1,kg,2.00,https://supplier.example/flour"></textarea></label>
+              <button type="submit">Import sample</button>
+            </form>
+            <h2>Comparison</h2>
+            <ul>%s</ul>
+            <h2>Needs confirmation</h2>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(message, esc(csrf), esc(slug), compared, waiting, esc(slug)));
+  }
+
+  private static String sourceLink(String source) {
+    String value = source == null ? "" : source.trim();
+    if (value.startsWith("https://") || value.startsWith("http://")) {
+      return "<a href=\"" + esc(value) + "\">" + esc(value) + "</a>";
+    }
+    return esc(value);
   }
 
   static String queueJoin(String slug) {
