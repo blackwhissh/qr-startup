@@ -93,6 +93,26 @@ public class AccountRepository {
     jdbc.update("update accounts set email_verified = true where id = ?", id);
   }
 
+  public void insertSignup(String email, String passwordHash) {
+    jdbc.update(
+        """
+        insert into accounts (email, password_hash, role, company_slug, company_name, created_at, session_version, email_verified)
+        values (?, ?, 'owner', null, null, ?, 0, false)
+        """,
+        email,
+        passwordHash,
+        System.currentTimeMillis());
+  }
+
+  public void attachCompany(long accountId, String slug, String name) {
+    jdbc.update(
+        "update accounts set company_slug = ?, company_name = ?, role = 'owner' where id = ?",
+        slug,
+        name,
+        accountId);
+    memberships.attachOwner(accountId, slug, name);
+  }
+
   public void insertMember(String email, String passwordHash, String slug, String name) {
     jdbc.update(
         """

@@ -41,6 +41,11 @@ public class ManageFilter extends OncePerRequestFilter {
       deny(request, response, path);
       return;
     }
+    if (!account.operator()
+        && (path.startsWith("/manage/onboarding") || path.equals("/manage/logout"))) {
+      chain.doFilter(request, response);
+      return;
+    }
     if (!account.operator() && forbidden(request, path, account)) {
       response.sendError(HttpServletResponse.SC_FORBIDDEN);
       return;
@@ -59,7 +64,8 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.equals("/manage/reset")
         || path.equals("/manage/verify")
         || path.equals("/manage/receipt")
-        || path.equals("/api/billing/webhook")) {
+        || path.equals("/api/billing/webhook")
+        || path.equals("/manage/signup")) {
       return false;
     }
     if (path.equals("/manage") || path.startsWith("/manage/")) return true;

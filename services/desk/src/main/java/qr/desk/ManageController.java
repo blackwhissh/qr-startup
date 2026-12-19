@@ -35,6 +35,8 @@ public class ManageController {
   private final HandoverStore handovers;
   private final SubscriptionService subscriptions;
   private final CommercialMetrics commercial;
+  private final OnboardingStore onboarding;
+  private final RecoveryService recovery;
   private final String publicOrigin;
 
   public ManageController(
@@ -49,6 +51,8 @@ public class ManageController {
       HandoverStore handovers,
       SubscriptionService subscriptions,
       CommercialMetrics commercial,
+      OnboardingStore onboarding,
+      RecoveryService recovery,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -61,6 +65,8 @@ public class ManageController {
     this.handovers = handovers;
     this.subscriptions = subscriptions;
     this.commercial = commercial;
+    this.onboarding = onboarding;
+    this.recovery = recovery;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -76,7 +82,13 @@ public class ManageController {
       String message = "1".equals(error) ? "Email or password is wrong." : "locked".equals(error) ? "Too many attempts. Wait a few minutes." : "";
       return page(ManagePages.login(auth.csrf(request), message));
     }
-    if (!account.operator()) return page(ManagePages.owner(account, auth.csrf(request)));
+    if (!account.operator()) {
+      var progress = onboarding.find(account.id());
+      if (progress.isPresent() && !"done".equals(progress.get().step())) {
+        return ResponseEntity.status(303).header("Location", "/manage/onboarding").cacheControl(CacheControl.noStore()).build();
+      }
+      return page(ManagePages.owner(account, auth.csrf(request)));
+    }
     List<ManagePages.BusinessRow> rows =
         companies.list().stream()
             .map(
@@ -431,6 +443,147 @@ public class ManageController {
                 ResponseEntity.status(404)
                     .contentType(MediaType.TEXT_HTML)
                     .body(ManagePages.note("This receipt was not found.", "")));
+  }
+
+  @GetMapping("/manage/signup")
+  public ResponseEntity<String> signupForm(HttpServletRequest request) {
+    return page(ManagePages.signup(auth.csrf(request), ""));
+  }
+
+  @PostMapping("/manage/signup")
+  public ResponseEntity<String> signup(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String email,
+      @RequestParam(defaultValue = "") String password) {
+    if (!auth.csrfOk(request)) return page(ManagePages.signup(auth.csrf(request), "The form expired. Try again."));
+    String normalized = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+    if (!normalized.contains("@") || password == null || password.length() < 10) {
+      return page(ManagePages.signup(auth.csrf(request), "Use an email and a password of at least 10 characters."));
+    }
+    if (accounts.findByEmail(normalized).isEmpty()) {
+      accounts.insertSignup(normalized, auth.hash(password));
+      accounts.findByEmail(normalized).ifPresent(account -> onboarding.start(account.id(), BusinessService.newRequestKey()));
+      recovery.requestVerify(normalized);
+    }
+    return page(ManagePages.signup(auth.csrf(request), "If that address can be used, a verification link is on its way."));
+  }
+
+  @GetMapping("/manage/onboarding")
+  public ResponseEntity<String> onboardingForm(HttpServletRequest request) {
+    Account account = auth.current(request);
+    if (account == null) return ResponseEntity.status(303).header("Location", "/manage").build();
+    OnboardingStore.Progress progress =
+        onboarding.find(account.id()).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN));
+    return page(ManagePages.onboarding(auth.csrf(request), progress, ""));
+  }
+
+  @PostMapping("/manage/onboarding")
+  public ResponseEntity<String> onboardingSave(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String businessType,
+      @RequestParam(defaultValue = "") String businessName,
+      @RequestParam(defaultValue = "") String city,
+      @RequestParam(defaultValue = "") String street,
+      @RequestParam(defaultValue = "") String phone,
+      @RequestParam(defaultValue = "") String description,
+      @RequestParam(defaultValue = "") String menuNote,
+      @RequestParam(defaultValue = "") String hoursNote) {
+    Account account = auth.current(request);
+    if (account == null) return ResponseEntity.status(303).header("Location", "/manage").build();
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.onboarding(auth.csrf(request), onboarding.find(account.id()).orElse(null), "The form expired. Try again."));
+    }
+    OnboardingStore.Progress current =
+        onboarding.find(account.id()).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN));
+    try {
+      OnboardingStore.Progress next = advance(account, current, businessType, businessName, city, street, phone, description, menuNote, hoursNote);
+      onboarding.save(next);
+      return ResponseEntity.status(303).header("Location", "/manage/onboarding").cacheControl(CacheControl.noStore()).build();
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.onboarding(auth.csrf(request), current, error.getMessage()));
+    }
+  }
+
+  private OnboardingStore.Progress advance(
+      Account account,
+      OnboardingStore.Progress current,
+      String businessType,
+      String businessName,
+      String city,
+      String street,
+      String phone,
+      String description,
+      String menuNote,
+      String hoursNote) {
+    return switch (current.step()) {
+      case "type" -> copy(current, "profile", businessType, current.businessName(), current.city(), current.street(), current.phone(), current.description(), current.menuNote(), current.hoursNote(), current.organizationSlug());
+      case "profile" -> {
+        if (businessName.isBlank() || city.isBlank() || description.isBlank()) {
+          throw new BusinessService.ManageException("Add the business name, city, and a short description.");
+        }
+        String phoneText = phone == null ? "" : phone.trim();
+        long digits = phoneText.chars().filter(Character::isDigit).count();
+        if (digits < 6 || digits > 15 || !phoneText.matches("[0-9+() ./-]{6,24}")) {
+          throw new BusinessService.ManageException("Enter a phone number.");
+        }
+        yield copy(current, "menu", current.businessType(), businessName, city, street, phone, description, current.menuNote(), current.hoursNote(), current.organizationSlug());
+      }
+      case "menu" -> {
+        if (menuNote.isBlank()) throw new BusinessService.ManageException("Add a menu note.");
+        yield copy(current, "hours", current.businessType(), current.businessName(), current.city(), current.street(), current.phone(), current.description(), menuNote, current.hoursNote(), current.organizationSlug());
+      }
+      case "hours" -> {
+        if (hoursNote.isBlank()) throw new BusinessService.ManageException("Add the hours.");
+        yield copy(current, "trial", current.businessType(), current.businessName(), current.city(), current.street(), current.phone(), current.description(), current.menuNote(), hoursNote, current.organizationSlug());
+      }
+      case "trial", "done" -> {
+        if (current.organizationSlug() != null && !current.organizationSlug().isBlank()) {
+          yield copy(current, "done", current.businessType(), current.businessName(), current.city(), current.street(), current.phone(), current.description(), current.menuNote(), current.hoursNote(), current.organizationSlug());
+        }
+        BusinessService.Result created =
+            businesses.finishSignup(
+                account,
+                new BusinessService.Draft(
+                    current.businessName(),
+                    current.businessType(),
+                    current.city(),
+                    current.street(),
+                    current.phone(),
+                    current.description(),
+                    account.email(),
+                    current.requestKey()),
+                current.requestKey());
+        yield copy(current, "done", current.businessType(), current.businessName(), current.city(), current.street(), current.phone(), current.description(), current.menuNote(), current.hoursNote(), created.slug());
+      }
+      default -> current;
+    };
+  }
+
+  private static OnboardingStore.Progress copy(
+      OnboardingStore.Progress current,
+      String step,
+      String businessType,
+      String businessName,
+      String city,
+      String street,
+      String phone,
+      String description,
+      String menuNote,
+      String hoursNote,
+      String organizationSlug) {
+    return new OnboardingStore.Progress(
+        current.accountId(),
+        step,
+        businessType,
+        businessName,
+        city,
+        street,
+        phone,
+        description,
+        menuNote,
+        hoursNote,
+        current.requestKey(),
+        organizationSlug);
   }
 
   @GetMapping("/manage/metrics")

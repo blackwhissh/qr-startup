@@ -93,6 +93,19 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v13UpgradeKeepsTheInvoiceAndAddsOnboarding() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 13 where singleton = 1");
+    jdbc.execute("drop table onboarding_progress");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from onboarding_progress", Integer.class));
+    migrator.upgradeSchema();
+    assertEquals(0, jdbc.queryForObject("select count(*) from onboarding_progress", Integer.class));
+  }
+
+  @Test
   void v12UpgradeKeepsTheInvoiceAndAddsInterval() {
     migrator.upgradeSchema();
     jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
