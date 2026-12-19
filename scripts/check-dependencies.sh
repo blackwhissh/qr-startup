@@ -32,7 +32,9 @@ cleanup() { rm -f "$OUT" "$MVNLOG"; }
 trap cleanup EXIT
 
 log "mvn dependency:list (content, analytics, desk); timeout=${TIMEOUT_SEC}s"
-# Prefer offline after a prior verify/package warmed ~/.m2; fall back online once.
+# Prefer offline after a prior verify/package warmed ~/.m2; fall back online.
+# Maven Central 429s can stall the resolver until the wall-clock timeout; retry those.
+ONLINE_RETRIES="${KARTE_DEPS_ONLINE_RETRIES:-3}"
 set +e
 run_mvn "$MVNLOG" -B -o -pl services/content,services/analytics,services/desk -am \
   dependency:list \
@@ -40,8 +42,13 @@ run_mvn "$MVNLOG" -B -o -pl services/content,services/analytics,services/desk -a
   -DappendOutput=true \
   -DexcludeTransitive=false
 rc=$?
-if [[ $rc -ne 0 ]]; then
-  log "offline dependency:list failed (rc=$rc); retrying online once"
+attempt=0
+while [[ $rc -ne 0 && $attempt -lt $ONLINE_RETRIES ]]; do
+  attempt=$((attempt + 1))
+  log "dependency:list failed (rc=$rc); online retry ${attempt}/${ONLINE_RETRIES}"
+  if [[ $attempt -gt 1 ]]; then
+    sleep $((attempt * 8))
+  fi
   : >"$OUT"
   run_mvn "$MVNLOG" -B -pl services/content,services/analytics,services/desk -am \
     dependency:list \
@@ -49,7 +56,7 @@ if [[ $rc -ne 0 ]]; then
     -DappendOutput=true \
     -DexcludeTransitive=false
   rc=$?
-fi
+done
 set -e
 
 if [[ $rc -ne 0 ]]; then
