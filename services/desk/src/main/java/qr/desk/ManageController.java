@@ -128,19 +128,25 @@ public class ManageController {
     try {
       Company company = editable(request, slug);
       String warning = takeWarning(request, saved);
+      if ("draft".equals(saved) && (warning == null || warning.isBlank())) {
+        warning = "";
+      }
       java.util.List<CatalogClient.RevisionSummary> history;
       try {
         history = profiles.history(company.slug());
       } catch (BusinessService.ManageException ignored) {
         history = java.util.List.of();
       }
+      boolean published = "1".equals(saved);
+      boolean draftNotice = !published && ("draft".equals(saved) || profiles.hasDraft(company.slug()));
       return page(
           ManagePages.editor(
               auth.csrf(request),
               company,
               profiles.load(company.slug()),
               "",
-              "1".equals(saved),
+              published,
+              draftNotice,
               warning,
               history));
     } catch (BusinessService.ManageException error) {
@@ -171,6 +177,106 @@ public class ManageController {
     } catch (BusinessService.ManageException error) {
       return page(
           ManagePages.editor(auth.csrf(request), company, profiles.draft(request), error.getMessage(), false, ""));
+    }
+  }
+
+  @PostMapping("/manage/edit/draft")
+  public ResponseEntity<String> saveDraft(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    Company company;
+    try {
+      company = editable(request, slug);
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+    if (!auth.csrfOk(request)) {
+      return page(
+          ManagePages.editor(
+              auth.csrf(request), company, profiles.draft(request), "The form expired. Try again.", false, ""));
+    }
+    try {
+      profiles.saveDraft(company, profiles.clean(request), editorEmail(request));
+      request.getSession(true).setAttribute(EDIT_WARNING, "");
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/edit?slug=" + company.slug() + "&saved=draft")
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (BusinessService.ManageException error) {
+      return page(
+          ManagePages.editor(auth.csrf(request), company, profiles.draft(request), error.getMessage(), false, ""));
+    }
+  }
+
+  @GetMapping("/manage/prices")
+  public ResponseEntity<String> prices(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam(required = false) String saved) {
+    try {
+      Company company = editable(request, slug);
+      String warning = takeWarning(request, saved);
+      boolean published = "1".equals(saved);
+      boolean draft = !published && ("draft".equals(saved) || profiles.hasDraft(company.slug()));
+      boolean showStatus = published || draft;
+      return page(
+          ManagePages.prices(
+              auth.csrf(request), company, profiles.load(company.slug()), "", showStatus, draft, warning));
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping({"/manage/prices", "/manage/prices/draft"})
+  public ResponseEntity<String> savePrices(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    Company company;
+    try {
+      company = editable(request, slug);
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+    boolean draftSave = request.getRequestURI() != null && request.getRequestURI().endsWith("/draft");
+    if (!auth.csrfOk(request)) {
+      return page(
+          ManagePages.prices(
+              auth.csrf(request), company, profiles.load(company.slug()), "The form expired. Try again.", false, false, ""));
+    }
+    try {
+      BrandProfile next = profiles.withPrices(profiles.load(company.slug()), request);
+      String revision = request.getParameter("revision");
+      if (revision != null && !revision.isBlank()) {
+        next =
+            new BrandProfile(
+                next.name(),
+                next.description(),
+                next.about(),
+                next.street(),
+                next.postalCode(),
+                next.city(),
+                next.place(),
+                next.phone(),
+                next.hours(),
+                next.menus(),
+                next.groups(),
+                next.facts(),
+                next.links(),
+                Long.parseLong(revision.trim()));
+      }
+      String warning =
+          draftSave
+              ? profiles.saveDraft(company, next, editorEmail(request))
+              : profiles.save(company, next, editorEmail(request));
+      request.getSession(true).setAttribute(EDIT_WARNING, warning == null ? "" : warning);
+      return ResponseEntity.status(303)
+          .header(
+              "Location",
+              "/manage/prices?slug=" + company.slug() + "&saved=" + (draftSave ? "draft" : "1"))
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (BusinessService.ManageException | NumberFormatException error) {
+      String message =
+          error instanceof BusinessService.ManageException manage
+              ? manage.getMessage()
+              : "Reload the form and try again.";
+      return page(
+          ManagePages.prices(
+              auth.csrf(request), company, profiles.load(company.slug()), message, false, false, ""));
     }
   }
 
@@ -291,7 +397,7 @@ public class ManageController {
   }
 
   private static String takeWarning(HttpServletRequest request, String saved) {
-    if (!"1".equals(saved)) return "";
+    if (!"1".equals(saved) && !"draft".equals(saved)) return "";
     HttpSession session = request.getSession(false);
     if (session == null) return "";
     Object value = session.getAttribute(EDIT_WARNING);

@@ -12,12 +12,13 @@ import org.springframework.stereotype.Component;
  * <p>Empty and legacy (pre-{@code schema_meta}) databases adopt the current version. Unknown newer
  * versions fail before any schema writes. Version 2 adds SQL-backed brand documents (QR-17). Version
  * 3 adds {@code companies.request_key} for idempotent company create (QR-18). Version 4 adds the menu
- * revision ledger and per-item price history (QR-27).
+ * revision ledger and per-item price history (QR-27). Version 5 stores unpublished menu drafts
+ * (QR-28).
  */
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 4;
+  public static final int CURRENT_VERSION = 5;
 
   private final JdbcTemplate jdbc;
 
@@ -47,6 +48,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureBrandDocumentsTable();
       ensureRequestKeyColumn();
       ensureRevisionLedger();
+      ensureDraftTable();
       return;
     }
 
@@ -78,6 +80,14 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureBrandDocumentsTable();
       ensureRequestKeyColumn();
       ensureRevisionLedger();
+      return;
+    }
+    if (targetVersion == 5) {
+      ensureCompaniesTable();
+      ensureBrandDocumentsTable();
+      ensureRequestKeyColumn();
+      ensureRevisionLedger();
+      ensureDraftTable();
       return;
     }
     throw new IllegalStateException("No content upgrade path to version " + targetVersion);
@@ -160,6 +170,19 @@ public class SchemaMigrator implements ApplicationRunner {
           editor varchar(200) not null,
           recorded_at timestamp not null,
           primary key (slug, revision, item_id)
+        )
+        """);
+  }
+
+  private void ensureDraftTable() {
+    jdbc.execute(
+        """
+        create table if not exists brand_drafts (
+          slug varchar(40) primary key,
+          document_json text not null,
+          revision bigint not null,
+          editor varchar(200) not null,
+          updated_at timestamp not null
         )
         """);
   }

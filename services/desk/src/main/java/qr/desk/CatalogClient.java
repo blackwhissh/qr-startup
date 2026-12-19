@@ -99,6 +99,32 @@ public class CatalogClient {
     }
   }
 
+  public String saveDraft(String slug, BrandProfile profile, String editor) {
+    try {
+      Warning warning =
+          http.put()
+              .uri("/internal/profiles/{slug}/draft", slug)
+              .contentType(MediaType.APPLICATION_JSON)
+              .header("X-Editor", editor == null || editor.isBlank() ? "system" : editor)
+              .body(profile)
+              .retrieve()
+              .body(Warning.class);
+      return warning == null || warning.warning() == null ? "" : warning.warning();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public boolean hasDraft(String slug) {
+    try {
+      DraftStatus status =
+          http.get().uri("/internal/profiles/{slug}/draft", slug).retrieve().body(DraftStatus.class);
+      return status != null && status.draft();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
   public String revertProfile(String slug, long revision, Long expectedRevision, String editor) {
     try {
       Warning warning =
@@ -141,6 +167,8 @@ public class CatalogClient {
   public record RevisionSummary(long revision, String editor, String createdAt) {}
 
   public record RevertRequest(long revision, Long expectedRevision) {}
+
+  public record DraftStatus(boolean draft) {}
 
   public record PlaceDraft(
       String name,
