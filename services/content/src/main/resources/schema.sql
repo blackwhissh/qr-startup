@@ -52,3 +52,14 @@ create table if not exists brand_drafts (
   editor varchar(200) not null,
   updated_at timestamp not null
 );
+
+create table if not exists placements (
+  id varchar(32) primary key,
+  company_slug varchar(40) not null,
+  location_slug varchar(40) not null,
+  campaign varchar(40) not null,
+  label varchar(80) not null,
+  destination varchar(200) not null,
+  paused boolean not null default false,
+  created_at timestamp not null
+);

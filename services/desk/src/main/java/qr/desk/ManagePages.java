@@ -236,6 +236,7 @@ final class ManagePages {
             <p class="lede">Save a draft to keep changes private. Publish when guests should see them. The page address stays the same.</p>
             <div class="links">
               <a href="/manage/prices?slug=%s">Change prices</a>
+              <a href="/manage/placements?slug=%s">QR placements</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
             </div>
@@ -260,6 +261,7 @@ final class ManagePages {
             esc(company.name()),
             esc(company.slug()),
             signOut(csrf),
+            esc(company.slug()),
             esc(company.slug()),
             esc(company.slug()),
             esc(company.slug()),
@@ -897,6 +899,81 @@ final class ManagePages {
         </div>
         """
             .formatted(esc(message)));
+  }
+
+  static String placements(
+      String csrf, Company company, List<CatalogClient.Placement> rows, String error, String createdId) {
+    StringBuilder body = new StringBuilder();
+    body.append("""
+        <header class="bar wide">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>
+            <a href="/manage/edit?slug=%s">Edit</a>
+            %s
+          </nav>
+        </header>
+        <main class="wrap wide">
+          <section class="card">
+            <p class="kicker">Printed codes</p>
+            <h1>QR placements</h1>
+            <p class="lede">Each code belongs to this location. A table card opens the menu. A bill card opens the review page. Older cards that still use the brand address keep working.</p>
+            %s
+            %s
+            <form method="post" action="/manage/placements" autocomplete="off">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Card
+                <select name="kind">
+                  <option value="table">Table</option>
+                  <option value="bill">Bill</option>
+                </select>
+              </label>
+              <label>Campaign <input name="campaign" required maxlength="40" placeholder="lunch"></label>
+              <label>Placement name <input name="label" required maxlength="80" placeholder="Table 4"></label>
+              <button type="submit">Create code</button>
+            </form>
+        """
+            .formatted(
+                esc(company.name()),
+                esc(company.slug()),
+                signOut(csrf),
+                error(error),
+                createdId == null || createdId.isBlank()
+                    ? ""
+                    : "<p class=\"ok\">Code ready: <a href=\"/q/"
+                        + esc(createdId)
+                        + "\">/q/"
+                        + esc(createdId)
+                        + "</a></p>",
+                esc(csrf),
+                esc(company.slug())));
+    if (rows.isEmpty()) {
+      body.append("<p class=\"hint\">No placement codes yet.</p>");
+    } else {
+      body.append("<ul class=\"plain\">");
+      for (CatalogClient.Placement row : rows) {
+        body.append("<li><b>")
+            .append(esc(row.label()))
+            .append("</b> · ")
+            .append(esc(row.campaign()))
+            .append(" · <a href=\"/q/")
+            .append(esc(row.id()))
+            .append("\">/q/")
+            .append(esc(row.id()))
+            .append("</a>");
+        if (row.paused()) body.append(" · paused");
+        body.append("<form method=\"post\" action=\"/manage/placements/pause\">");
+        body.append("<input type=\"hidden\" name=\"csrf\" value=\"").append(esc(csrf)).append("\">");
+        body.append("<input type=\"hidden\" name=\"slug\" value=\"").append(esc(company.slug())).append("\">");
+        body.append("<input type=\"hidden\" name=\"id\" value=\"").append(esc(row.id())).append("\">");
+        body.append("<input type=\"hidden\" name=\"paused\" value=\"").append(row.paused() ? "false" : "true").append("\">");
+        body.append("<button type=\"submit\">").append(row.paused() ? "Resume" : "Pause").append("</button>");
+        body.append("</form></li>");
+      }
+      body.append("</ul>");
+    }
+    body.append("</section></main>");
+    return layout("QR placements", body.toString());
   }
 
   private static String signOut(String csrf) {

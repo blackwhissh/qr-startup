@@ -1214,6 +1214,7 @@ function recordEvent(brand, mode, lang, kind, target) {
       lang: String(lang || "").slice(0, 2),
       device: deviceKind(),
       visitor: visitorId(),
+      placementId: placementId(),
     });
     const url = eventEndpoint();
     const blob = new Blob([payload], { type: "application/json" });
@@ -1235,6 +1236,11 @@ function eventEndpoint() {
   // reverse proxy that exposes POST /api/events. file:// falls back to local gateway.
   if (location.protocol === "http:" || location.protocol === "https:") return "/api/events";
   return "http://127.0.0.1:8080/api/events";
+}
+
+function placementId() {
+  const requested = params.get("placement") || "";
+  return /^[a-z0-9]{12}$/.test(requested) ? requested : "";
 }
 
 function deviceKind() {

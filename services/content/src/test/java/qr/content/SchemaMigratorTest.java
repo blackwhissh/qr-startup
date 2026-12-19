@@ -200,6 +200,7 @@ class SchemaMigratorTest {
     assertTrue(tableExists("BRAND_REVISIONS"));
     assertTrue(tableExists("BRAND_PRICE_LEDGER"));
     assertTrue(tableExists("BRAND_DRAFTS"));
+    assertTrue(tableExists("PLACEMENTS"));
     assertEquals(List.of("cafe"), snapshot().slugs());
 
     Snapshot after = snapshot();
@@ -240,8 +241,9 @@ class SchemaMigratorTest {
         """);
 
     migrator.upgradeSchema();
-    assertEquals(5, readVersion());
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
     assertTrue(tableExists("BRAND_DRAFTS"));
+    assertTrue(tableExists("PLACEMENTS"));
     assertEquals(List.of("cafe"), snapshot().slugs());
 
     Snapshot after = snapshot();
