@@ -127,6 +127,8 @@ h3 { font-size: clamp(30px,2.7vw,42px); }
 .dish img { width: clamp(62px,7vw,90px); aspect-ratio: 1.18; object-fit: cover; border-radius: 12px; }
 .dish b { margin-left: auto; flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
 .dish strong { font-weight: 650; font-size: 1.09rem; }
+.dish.sold-out strong { text-decoration: line-through; }
+.sold-out-label { color: var(--accent, #804127); font-weight: 650; }
 .about { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; font-size: 1.35rem; }
 .facts { padding: 0; list-style: none; font-size: 1rem; }
 .facts li,.offer,.card { background: color-mix(in srgb,var(--ink) 5%,var(--paper)); border-radius: 14px; padding: 24px; }

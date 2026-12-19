@@ -306,6 +306,10 @@ function renderDishGroups(brand, ui) {
       copy.append(el("strong", "", item.name));
       if (item.detail) copy.append(el("small", "", item.detail));
       row.append(copy);
+      if (item.available === false) {
+        row.classList.add("sold-out");
+        copy.append(el("small", "sold-out-label", ui.lang === "en" ? "Sold out" : "Ausverkauft"));
+      }
       if (item.price) row.append(el("b", "", item.price));
       section.append(row);
     });
@@ -989,6 +993,10 @@ function renderDiningMenu(brand, ui) {
       const text = el("div");
       text.append(el("strong", "", item.name || ""));
       if (item.detail) text.append(el("small", "", item.detail));
+      if (item.available === false) {
+        row.classList.add("sold-out");
+        text.append(el("small", "sold-out-label", ui.lang === "en" ? "Sold out" : "Ausverkauft"));
+      }
       row.append(text);
       if (item.price) row.append(el("b", "", item.price));
       inner.append(row);

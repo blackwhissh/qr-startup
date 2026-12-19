@@ -269,6 +269,59 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/availability")
+  public ResponseEntity<String> availability(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(required = false) String saved) {
+    try {
+      Company company = availableFor(request, slug);
+      return page(
+          ManagePages.availability(
+              auth.csrf(request),
+              company,
+              companies.liveMenu(company.slug()),
+              "",
+              "1".equals(saved) ? "The guest card and the public page now show this change." : ""));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/availability")
+  public ResponseEntity<String> saveAvailability(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String itemId,
+      @RequestParam(defaultValue = "false") boolean available) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
+    }
+    try {
+      Company company = availableFor(request, slug);
+      Account account = auth.current(request);
+      String editor = account == null ? "system" : account.email();
+      companies.setAvailability(company.slug(), itemId, available, editor);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/availability?slug=" + company.slug() + "&saved=1")
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      try {
+        Company company = availableFor(request, slug);
+        return page(
+            ManagePages.availability(
+                auth.csrf(request), company, companies.liveMenu(company.slug()), error.getMessage(), ""));
+      } catch (RuntimeException ignored) {
+        return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+      }
+    }
+  }
+
   @GetMapping("/manage/placements")
   public ResponseEntity<String> placements(
       HttpServletRequest request,
@@ -660,6 +713,27 @@ public class ManageController {
     int port = request.getServerPort();
     if (port != 80 && port != 443) origin += ":" + port;
     return origin + "/q/" + id;
+  }
+
+  private Company availableFor(HttpServletRequest request, String slug) {
+    Account account = auth.current(request);
+    if (account == null) throw new BusinessService.ManageException("Sign in required.");
+    String chosen = slug == null ? "" : slug.trim();
+    if (!account.operator()) {
+      String own = access.primarySlug(account);
+      if (own.isEmpty()) throw new BusinessService.ManageException("This sign-in is not attached to a business.");
+      if (!chosen.isEmpty() && !access.allows(account, chosen, AccessPolicy.Capability.AVAILABILITY)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+      chosen = chosen.isEmpty() ? own : chosen;
+      if (!access.allows(account, chosen, AccessPolicy.Capability.AVAILABILITY)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+    } else if (chosen.isEmpty()) {
+      throw new BusinessService.ManageException("Choose a business from the list.");
+    }
+    if (!chosen.matches("[a-z0-9-]{2,40}")) throw new BusinessService.ManageException("Unknown business.");
+    return companies.findBySlug(chosen).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
   }
 
   private Company viewable(HttpServletRequest request, String slug) {

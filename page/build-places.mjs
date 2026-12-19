@@ -283,7 +283,7 @@ function writePage(source, brand, lang, langs) {
   const review = action(brand, "review");
   const directions = directionsUrl(brand);
   const phone = (call && call.hint) || profile.telephone || "";
-  const menu = menuSection(brand, copy);
+  const menu = menuSection(brand, copy, lang !== base);
   const photos = [
     { ...brand.hero, alt: locale?.heroAlt || brand.hero?.alt },
     ...(brand.highlights || []).map((photo, i) => ({ ...photo, alt: locale?.highlights?.[i]?.alt || photo.alt })),
@@ -316,7 +316,7 @@ function writePage(source, brand, lang, langs) {
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="${lang === "de" ? "de_DE" : "en_GB"}" />
   ${absolute ? `<meta property="og:url" content="${esc(absolute)}" />` : ""}
-  <link rel="stylesheet" href="/css/place.css?v=5" />
+  <link rel="stylesheet" href="/css/place.css?v=6" />
   <script defer src="/js/place.js"></script>
   <script type="application/ld+json">${jsonLd(businessGraph(brand, name, description, absolute, questions))}</script>
 </head>
@@ -488,7 +488,7 @@ function faqs(brand, copy, name) {
   return list;
 }
 
-function menuSection(brand, copy) {
+function menuSection(brand, copy, en) {
   const groups = brand.menuGroups || [];
   const menus = brand.menus || [];
   if (!groups.length && !menus.length) return "";
@@ -502,9 +502,10 @@ function menuSection(brand, copy) {
             .map(
               (item) => {
                 const image = photoPath(item.src || brand.highlights?.find(photo => photo.group === group.id && photo.title === item.name)?.src);
-                return `<div class="dish"${item.id ? ` data-item-id="${esc(item.id)}"` : ""}>${image ? `<img loading="lazy" src="${esc(image)}" alt="">` : ""}<div><strong>${esc(item.name || "")}</strong>${
+                const sold = item.available === false;
+                return `<div class="dish${sold ? " sold-out" : ""}"${item.id ? ` data-item-id="${esc(item.id)}"` : ""}>${image ? `<img loading="lazy" src="${esc(image)}" alt="">` : ""}<div><strong>${esc(item.name || "")}</strong>${
                 item.detail ? `<small>${esc(item.detail)}</small>` : ""
-              }</div>${item.price ? `<b>${esc(item.price)}</b>` : ""}</div>`;
+              }${sold ? `<small class="sold-out-label">${en ? "Sold out" : "Ausverkauft"}</small>` : ""}</div>${item.price ? `<b>${esc(item.price)}</b>` : ""}</div>`;
               }
             )
             .join("")}

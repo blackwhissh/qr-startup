@@ -145,6 +145,8 @@ class LocationMembershipTest {
         .perform(get("/api/analytics/dashboard").session(session).param("company", HOME))
         .andExpect(status().isBadGateway());
     mockMvc.perform(get("/manage/edit").session(session).param("slug", HOME)).andExpect(status().isForbidden());
+    mockMvc.perform(get("/manage/availability").session(session).param("slug", HOME)).andExpect(status().isOk());
+    mockMvc.perform(get("/manage/availability").session(session).param("slug", OTHER)).andExpect(status().isForbidden());
     mockMvc
         .perform(get("/api/analytics/export").session(session).param("company", HOME))
         .andExpect(status().isForbidden());

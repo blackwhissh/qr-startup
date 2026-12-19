@@ -99,6 +99,39 @@ public class CatalogClient {
     }
   }
 
+  public java.util.List<MenuItem> liveMenu(String slug) {
+    try {
+      java.util.List<MenuItem> rows =
+          http.get()
+              .uri("/internal/profiles/{slug}/menu", slug)
+              .retrieve()
+              .body(new ParameterizedTypeReference<>() {});
+      return rows == null ? java.util.List.of() : rows;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public String setAvailability(String slug, String itemId, boolean available, String editor) {
+    try {
+      Warning warning =
+          http.post()
+              .uri("/internal/profiles/{slug}/availability", slug)
+              .contentType(MediaType.APPLICATION_JSON)
+              .header("X-Editor", editor == null || editor.isBlank() ? "system" : editor)
+              .body(new AvailabilityRequest(itemId, available))
+              .retrieve()
+              .body(Warning.class);
+      return warning == null || warning.warning() == null ? "" : warning.warning();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public record MenuItem(String id, String name, boolean available) {}
+
+  public record AvailabilityRequest(String itemId, boolean available) {}
+
   public String saveDraft(String slug, BrandProfile profile, String editor) {
     try {
       Warning warning =
