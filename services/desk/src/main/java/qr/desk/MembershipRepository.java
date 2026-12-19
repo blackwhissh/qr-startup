@@ -90,6 +90,19 @@ public class MembershipRepository {
     return count == null ? 0 : count;
   }
 
+  public void setRole(long accountId, String slug, String role) {
+    jdbc.update(
+        """
+        update memberships
+        set role = ?
+        where account_id = ?
+          and location_id = (select id from locations where slug = ?)
+        """,
+        role,
+        accountId,
+        slug);
+  }
+
   public boolean remove(long accountId, String slug) {
     int deleted =
         jdbc.update(

@@ -93,6 +93,20 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v14UpgradeAddsAccountClosure() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 14 where singleton = 1");
+    jdbc.execute("drop table account_closures");
+    jdbc.execute("drop table organization_holds");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from account_closures", Integer.class));
+    migrator.upgradeSchema();
+    assertEquals(0, jdbc.queryForObject("select count(*) from organization_holds", Integer.class));
+  }
+
+  @Test
   void v13UpgradeKeepsTheInvoiceAndAddsOnboarding() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 13 where singleton = 1");

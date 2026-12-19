@@ -83,6 +83,15 @@ public class AccountRepository {
     jdbc.update("update accounts set session_version = session_version + 1 where id = ?", id);
   }
 
+  public boolean closed(long id) {
+    Boolean value = jdbc.query("select closed from accounts where id = ?", rs -> rs.next() && rs.getBoolean(1), id);
+    return Boolean.TRUE.equals(value);
+  }
+
+  public void markClosed(long id) {
+    jdbc.update("update accounts set closed = true where id = ?", id);
+  }
+
   public boolean verified(long id) {
     Boolean value =
         jdbc.query("select email_verified from accounts where id = ?", rs -> rs.next() && rs.getBoolean(1), id);

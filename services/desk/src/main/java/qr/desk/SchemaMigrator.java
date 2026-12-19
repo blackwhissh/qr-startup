@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 14;
+  public static final int CURRENT_VERSION = 15;
 
   private final JdbcTemplate jdbc;
 
@@ -63,6 +63,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureInvoiceTable();
       ensureInvoiceInterval();
       ensureOnboardingTable();
+      ensureAccountCloseTables();
       return;
     }
 
@@ -242,7 +243,50 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureOnboardingTable();
       return;
     }
+    if (targetVersion == 15) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      ensureInvoiceTable();
+      ensureInvoiceInterval();
+      ensureOnboardingTable();
+      ensureAccountCloseTables();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureAccountCloseTables() {
+    jdbc.execute("alter table accounts add column if not exists closed boolean default false not null");
+    jdbc.execute(
+        """
+        create table if not exists organization_holds (
+          slug varchar(40) primary key,
+          reason varchar(160) not null,
+          created_at bigint not null
+        )
+        """);
+    jdbc.execute(
+        """
+        create table if not exists account_closures (
+          slug varchar(40) primary key,
+          requested_by varchar(200) not null,
+          requested_at bigint not null,
+          purge_after bigint not null,
+          status varchar(16) not null
+        )
+        """);
   }
 
   private void ensureOnboardingTable() {

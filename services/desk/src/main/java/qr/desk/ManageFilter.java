@@ -75,6 +75,7 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.startsWith("/api/reviews")
         || path.startsWith("/api/privacy")
         || path.startsWith("/api/billing")
+        || path.startsWith("/api/account")
         || path.equals("/api/locations")) {
       return true;
     }
@@ -124,7 +125,11 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.equals("/api/locations")) {
       return AccessPolicy.Capability.BILLING;
     }
-    if (path.startsWith("/api/privacy") || path.equals("/api/analytics/export") || path.startsWith("/api/analytics/export")) {
+    if (path.startsWith("/api/privacy")
+        || path.startsWith("/api/account")
+        || path.startsWith("/manage/account")
+        || path.equals("/api/analytics/export")
+        || path.startsWith("/api/analytics/export")) {
       return AccessPolicy.Capability.EXPORT;
     }
     if (path.equals("/manage/placements/report")) {
@@ -152,6 +157,7 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.startsWith("/api/analytics")) return true;
     if (path.equals("/api/reviews") || path.startsWith("/api/reviews/")) return true;
     if (path.startsWith("/api/privacy")) return true;
+    if (path.startsWith("/api/account")) return true;
     return false;
   }
 
@@ -212,6 +218,7 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.startsWith("/api/reviews")
         || path.startsWith("/api/privacy")
         || path.startsWith("/api/billing")
+        || path.startsWith("/api/account")
         || path.equals("/api/locations")) {
       return true;
     }

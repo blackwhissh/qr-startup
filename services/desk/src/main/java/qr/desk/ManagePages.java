@@ -1,6 +1,10 @@
 package qr.desk;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 
 final class ManagePages {
   private ManagePages() {}
@@ -125,6 +129,7 @@ final class ManagePages {
               <a href="/manage/handover?slug=%s">Handover</a>
               <a href="/manage/radar?slug=%s">Radar</a>
               <a href="/manage/billing?slug=%s">Billing</a>
+              <a href="/manage/account?slug=%s">Account</a>
               <a href="/manage/team">Team</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
@@ -146,7 +151,64 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String account(String csrf, String slug, Map<String, Object> exported, String error) {
+    String hold = exported.get("hold") == null ? "none" : String.valueOf(exported.get("hold"));
+    String closure = closureText(exported.get("closure"));
+    String message = error == null || error.isBlank() ? "" : "<p class=\"error\">" + esc(error) + "</p>";
+    return layout(
+        "Account",
+        """
+        <section class="card">
+          <p class="kicker">Account</p>
+          <h1>%s</h1>
+          <p>Export covers this location only. Closure waits 90 days. The last owner cannot close it. A legal hold blocks deletion.</p>
+          %s
+          <p>Legal hold: %s</p>
+          <p>Closure: %s</p>
+          <p><a href="/api/account/export?slug=%s">Download account export</a></p>
+          <form method="post" action="/manage/account/transfer">
+            <input type="hidden" name="csrf" value="%s">
+            <input type="hidden" name="slug" value="%s">
+            <label>Transfer ownership to <input name="email" type="email" required></label>
+            <button type="submit">Transfer ownership</button>
+          </form>
+          <form method="post" action="/manage/account/close">
+            <input type="hidden" name="csrf" value="%s">
+            <input type="hidden" name="slug" value="%s">
+            <button type="submit">Close this account</button>
+          </form>
+          <form method="post" action="/manage/account/hold">
+            <input type="hidden" name="csrf" value="%s">
+            <input type="hidden" name="slug" value="%s">
+            <label>Legal hold reason <input name="reason" maxlength="160"></label>
+            <button type="submit">Set legal hold</button>
+          </form>
+          <form method="post" action="/manage/account/hold/clear">
+            <input type="hidden" name="csrf" value="%s">
+            <input type="hidden" name="slug" value="%s">
+            <button type="submit">Clear legal hold</button>
+          </form>
+          <p><a href="/manage">Back</a></p>
+        </section>
+        """
+            .formatted(esc(slug), message, esc(hold), esc(closure), esc(slug), esc(csrf), esc(slug), esc(csrf), esc(slug), esc(csrf), esc(slug), esc(csrf), esc(slug)));
+  }
+
+  private static String closureText(Object closure) {
+    if (!(closure instanceof Map<?, ?> map)) return "open";
+    Object until = map.get("purgeAfter");
+    String when = "";
+    if (until instanceof Number number) {
+      when =
+          " until "
+              + DateTimeFormatter.ISO_LOCAL_DATE.format(
+                  Instant.ofEpochMilli(number.longValue()).atZone(ZoneOffset.UTC));
+    }
+    return String.valueOf(map.get("status")) + when;
   }
 
   static String metrics(String csrf, CommercialMetrics.Report report) {
