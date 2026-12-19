@@ -93,6 +93,18 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v21UpgradeAddsSupplierLines() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 21 where singleton = 1");
+    jdbc.execute("drop table supplier_lines");
+    jdbc.execute("drop table supplier_imports");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from supplier_lines", Integer.class));
+  }
+
+  @Test
   void v20UpgradeAddsWaitingQueue() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 20 where singleton = 1");

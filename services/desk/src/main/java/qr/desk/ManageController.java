@@ -47,6 +47,7 @@ public class ManageController {
   private final EquipmentStore equipment;
   private final ContinuityStore continuity;
   private final QueueStore queue;
+  private final SupplierStore suppliers;
   private final String publicOrigin;
 
   public ManageController(
@@ -72,6 +73,7 @@ public class ManageController {
       EquipmentStore equipment,
       ContinuityStore continuity,
       QueueStore queue,
+      SupplierStore suppliers,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -95,6 +97,7 @@ public class ManageController {
     this.equipment = equipment;
     this.continuity = continuity;
     this.queue = queue;
+    this.suppliers = suppliers;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -958,6 +961,91 @@ public class ManageController {
     } catch (BusinessService.ManageException error) {
       return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
     }
+  }
+
+  @GetMapping("/manage/suppliers")
+  public ResponseEntity<String> suppliersPage(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      HttpSession session = request.getSession(false);
+      String notice = "";
+      if (session != null && session.getAttribute("supplierNotice") instanceof String stored) {
+        notice = stored;
+        session.removeAttribute("supplierNotice");
+      }
+      return page(
+          ManagePages.suppliers(
+              auth.csrf(request), chosen, suppliers.confirmed(chosen), suppliers.pending(chosen), notice));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/suppliers/import")
+  public ResponseEntity<String> suppliersImport(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String sample) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      String notice = "";
+      if (auth.csrfOk(request)) {
+        notice = suppliers.importSample(chosen, sample) ? "Sample imported." : "Duplicate import had no effect.";
+        request.getSession(true).setAttribute("supplierNotice", notice);
+      }
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/suppliers?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/suppliers/confirm")
+  public ResponseEntity<String> suppliersConfirm(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "0") long id,
+      @RequestParam(defaultValue = "") String unit) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) suppliers.confirm(chosen, id, unit);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/suppliers?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  private String supplierSlug(HttpServletRequest request, String slug) {
+    Account account = auth.current(request);
+    if (account == null) throw new BusinessService.ManageException("Sign in required.");
+    String chosen = slug == null ? "" : slug.trim();
+    if (!account.operator()) {
+      String own = access.primarySlug(account);
+      if (own.isEmpty()) throw new BusinessService.ManageException("This sign-in is not attached to a business.");
+      if (!chosen.isEmpty() && !access.allows(account, chosen, AccessPolicy.Capability.EDIT)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+      chosen = chosen.isEmpty() ? own : chosen;
+      if (!access.allows(account, chosen, AccessPolicy.Capability.EDIT)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+    } else if (chosen.isEmpty()) {
+      throw new BusinessService.ManageException("Choose a business from the list.");
+    }
+    if (!chosen.matches("[a-z0-9-]{2,40}")) throw new BusinessService.ManageException("Unknown business.");
+    return chosen;
   }
 
   @GetMapping("/queue/{slug}")
