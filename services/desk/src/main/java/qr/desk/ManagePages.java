@@ -1203,7 +1203,7 @@ final class ManagePages {
       rows.append("<li>No open requests.</li>");
     } else {
       for (InboxStore.Row request : requests) {
-        if (!"delivered".equals(request.notifyState())) retry = true;
+        if (!request.resolved() && !"delivered".equals(request.notifyState())) retry = true;
         String assignee = request.assignee() == null || request.assignee().isBlank() ? "Unassigned" : request.assignee();
         rows.append("<li><p>")
             .append(esc(request.kind()))
@@ -1212,10 +1212,17 @@ final class ManagePages {
             .append(" · ")
             .append(esc(assignee))
             .append(request.acknowledged() ? " · Acknowledged" : "")
+            .append(request.escalatedAt() != null ? " · Escalated" : "")
+            .append(request.resolved() ? " · Resolved" : "")
             .append(" · Notice ")
             .append(esc(request.notifyState()))
             .append("</p>");
-        if (request.assignee() == null || request.assignee().isBlank()) {
+        if (request.receiptToken() != null && !request.receiptToken().isBlank()) {
+          rows.append("<p><a href=\"/manage/receipt?token=")
+              .append(esc(request.receiptToken()))
+              .append("\">Guest receipt</a></p>");
+        }
+        if (!request.resolved() && (request.assignee() == null || request.assignee().isBlank())) {
           rows.append("<form method=\"post\" action=\"/manage/assist/claim\">")
               .append("<input type=\"hidden\" name=\"csrf\" value=\"")
               .append(esc(csrf))
@@ -1225,7 +1232,7 @@ final class ManagePages {
               .append(esc(request.requestId()))
               .append("\"><button type=\"submit\">Claim</button></form>");
         }
-        if (!request.acknowledged()) {
+        if (!request.resolved() && !request.acknowledged()) {
           rows.append("<form method=\"post\" action=\"/manage/assist/ack\">")
               .append("<input type=\"hidden\" name=\"csrf\" value=\"")
               .append(esc(csrf))
@@ -1234,6 +1241,16 @@ final class ManagePages {
               .append("\"><input type=\"hidden\" name=\"requestId\" value=\"")
               .append(esc(request.requestId()))
               .append("\"><button type=\"submit\">Acknowledge</button></form>");
+        }
+        if (!request.resolved()) {
+          rows.append("<form method=\"post\" action=\"/manage/assist/resolve\">")
+              .append("<input type=\"hidden\" name=\"csrf\" value=\"")
+              .append(esc(csrf))
+              .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+              .append(esc(company.slug()))
+              .append("\"><input type=\"hidden\" name=\"requestId\" value=\"")
+              .append(esc(request.requestId()))
+              .append("\"><button type=\"submit\">Resolve</button></form>");
         }
         rows.append("</li>");
       }
@@ -1270,6 +1287,24 @@ final class ManagePages {
                 rows,
                 retryForm);
     return layout("Inbox", body);
+  }
+
+  static String receipt(InboxStore.Receipt receipt) {
+    String state = receipt.resolved() ? "Resolved" : receipt.acknowledged() ? "Acknowledged" : "Received";
+    if (receipt.escalated() && !receipt.resolved()) state = state + ". This request is overdue.";
+    String body =
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Your request</p>
+            <h1>Receipt</h1>
+            <p class="lede">%s</p>
+            <p>%s</p>
+          </section>
+        </main>
+        """
+            .formatted(esc(receipt.kind()), esc(state));
+    return layout("Receipt", body);
   }
 
   static String printCards(String csrf, Company company, List<PrintCard> cards) {

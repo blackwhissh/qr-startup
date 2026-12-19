@@ -339,6 +339,7 @@ public class ManageController {
         inbox.markNotifyFailed(company.slug());
         notice = "The request list could not be refreshed. The saved inbox is unchanged.";
       }
+      inbox.escalateOverdue(java.time.Instant.now());
       return page(ManagePages.assist(auth.csrf(request), company, inbox.list(company.slug()), notice));
     } catch (ResponseStatusException error) {
       throw error;
@@ -388,6 +389,39 @@ public class ManageController {
     } catch (BusinessService.ManageException error) {
       return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
     }
+  }
+
+  @PostMapping("/manage/assist/resolve")
+  public ResponseEntity<String> resolveAssist(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String requestId) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
+    }
+    try {
+      Company company = viewable(request, slug);
+      inbox.resolve(company.slug(), requestId);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/assist?slug=" + company.slug())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/manage/receipt")
+  public ResponseEntity<String> receipt(@RequestParam(defaultValue = "") String token) {
+    return inbox
+        .receipt(token)
+        .map(found -> page(ManagePages.receipt(found)))
+        .orElseGet(
+            () ->
+                ResponseEntity.status(404)
+                    .contentType(MediaType.TEXT_HTML)
+                    .body(ManagePages.note("This receipt was not found.", "")));
   }
 
   @PostMapping("/manage/assist/retry")

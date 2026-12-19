@@ -1,5 +1,7 @@
 package qr.desk;
 
+import java.security.SecureRandom;
+import java.util.HexFormat;
 import java.util.List;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -18,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 6;
+  public static final int CURRENT_VERSION = 7;
 
   private final JdbcTemplate jdbc;
 
@@ -51,6 +53,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureInviteTables();
       ensureRecoveryTables();
       ensureInboxTable();
+      ensureCommitmentColumns();
       return;
     }
 
@@ -105,7 +108,48 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureInboxTable();
       return;
     }
+    if (targetVersion == 7) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureCommitmentColumns() {
+    jdbc.execute("alter table assist_inbox add column if not exists due_at bigint default 0 not null");
+    jdbc.execute("alter table assist_inbox add column if not exists escalated_at bigint");
+    jdbc.execute("alter table assist_inbox add column if not exists resolved boolean default false not null");
+    jdbc.execute("alter table assist_inbox add column if not exists receipt_hash varchar(64)");
+    jdbc.execute("alter table assist_inbox add column if not exists receipt_token varchar(64)");
+    backfillCommitments();
+  }
+
+  /** Existing inbox rows get the same deadline and a receipt of their own. */
+  private void backfillCommitments() {
+    jdbc.update(
+        "update assist_inbox set due_at = created_at + ? where due_at = 0", InboxStore.DEADLINE_MS);
+    List<String> missing =
+        jdbc.query(
+            "select request_id from assist_inbox where receipt_token is null or receipt_token = ''",
+            (rs, row) -> rs.getString(1));
+    SecureRandom random = new SecureRandom();
+    for (String requestId : missing) {
+      byte[] bytes = new byte[16];
+      random.nextBytes(bytes);
+      String receipt = HexFormat.of().formatHex(bytes);
+      jdbc.update(
+          "update assist_inbox set receipt_token = ?, receipt_hash = ? where request_id = ?",
+          receipt,
+          InboxStore.hash(receipt),
+          requestId);
+    }
   }
 
   private void ensureInboxTable() {
