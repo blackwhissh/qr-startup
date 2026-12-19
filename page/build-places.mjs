@@ -264,7 +264,8 @@ function placeType(brand) {
 function photoPath(src) {
   if (typeof src !== "string") return "";
   if (/^https:\/\//i.test(src)) return src;
-  return /^\/?img\/[\w./-]+$/i.test(src) && !src.includes("..") ? "/" + src.replace(/^\//, "") : "";
+  if (/^\/?img\/[\w./-]+$/i.test(src) && !src.includes("..")) return "/" + src.replace(/^\//, "");
+  return /^\/media\/[a-z0-9-]+\/[a-f0-9]{16}$/.test(src) ? src : "";
 }
 
 function writePage(source, incoming, lang, langs) {

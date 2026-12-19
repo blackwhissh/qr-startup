@@ -202,6 +202,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Service menus (QR-41):** Breakfast, lunch, dinner, a dated special, and a seasonal group are chosen by local time. The guest card and the public page use the same overlap rules. See [`docs/pilot-qr-41.md`](docs/pilot-qr-41.md).
 
+**Safe photos (QR-42):** Content accepts a JPEG or PNG up to 2 MB, checks the real file type, and stores a rewritten JPEG under the owning business. Oversized, active, mislabeled, and foreign files are rejected. See [`docs/pilot-qr-42.md`](docs/pilot-qr-42.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
