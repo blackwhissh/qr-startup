@@ -1056,6 +1056,7 @@ final class ManagePages {
               <button type="submit">Compare</button>
             </form>
             <p>Opens %s · Actions %s · Action rate %s · Raw events %s</p>
+            <p class="hint report-scroll-hint">Scroll the table sideways to see opens, actions, and the rate.</p>
             <div class="report-table">
             <table>
               <thead><tr><th>Placement</th><th>Campaign</th><th>Code</th><th>Opens</th><th>Actions</th><th>Action rate</th></tr></thead>

@@ -227,3 +227,7 @@ fieldset,form,label,input,textarea,select,.repeat,.items,.grid-2,.grid-3,.wrap >
 .report-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .report-table th, .report-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e4dcc8; white-space: nowrap; }
 .report-table th { font-size: 0.85rem; }
+.report-scroll-hint { display: none; }
+@media (max-width: 640px) {
+  .report-scroll-hint { display: block; }
+}
