@@ -161,6 +161,7 @@ final class ManagePages {
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
               <a href="/analytics?company=%s">Analytics</a>
               <a href="/manage/google?slug=%s">Google</a>
+              <a href="/manage/reputation?slug=%s">Reputation</a>
             </div>
           </section>
         </main>
@@ -183,7 +184,52 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String reputation(
+      String csrf, String slug, String sample, List<String> alerts, List<Map<String, String>> reviews) {
+    StringBuilder rows = new StringBuilder();
+    for (Map<String, String> review : reviews) {
+      rows.append("<li>")
+          .append(esc(review.get("name")))
+          .append(" · ")
+          .append(esc(review.get("stars")))
+          .append(" stars<form method=\"post\" action=\"/manage/reputation/draft\">")
+          .append("<input type=\"hidden\" name=\"csrf\" value=\"")
+          .append(esc(csrf))
+          .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+          .append(esc(slug))
+          .append("\"><input type=\"hidden\" name=\"reviewId\" value=\"")
+          .append(esc(review.get("id")))
+          .append("\"><label>Private draft <textarea name=\"body\" maxlength=\"2000\">")
+          .append(esc(review.get("draft")))
+          .append("</textarea></label><button type=\"submit\">Save draft</button></form></li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No reviews yet.</li>");
+    StringBuilder alertRows = new StringBuilder();
+    for (String alert : alerts) {
+      alertRows.append("<li>New review ").append(esc(alert)).append("</li>");
+    }
+    if (alertRows.isEmpty()) alertRows.append("<li>No new-review alerts.</li>");
+    return layout(
+        "Reputation",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Reputation radar</p>
+            <h1>Reviews for this location</h1>
+            <p class="lede">%s Drafts stay private. Every guest keeps the same public review option.</p>
+            <h2>Alerts</h2>
+            <ul>%s</ul>
+            <h2>Reviews</h2>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(esc(sample), alertRows, rows, esc(slug)));
   }
 
   static String google(String csrf, String slug, Map<String, Object> status, String error) {

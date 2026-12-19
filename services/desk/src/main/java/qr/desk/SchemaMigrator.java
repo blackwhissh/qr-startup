@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 15;
+  public static final int CURRENT_VERSION = 16;
 
   private final JdbcTemplate jdbc;
 
@@ -64,6 +64,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureInvoiceInterval();
       ensureOnboardingTable();
       ensureAccountCloseTables();
+      ensureReputationTables();
       return;
     }
 
@@ -264,7 +265,51 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureAccountCloseTables();
       return;
     }
+    if (targetVersion == 16) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      ensureInvoiceTable();
+      ensureInvoiceInterval();
+      ensureOnboardingTable();
+      ensureAccountCloseTables();
+      ensureReputationTables();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureReputationTables() {
+    jdbc.execute(
+        """
+        create table if not exists reputation_alerts (
+          slug varchar(40) not null,
+          review_id varchar(128) not null,
+          created_at bigint not null,
+          primary key (slug, review_id)
+        )
+        """);
+    jdbc.execute(
+        """
+        create table if not exists review_drafts (
+          slug varchar(40) not null,
+          review_id varchar(128) not null,
+          body varchar(2000) not null,
+          updated_at bigint not null,
+          primary key (slug, review_id)
+        )
+        """);
   }
 
   private void ensureAccountCloseTables() {
