@@ -17,7 +17,8 @@ public class AccessPolicy {
     EXPORT,
     BILLING,
     SYNC,
-    AVAILABILITY
+    AVAILABILITY,
+    HANDOVER
   }
 
   private final MembershipRepository memberships;
@@ -35,8 +36,14 @@ public class AccessPolicy {
     return switch (role) {
       case "owner", "admin" -> capability != Capability.SYNC;
       case "manager" ->
-          capability == Capability.VIEW || capability == Capability.EDIT || capability == Capability.AVAILABILITY;
-      case "staff" -> capability == Capability.VIEW || capability == Capability.AVAILABILITY;
+          capability == Capability.VIEW
+              || capability == Capability.EDIT
+              || capability == Capability.AVAILABILITY
+              || capability == Capability.HANDOVER;
+      case "staff" ->
+          capability == Capability.VIEW
+              || capability == Capability.AVAILABILITY
+              || capability == Capability.HANDOVER;
       default -> false;
     };
   }
