@@ -164,6 +164,7 @@ final class ManagePages {
               <a href="/manage/reputation?slug=%s">Reputation</a>
               <a href="/manage/knowledge?slug=%s">Knowledge</a>
               <a href="/manage/checklist?slug=%s">Checklist</a>
+              <a href="/manage/equipment?slug=%s">Equipment</a>
             </div>
           </section>
         </main>
@@ -189,7 +190,95 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String publicEquipment() {
+    return layout(
+        "Equipment",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Equipment</p>
+            <h1>Sign in to continue</h1>
+            <p class="lede">This scan does not show equipment records.</p>
+            <p><a href="/manage">Staff sign in</a></p>
+          </section>
+        </main>
+        """);
+  }
+
+  static String equipment(
+      String csrf, String slug, List<EquipmentStore.Label> labels, List<EquipmentStore.Incident> incidents, String token) {
+    StringBuilder labelRows = new StringBuilder();
+    for (EquipmentStore.Label label : labels) {
+      labelRows
+          .append("<li>")
+          .append(esc(label.name()))
+          .append(" · <a href=\"/equipment/")
+          .append(esc(label.token()))
+          .append("\">Scan link</a></li>");
+    }
+    if (labelRows.isEmpty()) labelRows.append("<li>No equipment labels.</li>");
+    StringBuilder incidentRows = new StringBuilder();
+    for (EquipmentStore.Incident incident : incidents) {
+      incidentRows
+          .append("<li>")
+          .append(esc(incident.note()))
+          .append(" · due ")
+          .append(esc(java.time.Instant.ofEpochMilli(incident.dueAt()).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()))
+          .append(incident.resolved() ? " · resolved" : " · open");
+      if (!incident.resolved()) {
+        incidentRows
+            .append("<form method=\"post\" action=\"/manage/equipment/resolve\"><input type=\"hidden\" name=\"csrf\" value=\"")
+            .append(esc(csrf))
+            .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+            .append(esc(slug))
+            .append("\"><input type=\"hidden\" name=\"incidentId\" value=\"")
+            .append(incident.id())
+            .append("\"><button type=\"submit\">Resolve</button></form>");
+      }
+      incidentRows.append("</li>");
+    }
+    if (incidentRows.isEmpty()) incidentRows.append("<li>No incidents.</li>");
+    String report =
+        token == null || token.isBlank()
+            ? ""
+            : """
+              <form method="post" action="/manage/equipment/report">
+                <input type="hidden" name="csrf" value="%s">
+                <input type="hidden" name="slug" value="%s">
+                <input type="hidden" name="token" value="%s">
+                <label>Fault <input name="note" required maxlength="280"></label>
+                <label>Due <input name="due" type="date" required></label>
+                <button type="submit">Report fault</button>
+              </form>
+              """
+                .formatted(esc(csrf), esc(slug), esc(token));
+    return layout(
+        "Equipment",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Equipment guardian</p>
+            <h1>Fault reports</h1>
+            <p class="lede">A public scan shows no records. A staff report creates one open incident with a due date.</p>
+            <form method="post" action="/manage/equipment/label">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Equipment name <input name="name" required maxlength="80"></label>
+              <button type="submit">Create label</button>
+            </form>
+            <ul>%s</ul>
+            %s
+            <h2>History</h2>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(esc(csrf), esc(slug), labelRows, report, incidentRows, esc(slug)));
   }
 
   static String checklist(String csrf, Company company, ChecklistStore.Checklist list) {

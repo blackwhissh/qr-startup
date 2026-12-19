@@ -44,6 +44,7 @@ public class ManageController {
   private final ReputationStore reputation;
   private final KnowledgeStore knowledge;
   private final ChecklistStore checklists;
+  private final EquipmentStore equipment;
   private final String publicOrigin;
 
   public ManageController(
@@ -66,6 +67,7 @@ public class ManageController {
       ReputationStore reputation,
       KnowledgeStore knowledge,
       ChecklistStore checklists,
+      EquipmentStore equipment,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -86,6 +88,7 @@ public class ManageController {
     this.reputation = reputation;
     this.knowledge = knowledge;
     this.checklists = checklists;
+    this.equipment = equipment;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -944,6 +947,96 @@ public class ManageController {
       Company company = viewable(request, slug);
       refreshInbox(company.slug());
       return page(ManagePages.radar(auth.csrf(request), company, radarAlerts(company.slug())));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/equipment/{token}")
+  public ResponseEntity<String> publicEquipment(HttpServletRequest request, @PathVariable String token) {
+    EquipmentStore.Label label = equipment.findByToken(token);
+    Account account = auth.current(request);
+    if (label != null
+        && account != null
+        && (account.operator() || access.allows(account, label.slug(), AccessPolicy.Capability.HANDOVER))) {
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/equipment?slug=" + label.slug() + "&token=" + label.token())
+          .cacheControl(CacheControl.noStore())
+          .build();
+    }
+    return page(ManagePages.publicEquipment());
+  }
+
+  @GetMapping("/manage/equipment")
+  public ResponseEntity<String> equipmentPage(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String token) {
+    try {
+      Company company = handoverFor(request, slug);
+      return page(
+          ManagePages.equipment(
+              auth.csrf(request), company.slug(), equipment.labels(company.slug()), equipment.history(company.slug()), token));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/equipment/label")
+  public ResponseEntity<String> equipmentLabel(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam(defaultValue = "") String name) {
+    try {
+      Company company = handoverFor(request, slug);
+      if (auth.csrfOk(request) && !name.isBlank()) equipment.createLabel(company.slug(), name.trim());
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/equipment?slug=" + company.slug())
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/equipment/report")
+  public ResponseEntity<String> equipmentReport(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String token,
+      @RequestParam(defaultValue = "") String note,
+      @RequestParam(defaultValue = "") String due) {
+    try {
+      Company company = handoverFor(request, slug);
+      if (auth.csrfOk(request) && !note.isBlank()) {
+        long dueAt = java.time.LocalDate.parse(due).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+        equipment.report(company.slug(), token, note.trim(), dueAt);
+      }
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/equipment?slug=" + company.slug())
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (RuntimeException error) {
+      return page(ManagePages.note("Enter a due date.", auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/equipment/resolve")
+  public ResponseEntity<String> equipmentResolve(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam long incidentId) {
+    try {
+      Company company = handoverFor(request, slug);
+      if (auth.csrfOk(request)) equipment.resolve(company.slug(), incidentId);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/equipment?slug=" + company.slug())
+          .cacheControl(CacheControl.noStore())
+          .build();
     } catch (ResponseStatusException error) {
       throw error;
     } catch (BusinessService.ManageException error) {
