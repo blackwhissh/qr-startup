@@ -31,6 +31,7 @@ public class ManageController {
   private final CatalogClient companies;
   private final AccountRepository accounts;
   private final AccessPolicy access;
+  private final MembershipRepository memberships;
   private final AnalyticsClient analytics;
   private final InboxStore inbox;
   private final HandoverStore handovers;
@@ -39,6 +40,7 @@ public class ManageController {
   private final OnboardingStore onboarding;
   private final RecoveryService recovery;
   private final AccountCloseService closures;
+  private final LocationCompare compare;
   private final String publicOrigin;
 
   public ManageController(
@@ -48,6 +50,7 @@ public class ManageController {
       CatalogClient companies,
       AccountRepository accounts,
       AccessPolicy access,
+      MembershipRepository memberships,
       AnalyticsClient analytics,
       InboxStore inbox,
       HandoverStore handovers,
@@ -56,6 +59,7 @@ public class ManageController {
       OnboardingStore onboarding,
       RecoveryService recovery,
       AccountCloseService closures,
+      LocationCompare compare,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -63,6 +67,7 @@ public class ManageController {
     this.companies = companies;
     this.accounts = accounts;
     this.access = access;
+    this.memberships = memberships;
     this.analytics = analytics;
     this.inbox = inbox;
     this.handovers = handovers;
@@ -71,6 +76,7 @@ public class ManageController {
     this.onboarding = onboarding;
     this.recovery = recovery;
     this.closures = closures;
+    this.compare = compare;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -91,7 +97,39 @@ public class ManageController {
       if (progress.isPresent() && !"done".equals(progress.get().step())) {
         return ResponseEntity.status(303).header("Location", "/manage/onboarding").cacheControl(CacheControl.noStore()).build();
       }
-      return page(ManagePages.owner(account, auth.csrf(request)));
+      String chosen = request.getParameter("slug");
+      if (chosen == null || chosen.isBlank()) chosen = access.primarySlug(account);
+      chosen = chosen.trim();
+      if (!access.allows(account, chosen, AccessPolicy.Capability.VIEW)) {
+        return ResponseEntity.status(403).build();
+      }
+      String name = chosen;
+      try {
+        name = companies.findBySlug(chosen).map(Company::name).orElse(memberships.locationName(chosen));
+      } catch (RuntimeException ignored) {
+        name = memberships.locationName(chosen);
+      }
+      Account scoped =
+          new Account(
+              account.id(),
+              account.email(),
+              account.passwordHash(),
+              account.role(),
+              account.companyId(),
+              chosen,
+              name,
+              account.sessionVersion());
+      java.util.ArrayList<ManagePages.LocationLink> links = new java.util.ArrayList<>();
+      for (String location : access.slugs(account)) {
+        String label = location;
+        try {
+          label = companies.findBySlug(location).map(Company::name).orElse(memberships.locationName(location));
+        } catch (RuntimeException ignored) {
+          label = memberships.locationName(location);
+        }
+        links.add(new ManagePages.LocationLink(location, label));
+      }
+      return page(ManagePages.owner(scoped, auth.csrf(request), links));
     }
     List<ManagePages.BusinessRow> rows =
         companies.list().stream()
@@ -619,6 +657,21 @@ public class ManageController {
         hoursNote,
         current.requestKey(),
         organizationSlug);
+  }
+
+  @GetMapping("/api/locations/compare")
+  public ResponseEntity<?> locationCompare(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(compare.report(auth.current(request), slug));
+    } catch (BusinessService.ManageException error) {
+      return ResponseEntity.status(403).body(Map.of("message", error.getMessage()));
+    }
+  }
+
+  @GetMapping("/manage/locations")
+  public ResponseEntity<String> locations(HttpServletRequest request) {
+    Account account = auth.current(request);
+    return page(ManagePages.locations(auth.csrf(request), compare.entitled(account), compare.report(account, "")));
   }
 
   @GetMapping("/api/account/export")

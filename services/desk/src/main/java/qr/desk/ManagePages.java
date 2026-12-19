@@ -104,7 +104,31 @@ final class ManagePages {
   }
 
   static String owner(Account account, String csrf) {
+    return owner(account, csrf, List.<LocationLink>of());
+  }
+
+  record LocationLink(String slug, String name) {}
+
+  static String owner(Account account, String csrf, List<LocationLink> locations) {
     String slug = account.companySlug() == null ? "" : account.companySlug();
+    StringBuilder switcher = new StringBuilder();
+    if (locations != null && locations.size() > 1) {
+      switcher.append("<p class=\"switcher\">Location ");
+      for (LocationLink location : locations) {
+        String label = location.name() == null || location.name().isBlank() ? location.slug() : location.name();
+        if (location.slug().equals(slug)) {
+          switcher.append("<strong aria-current=\"page\">").append(esc(label)).append("</strong> ");
+        } else {
+          switcher
+              .append("<a href=\"/manage?slug=")
+              .append(esc(location.slug()))
+              .append("\">")
+              .append(esc(label))
+              .append("</a> ");
+        }
+      }
+      switcher.append("</p>");
+    }
     return layout(
         account.companyName() == null ? "Management" : account.companyName(),
         """
@@ -119,10 +143,11 @@ final class ManagePages {
           <section class="card">
             <p class="kicker">Your business</p>
             <h1>%s</h1>
-            <p class="lede">You can change the menu, hours, and the text guests read. This sign-in opens only this business.</p>
+            %s
+            <p class="lede">You can change the menu, hours, and the text guests read for this location.</p>
             <div class="links">
-              <a class="button" href="/manage/setup">Finish first publication</a>
-              <a href="/manage/edit">Edit menu and hours</a>
+              <a class="button" href="/manage/setup?slug=%s">Finish first publication</a>
+              <a href="/manage/edit?slug=%s">Edit menu and hours</a>
               <a href="/manage/availability?slug=%s">Sold out</a>
               <a href="/manage/passport?slug=%s">Passport</a>
               <a href="/manage/assist?slug=%s">Requests</a>
@@ -130,7 +155,8 @@ final class ManagePages {
               <a href="/manage/radar?slug=%s">Radar</a>
               <a href="/manage/billing?slug=%s">Billing</a>
               <a href="/manage/account?slug=%s">Account</a>
-              <a href="/manage/team">Team</a>
+              <a href="/manage/locations">Compare locations</a>
+              <a href="/manage/team?slug=%s">Team</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
               <a href="/analytics?company=%s">Analytics</a>
@@ -142,6 +168,9 @@ final class ManagePages {
                 esc(account.companyName() == null ? "Management" : account.companyName()),
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
+                switcher.toString(),
+                esc(slug),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -153,6 +182,55 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug)));
+  }
+
+  static String locations(String csrf, List<String> slugs, Map<String, Object> report) {
+    StringBuilder rows = new StringBuilder();
+    Object raw = report.get("locations");
+    if (raw instanceof List<?> list) {
+      for (Object item : list) {
+        if (!(item instanceof Map<?, ?> row)) continue;
+        Object label = row.get("name") == null ? row.get("slug") : row.get("name");
+        rows.append("<li><a href=\"/manage?slug=")
+            .append(esc(String.valueOf(row.get("slug"))))
+            .append("\">")
+            .append(esc(String.valueOf(label)))
+            .append("</a> opens ")
+            .append(esc(String.valueOf(row.get("opens"))))
+            .append(", actions ")
+            .append(esc(String.valueOf(row.get("actions"))))
+            .append("</li>");
+      }
+    }
+    if (rows.isEmpty()) rows.append("<li>No other locations.</li>");
+    StringBuilder money = new StringBuilder();
+    Object revenue = report.get("revenueByCurrency");
+    if (revenue instanceof Map<?, ?> map) {
+      map.forEach(
+          (currency, minor) ->
+              money.append("<li>")
+                  .append(esc(String.valueOf(currency)))
+                  .append(" ")
+                  .append(minor instanceof Number number ? number.longValue() / 100.0 : minor)
+                  .append("</li>"));
+    }
+    if (money.isEmpty()) money.append("<li>No paid invoices.</li>");
+    return layout(
+        "Locations",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Authorized locations</p>
+            <h1>Compare locations</h1>
+            <p class="lede">Only locations this sign-in can open are listed. Amounts stay separate by currency.</p>
+            <ul>%s</ul>
+            <h2>Paid invoices by currency</h2>
+            <ul>%s</ul>
+            <p><a href="/manage">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(rows, money));
   }
 
   static String account(String csrf, String slug, Map<String, Object> exported, String error) {

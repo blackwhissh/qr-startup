@@ -76,7 +76,8 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.startsWith("/api/privacy")
         || path.startsWith("/api/billing")
         || path.startsWith("/api/account")
-        || path.equals("/api/locations")) {
+        || path.equals("/api/locations")
+        || path.startsWith("/api/locations/")) {
       return true;
     }
     return false;
@@ -219,7 +220,8 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.startsWith("/api/privacy")
         || path.startsWith("/api/billing")
         || path.startsWith("/api/account")
-        || path.equals("/api/locations")) {
+        || path.equals("/api/locations")
+        || path.startsWith("/api/locations/")) {
       return true;
     }
     return false;
