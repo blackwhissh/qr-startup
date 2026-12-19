@@ -917,7 +917,7 @@ final class ManagePages {
             <p class="kicker">Printed codes</p>
             <h1>QR placements</h1>
             <p class="lede">Each code belongs to this location. A table card opens the menu. A bill card opens the review page. Older cards that still use the brand address keep working.</p>
-            <p class="links"><a href="/manage/placements/print?slug=%s">Print cards for this location</a></p>
+            <p class="links"><a href="/manage/placements/print?slug=%s">Print cards for this location</a> · <a href="/manage/placements/report?slug=%s">Compare placement activity</a></p>
             %s
             %s
             <form method="post" action="/manage/placements" autocomplete="off">
@@ -938,6 +938,7 @@ final class ManagePages {
                 esc(company.name()),
                 esc(company.slug()),
                 signOut(csrf),
+                esc(company.slug()),
                 esc(company.slug()),
                 error(error),
                 createdId == null || createdId.isBlank()
@@ -997,6 +998,90 @@ final class ManagePages {
     }
     body.append("</section></main>");
     return layout("QR placements", body.toString());
+  }
+
+  static String placementReport(
+      Company company,
+      java.util.Map<String, Object> report,
+      int days,
+      String from,
+      String to,
+      String campaign,
+      String placement,
+      String error) {
+    StringBuilder rows = new StringBuilder();
+    Object rawRows = report.get("rows");
+    if (rawRows instanceof List<?> list) {
+      for (Object item : list) {
+        if (!(item instanceof java.util.Map<?, ?> row)) continue;
+        Object rate = row.get("actionRate");
+        String rateText = rate == null ? "No rate" : String.format(java.util.Locale.ROOT, "%.0f%%", ((Number) rate).doubleValue() * 100);
+        rows.append("<tr><td>")
+            .append(esc(String.valueOf(row.get("label"))))
+            .append("</td><td>")
+            .append(esc(String.valueOf(row.get("campaign"))))
+            .append("</td><td>")
+            .append(esc(String.valueOf(row.get("placementId"))))
+            .append("</td><td>")
+            .append(esc(String.valueOf(row.get("opens"))))
+            .append("</td><td>")
+            .append(esc(String.valueOf(row.get("actions"))))
+            .append("</td><td>")
+            .append(esc(rateText))
+            .append("</td></tr>");
+      }
+    }
+    if (rows.isEmpty()) rows.append("<tr><td colspan=\"6\">No events in this filter.</td></tr>");
+    Object totalRate = report.get("actionRate");
+    String totalRateText =
+        totalRate == null ? "No rate" : String.format(java.util.Locale.ROOT, "%.0f%%", ((Number) totalRate).doubleValue() * 100);
+    String body =
+        """
+        <header class="bar wide">
+          <a class="brand" href="/manage/placements?slug=%s"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+        </header>
+        <main class="wrap wide">
+          <section class="card">
+            <p class="kicker">This location only</p>
+            <h1>Placement activity</h1>
+            <p class="lede">Opens are page scans. Actions are clicks. An action is not a purchase or a posted review. The action rate is actions divided by opens. A placement with zero opens has no rate.</p>
+            %s
+            <form method="get" action="/manage/placements/report">
+              <input type="hidden" name="slug" value="%s">
+              <label>Days <input name="days" type="number" min="1" max="90" value="%s"></label>
+              <label>From <input name="from" type="date" value="%s"></label>
+              <label>To <input name="to" type="date" value="%s"></label>
+              <label>Campaign <input name="campaign" maxlength="40" value="%s"></label>
+              <label>Placement <input name="placement" maxlength="40" value="%s" placeholder="code, unknown, or legacy"></label>
+              <button type="submit">Compare</button>
+            </form>
+            <p>Opens %s · Actions %s · Action rate %s · Raw events %s</p>
+            <p class="hint report-scroll-hint">Scroll the table sideways to see opens, actions, and the rate.</p>
+            <div class="report-table">
+            <table>
+              <thead><tr><th>Placement</th><th>Campaign</th><th>Code</th><th>Opens</th><th>Actions</th><th>Action rate</th></tr></thead>
+              <tbody>%s</tbody>
+            </table>
+            </div>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(company.slug()),
+                esc(company.name()),
+                error(error),
+                esc(company.slug()),
+                days,
+                esc(from),
+                esc(to),
+                esc(campaign),
+                esc(placement),
+                esc(String.valueOf(report.getOrDefault("opens", 0))),
+                esc(String.valueOf(report.getOrDefault("actions", 0))),
+                esc(totalRateText),
+                esc(String.valueOf(report.getOrDefault("rawEvents", 0))),
+                rows);
+    return layout("Placement activity", body);
   }
 
   static String printCards(String csrf, Company company, List<PrintCard> cards) {
@@ -1066,7 +1151,7 @@ final class ManagePages {
           <link rel="preconnect" href="https://fonts.googleapis.com">
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
           <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=Figtree:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-          <link rel="stylesheet" href="/manage.css?v=4">
+          <link rel="stylesheet" href="/manage.css?v=5">
         </head>
         <body>
         %s

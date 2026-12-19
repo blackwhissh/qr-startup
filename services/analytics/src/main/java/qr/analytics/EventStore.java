@@ -74,6 +74,30 @@ public class EventStore {
         companyId);
   }
 
+  public List<AttributedEvent> loadAttributed(long companyId, long fromInclusive, long toExclusive) {
+    return jdbc.query(
+        """
+        select occurred_at, name, placement, placement_id, placement_revision,
+               placement_label, placement_campaign, placement_state
+        from events
+        where company_id = ? and occurred_at >= ? and occurred_at < ?
+        order by occurred_at, id
+        """,
+        (rs, row) ->
+            new AttributedEvent(
+                rs.getLong("occurred_at"),
+                rs.getString("name"),
+                rs.getString("placement"),
+                rs.getString("placement_id"),
+                rs.getInt("placement_revision"),
+                rs.getString("placement_label"),
+                rs.getString("placement_campaign"),
+                rs.getString("placement_state")),
+        companyId,
+        fromInclusive,
+        toExclusive);
+  }
+
   public List<EventRow> load(long companyId, long fromInclusive, long toExclusive) {
     return jdbc.query(
         """
@@ -219,6 +243,16 @@ public class EventStore {
       String label,
       String campaign,
       String destination,
+      String state) {}
+
+  public record AttributedEvent(
+      long at,
+      String name,
+      String entry,
+      String placementId,
+      int revision,
+      String label,
+      String campaign,
       String state) {}
 
   public record EventRow(

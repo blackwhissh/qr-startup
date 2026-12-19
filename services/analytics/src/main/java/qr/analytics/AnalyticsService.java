@@ -430,6 +430,101 @@ public class AnalyticsService {
         .toList();
   }
 
+  /**
+   * QR-38: opens are scans, actions are clicks, and the action rate uses opens as the denominator.
+   * A placement with zero opens has no rate. A click is never a purchase or a posted review.
+   */
+  public Map<String, Object> placementCompare(
+      String slug, int days, LocalDate from, LocalDate to, String campaign, String placement) {
+    Company company = requireCompany(slug);
+    ZoneId zone = ZoneId.of(company.timezone());
+    Window current = window(days, zone, from, to);
+    String campaignFilter = campaign == null ? "" : campaign.trim();
+    String placementFilter = placement == null ? "" : placement.trim();
+    Map<String, int[]> counts = new LinkedHashMap<>();
+    Map<String, EventStore.AttributedEvent> samples = new LinkedHashMap<>();
+    int raw = 0;
+    for (EventStore.AttributedEvent event : events.loadAttributed(company.id(), current.from(), current.to())) {
+      if (!campaignFilter.isEmpty() && !campaignFilter.equals(nullToEmpty(event.campaign()))) continue;
+      if (!matchesPlacement(event, placementFilter)) continue;
+      raw++;
+      String key = compareKey(event);
+      samples.putIfAbsent(key, event);
+      int[] pair = counts.computeIfAbsent(key, ignored -> new int[2]);
+      if ("scan".equals(event.name())) pair[0]++;
+      else if ("click".equals(event.name())) pair[1]++;
+    }
+    List<Map<String, Object>> rows = new ArrayList<>();
+    int opens = 0;
+    int actions = 0;
+    for (Map.Entry<String, int[]> entry : counts.entrySet()) {
+      EventStore.AttributedEvent sample = samples.get(entry.getKey());
+      int rowOpens = entry.getValue()[0];
+      int rowActions = entry.getValue()[1];
+      opens += rowOpens;
+      actions += rowActions;
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("key", entry.getKey());
+      row.put("placementId", nullToEmpty(sample.placementId()));
+      row.put("label", compareLabel(sample));
+      row.put("campaign", nullToEmpty(sample.campaign()));
+      row.put("state", nullToEmpty(sample.state()).isEmpty() ? "legacy" : sample.state());
+      row.put("revision", sample.revision());
+      row.put("opens", rowOpens);
+      row.put("actions", rowActions);
+      row.put("actionRate", rowOpens == 0 ? null : (double) rowActions / rowOpens);
+      rows.add(row);
+    }
+    rows.sort(Comparator.comparing((Map<String, Object> row) -> String.valueOf(row.get("label"))));
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("company", company.slug());
+    body.put("companyName", company.name());
+    body.put("days", current.days());
+    body.put("from", current.startDay().toString());
+    body.put("to", current.endDay().toString());
+    body.put("opens", opens);
+    body.put("actions", actions);
+    body.put("actionRate", opens == 0 ? null : (double) actions / opens);
+    body.put("rawEvents", raw);
+    body.put("rows", rows);
+    body.put(
+        "definitions",
+        Map.of(
+            "opens", "Page scans in this period. Not a guest.",
+            "actions", "Clicks in this period. Not a purchase and not a posted review.",
+            "actionRate", "Actions divided by opens. No rate when opens are zero."));
+    return body;
+  }
+
+  private static boolean matchesPlacement(EventStore.AttributedEvent event, String filter) {
+    if (filter.isEmpty()) return true;
+    String state = nullToEmpty(event.state());
+    if ("unknown".equals(filter)) return "unknown".equals(state);
+    if ("legacy".equals(filter)) return state.isEmpty() || "legacy".equals(state);
+    return filter.equals(nullToEmpty(event.placementId()));
+  }
+
+  private static String compareKey(EventStore.AttributedEvent event) {
+    String state = nullToEmpty(event.state()).isEmpty() ? "legacy" : event.state();
+    if ("legacy".equals(state)) return "legacy:" + nullToEmpty(event.entry());
+    if ("unknown".equals(state)) return "unknown:" + nullToEmpty(event.placementId());
+    return "known:" + nullToEmpty(event.placementId()) + ":" + event.revision();
+  }
+
+  private static String compareLabel(EventStore.AttributedEvent event) {
+    String state = nullToEmpty(event.state());
+    if (state.isEmpty() || "legacy".equals(state)) {
+      return "review".equals(event.entry()) ? "Legacy receipt" : "Legacy table card";
+    }
+    if ("unknown".equals(state)) return "Unknown";
+    String label = nullToEmpty(event.label());
+    return label.isEmpty() ? nullToEmpty(event.placementId()) : label;
+  }
+
+  private static String nullToEmpty(String value) {
+    return value == null ? "" : value;
+  }
+
   private Company requireCompany(String slug) {
     return companies
         .findBySlug(slug)

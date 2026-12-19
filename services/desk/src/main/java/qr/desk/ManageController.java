@@ -30,6 +30,7 @@ public class ManageController {
   private final CatalogClient companies;
   private final AccountRepository accounts;
   private final AccessPolicy access;
+  private final AnalyticsClient analytics;
   private final String publicOrigin;
 
   public ManageController(
@@ -39,6 +40,7 @@ public class ManageController {
       CatalogClient companies,
       AccountRepository accounts,
       AccessPolicy access,
+      AnalyticsClient analytics,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -46,6 +48,7 @@ public class ManageController {
     this.companies = companies;
     this.accounts = accounts;
     this.access = access;
+    this.analytics = analytics;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -371,6 +374,30 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/placements/report")
+  public ResponseEntity<String> placementReport(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "28") int days,
+      @RequestParam(defaultValue = "") String from,
+      @RequestParam(defaultValue = "") String to,
+      @RequestParam(defaultValue = "") String campaign,
+      @RequestParam(defaultValue = "") String placement) {
+    try {
+      Company company = viewable(request, slug);
+      int span = Math.max(1, Math.min(days, 90));
+      java.util.Map<String, Object> report =
+          analytics.placementCompare(company.slug(), span, from, to, campaign, placement);
+      return page(
+          ManagePages.placementReport(
+              company, report, span, from, to, campaign, placement, ""));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
   @GetMapping("/manage/placements/print")
   public ResponseEntity<String> printPlacements(
       HttpServletRequest request,
@@ -633,6 +660,29 @@ public class ManageController {
     int port = request.getServerPort();
     if (port != 80 && port != 443) origin += ":" + port;
     return origin + "/q/" + id;
+  }
+
+  private Company viewable(HttpServletRequest request, String slug) {
+    Account account = auth.current(request);
+    if (account == null) throw new BusinessService.ManageException("Sign in required.");
+    String chosen = slug == null ? "" : slug.trim();
+    if (!account.operator()) {
+      String own = access.primarySlug(account);
+      if (own.isEmpty()) {
+        throw new BusinessService.ManageException("This sign-in is not attached to a business.");
+      }
+      if (!chosen.isEmpty() && !access.allows(account, chosen, AccessPolicy.Capability.VIEW)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+      chosen = chosen.isEmpty() ? own : chosen;
+      if (!access.allows(account, chosen, AccessPolicy.Capability.VIEW)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+    } else if (chosen.isEmpty()) {
+      throw new BusinessService.ManageException("Choose a business from the list.");
+    }
+    if (!chosen.matches("[a-z0-9-]{2,40}")) throw new BusinessService.ManageException("Unknown business.");
+    return companies.findBySlug(chosen).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
   }
 
   private Company editable(HttpServletRequest request, String slug) {

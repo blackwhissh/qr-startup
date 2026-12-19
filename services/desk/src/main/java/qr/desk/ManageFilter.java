@@ -110,6 +110,9 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.startsWith("/api/privacy") || path.equals("/api/analytics/export") || path.startsWith("/api/analytics/export")) {
       return AccessPolicy.Capability.EXPORT;
     }
+    if (path.equals("/manage/placements/report")) {
+      return AccessPolicy.Capability.VIEW;
+    }
     if (path.startsWith("/manage/edit")
         || path.startsWith("/manage/prices")
         || path.startsWith("/manage/setup")
