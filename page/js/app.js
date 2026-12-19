@@ -58,6 +58,9 @@ function render(source, mode) {
   }
 
   const now = resolveNow(brand);
+  if (typeof resolveServiceMenu === "function") {
+    brand.menuGroups = resolveServiceMenu(brand, now);
+  }
   const clock = clockInBerlin(now);
   const openBlock = matchingWindow(brand.hours || [], clock.day, clock.minutes);
   const upcomingOpen = openBlock ? null : nextWindow(brand.hours || [], clock.day, clock.minutes);
