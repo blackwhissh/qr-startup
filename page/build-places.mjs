@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { formatMarketAddress, resolveMarket } from "./market.mjs";
 
 const defaultRoot = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -46,6 +47,25 @@ const COPY = {
     reach: (name) => `Wie erreiche ich ${name}?`,
     serve: (name) => `Was bietet ${name}?`,
     facilities: (name) => `Welche Ausstattung hat ${name}?`,
+  },
+  ka: {
+    skip: "შინაარსზე გადასვლა",
+    menu: "მენიუ",
+    hours: "სამუშაო საათები",
+    visit: "ვიზიტი",
+    faq: "კითხვები",
+    about: "ჩვენ შესახებ",
+    offers: "შეთავაზებები",
+    cuisine: "სამზარეულო",
+    table: "მაგიდის ბარათი",
+    privacy: "კონფიდენციალურობა",
+    contact: "კონტაქტი",
+    directions: "მიმართულება",
+    where: (name) => `სად მდებარეობს ${name}?`,
+    when: (name) => `როდის არის ღია ${name}?`,
+    reach: (name) => `როგორ დავუკავშირდე ${name}-ს?`,
+    serve: (name) => `რას გთავაზობთ ${name}?`,
+    facilities: (name) => `რა აქვს ${name}-ს?`,
   },
   en: {
     skip: "Skip to content",
@@ -247,15 +267,17 @@ function photoPath(src) {
   return /^\/?img\/[\w./-]+$/i.test(src) && !src.includes("..") ? "/" + src.replace(/^\//, "") : "";
 }
 
-function writePage(source, brand, lang, langs) {
+function writePage(source, incoming, lang, langs) {
+  const market = resolveMarket(incoming);
+  const brand = { ...incoming, address: formatMarketAddress(incoming, market) || incoming.address };
   const type = placeType(brand);
   const en = lang === "en";
   const services = type === "barbershop" || type === "other";
-  const copy = { ...(COPY[lang] || COPY.de), all: en ? "All" : "Alle" };
+  const copy = { ...(COPY[lang] || (market.fallback ? COPY.en : COPY.de)), all: en ? "All" : lang === "ka" ? "ყველა" : "Alle" };
   if (services) {
-    copy.menu = en ? "Services" : "Leistungen";
-    copy.table = en ? "Digital card" : "Digitale Karte";
-    copy.serve = name => en ? `What services does ${name} offer?` : `Welche Leistungen bietet ${name} an?`;
+    copy.menu = en ? "Services" : lang === "ka" ? "მომსახურება" : "Leistungen";
+    copy.table = en ? "Digital card" : lang === "ka" ? "ციფრული ბარათი" : "Digitale Karte";
+    copy.serve = name => en ? `What services does ${name} offer?` : lang === "ka" ? `${name} რა მომსახურებას გთავაზობთ?` : `Welche Leistungen bietet ${name} an?`;
   }
   const base = (source.ui && source.ui.lang) || "de";
   const locale = lang === base ? null : source.locales && source.locales[lang];
@@ -290,7 +312,7 @@ function writePage(source, brand, lang, langs) {
   ].filter(photo => photoPath(photo.src));
   const booking = reserve && safeHref(reserve.href) ? reserve : call;
   const book = booking ? button(booking.href, booking.label, false) : "";
-  const menuLink = menu ? `<a class="btn" href="#menu">${esc(services ? copy.menu : en ? "Explore menu" : "Zur Speisekarte")} <span aria-hidden="true">↓</span></a>` : "";
+  const menuLink = menu ? `<a class="btn" href="#menu">${esc(services ? copy.menu : en ? "Explore menu" : lang === "ka" ? "მენიუს ნახვა" : "Zur Speisekarte")} <span aria-hidden="true">↓</span></a>` : "";
   const nav = [
     publicAbout ? ["#about", copy.about] : null,
     (brand.menuGroups || []).length || (brand.menus || []).length ? ["#menu", copy.menu] : null,
@@ -301,7 +323,7 @@ function writePage(source, brand, lang, langs) {
   ].filter(Boolean);
 
   const html = `<!DOCTYPE html>
-<html lang="${esc(lang)}" class="${dark ? "is-dark" : ""}">
+<html lang="${esc(lang)}" class="${dark ? "is-dark" : ""}" data-currency="${esc(market.currency)}" data-timezone="${esc(market.timezone)}" data-market="${esc(market.code)}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -314,7 +336,7 @@ function writePage(source, brand, lang, langs) {
   <meta property="og:title" content="${esc(title)}" />
   <meta property="og:description" content="${esc(description)}" />
   <meta property="og:type" content="website" />
-  <meta property="og:locale" content="${lang === "de" ? "de_DE" : "en_GB"}" />
+  <meta property="og:locale" content="${lang === "de" ? "de_DE" : lang === "ka" ? "ka_GE" : "en_GB"}" />
   ${absolute ? `<meta property="og:url" content="${esc(absolute)}" />` : ""}
   <link rel="stylesheet" href="/css/place.css?v=6" />
   <script defer src="/js/place.js"></script>
@@ -342,9 +364,9 @@ function writePage(source, brand, lang, langs) {
     <div class="base">
       <span>${directions ? `<a href="${esc(directions)}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> ${esc(brand.address || copy.directions)}</a>` : esc(brand.address || "")}</span>
       ${photos.length > 1 ? `<div class="gallery" hidden>
-        <button aria-label="${en ? "Previous photo" : "Vorheriges Foto"}">←</button>
+        <button aria-label="${en ? "Previous photo" : lang === "ka" ? "წინა ფოტო" : "Vorheriges Foto"}">←</button>
         <output>01 / ${String(photos.length).padStart(2,"0")}</output>
-        <button aria-label="${en ? "Next photo" : "Nächstes Foto"}">→</button>
+        <button aria-label="${en ? "Next photo" : lang === "ka" ? "შემდეგი ფოტო" : "Nächstes Foto"}">→</button>
       </div>` : ""}
     </div>
     </section>
@@ -362,8 +384,8 @@ function writePage(source, brand, lang, langs) {
     <p class="foot">
       ${brand.sampleNote ? `${esc(brand.sampleNote)} ` : ""}
       <a href="/?brand=${esc(brand.id)}&amp;entry=menu${lang === base ? "" : `&amp;lang=${esc(lang)}`}">${esc(copy.table)}</a>
-      · <a href="${lang === "en" ? "/privacy?lang=en" : "/privacy"}">${lang === "en" ? "Privacy" : "Datenschutz"}</a>
-      · <a href="/contact">${lang === "en" ? "Contact" : "Kontakt"}</a>
+      · <a href="${lang === "en" ? "/privacy?lang=en" : "/privacy"}">${lang === "en" ? "Privacy" : lang === "ka" ? copy.privacy : "Datenschutz"}</a>
+      · <a href="/contact">${lang === "en" ? "Contact" : lang === "ka" ? copy.contact : "Kontakt"}</a>
     </p>
     </div>
   </main>
@@ -416,10 +438,12 @@ function postalAddress(profile, brand) {
   const address = (profile && profile.address) || {};
   const street = address.streetAddress || brand.address;
   if (!street) return null;
-  const node = { "@type": "PostalAddress", streetAddress: street };
+  const market = resolveMarket(brand);
+  const node = { "@type": "PostalAddress", streetAddress: formatMarketAddress(brand, market) || street };
   if (address.addressLocality) node.addressLocality = address.addressLocality;
-  if (address.postalCode) node.postalCode = address.postalCode;
+  if (address.postalCode && market.addressFormat !== "ge") node.postalCode = address.postalCode;
   if (address.addressCountry) node.addressCountry = address.addressCountry;
+  else if (!market.fallback) node.addressCountry = market.code;
   return node;
 }
 
@@ -455,7 +479,8 @@ function menuNode(brand) {
           const node = { "@type": "MenuItem", name: item.name };
           if (item.detail) node.description = item.detail;
           const price = euro(item.price);
-          if (price) node.offers = { "@type": "Offer", price, priceCurrency: "EUR" };
+          const currency = resolveMarket(brand).currency;
+          if (price && currency) node.offers = { "@type": "Offer", price, priceCurrency: currency };
           return node;
         }),
       })),
@@ -588,7 +613,7 @@ function factList(facts) {
 function cuisineLine(profile, copy) {
   const cuisine = profile.servesCuisine || [];
   if (!cuisine.length) return "";
-  const price = profile.priceRange && /^[€$£]{1,4}$/.test(profile.priceRange) ? ` · ${profile.priceRange}` : "";
+  const price = profile.priceRange && /^[€₾$£]{1,4}$/.test(profile.priceRange) ? ` · ${profile.priceRange}` : "";
   return `<p class="meta-line">${esc(copy.cuisine)}: ${esc(cuisine.join(", "))}${esc(price)}</p>`;
 }
 
