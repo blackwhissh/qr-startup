@@ -165,6 +165,7 @@ final class ManagePages {
               <a href="/manage/knowledge?slug=%s">Knowledge</a>
               <a href="/manage/checklist?slug=%s">Checklist</a>
               <a href="/manage/equipment?slug=%s">Equipment</a>
+              <a href="/manage/continuity?slug=%s">Continuity</a>
             </div>
           </section>
         </main>
@@ -190,6 +191,102 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
+                esc(slug),
+                esc(slug)));
+  }
+
+  static String continuity(
+      String csrf,
+      String slug,
+      List<ContinuityStore.Procedure> procedures,
+      boolean editor,
+      boolean outage,
+      java.util.function.LongPredicate acknowledged) {
+    StringBuilder rows = new StringBuilder();
+    for (ContinuityStore.Procedure procedure : procedures) {
+      rows.append("<li><b>")
+          .append(esc(procedure.title()))
+          .append("</b><p>")
+          .append(esc(procedure.body()))
+          .append("</p><p>Fallback: ")
+          .append(esc(procedure.fallback()))
+          .append(" · ")
+          .append(esc(procedure.audience()))
+          .append(" · ")
+          .append(esc(procedure.status()))
+          .append(" · version ")
+          .append(procedure.version())
+          .append("</p>");
+      if (editor && "draft".equals(procedure.status())) {
+        rows.append("<form method=\"post\" action=\"/manage/continuity/approve\"><input type=\"hidden\" name=\"csrf\" value=\"")
+            .append(esc(csrf))
+            .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+            .append(esc(slug))
+            .append("\"><input type=\"hidden\" name=\"id\" value=\"")
+            .append(procedure.id())
+            .append("\"><button type=\"submit\">Approve</button></form>");
+      }
+      if ("approved".equals(procedure.status())) {
+        if (acknowledged.test(procedure.id())) {
+          rows.append("<p>Acknowledged</p>");
+        } else {
+          rows.append("<form method=\"post\" action=\"/manage/continuity/ack\"><input type=\"hidden\" name=\"csrf\" value=\"")
+              .append(esc(csrf))
+              .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+              .append(esc(slug))
+              .append("\"><input type=\"hidden\" name=\"id\" value=\"")
+              .append(procedure.id())
+              .append("\">");
+          if (outage) rows.append("<input type=\"hidden\" name=\"outage\" value=\"1\">");
+          rows.append("<button type=\"submit\">Acknowledge</button></form>");
+        }
+      }
+      rows.append("</li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No approved procedure.</li>");
+    String form =
+        editor && !outage
+            ? """
+              <form method="post" action="/manage/continuity">
+                <input type="hidden" name="csrf" value="%s">
+                <input type="hidden" name="slug" value="%s">
+                <label>Title <input name="title" required maxlength="120"></label>
+                <label>Procedure <textarea name="body" required maxlength="1000"></textarea></label>
+                <label>Fallback contact <input name="fallback" required maxlength="160"></label>
+                <label>Role
+                  <select name="audience">
+                    <option value="staff">Staff</option>
+                    <option value="manager">Manager</option>
+                    <option value="owner">Owner</option>
+                  </select>
+                </label>
+                <button type="submit">Save draft</button>
+              </form>
+              """
+                .formatted(esc(csrf), esc(slug))
+            : "";
+    return layout(
+        "Continuity",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Business continuity</p>
+            <h1>Incident procedures</h1>
+            <p class="lede">%s</p>
+            %s
+            <ul>%s</ul>
+            <p><a href="/manage/continuity?slug=%s&amp;outage=1">Simulated outage</a></p>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(
+                outage
+                    ? "Simulated outage. Only the approved version is shown."
+                    : "Drafts stay hidden until approved. Each role sees the procedure written for that role.",
+                form,
+                rows,
                 esc(slug),
                 esc(slug)));
   }
