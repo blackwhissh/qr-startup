@@ -917,6 +917,7 @@ final class ManagePages {
             <p class="kicker">Printed codes</p>
             <h1>QR placements</h1>
             <p class="lede">Each code belongs to this location. A table card opens the menu. A bill card opens the review page. Older cards that still use the brand address keep working.</p>
+            <p class="links"><a href="/manage/placements/print?slug=%s">Print cards for this location</a></p>
             %s
             %s
             <form method="post" action="/manage/placements" autocomplete="off">
@@ -937,6 +938,7 @@ final class ManagePages {
                 esc(company.name()),
                 esc(company.slug()),
                 signOut(csrf),
+                esc(company.slug()),
                 error(error),
                 createdId == null || createdId.isBlank()
                     ? ""
@@ -968,6 +970,15 @@ final class ManagePages {
         body.append("<input type=\"hidden\" name=\"id\" value=\"").append(esc(row.id())).append("\">");
         body.append("<input type=\"hidden\" name=\"paused\" value=\"").append(row.paused() ? "false" : "true").append("\">");
         body.append("<button type=\"submit\">").append(row.paused() ? "Resume" : "Pause").append("</button>");
+        body.append("<p class=\"links\"><a href=\"/manage/placements/")
+            .append(esc(row.id()))
+            .append("/card.svg?slug=")
+            .append(esc(company.slug()))
+            .append("\">Download SVG</a> <a href=\"/manage/placements/")
+            .append(esc(row.id()))
+            .append("/card.png?slug=")
+            .append(esc(company.slug()))
+            .append("\">Download PNG</a></p>");
         body.append("</form>");
         body.append("<form method=\"post\" action=\"/manage/placements/reassign\">");
         body.append("<input type=\"hidden\" name=\"csrf\" value=\"").append(esc(csrf)).append("\">");
@@ -987,6 +998,45 @@ final class ManagePages {
     body.append("</section></main>");
     return layout("QR placements", body.toString());
   }
+
+  static String printCards(String csrf, Company company, List<PrintCard> cards) {
+    StringBuilder body = new StringBuilder();
+    body.append("""
+        <header class="bar wide">
+          <a class="brand" href="/manage/placements?slug=%s"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>%s</nav>
+        </header>
+        <main class="wrap wide">
+          <section class="card">
+            <p class="kicker">This location only</p>
+            <h1>Print cards</h1>
+            <p class="lede">These cards belong to %s. A card from another business is not included.</p>
+        """
+            .formatted(esc(company.slug()), esc(company.name()), signOut(csrf), esc(company.name())));
+    for (PrintCard card : cards) {
+      body.append("<article class=\"print-card\"><h2>")
+          .append(esc(card.label()))
+          .append("</h2><p>")
+          .append(esc(card.campaign()))
+          .append("</p>")
+          .append(card.svg())
+          .append("<p class=\"fallback\">")
+          .append(esc(card.url()))
+          .append("</p><p class=\"links\"><a href=\"/manage/placements/")
+          .append(esc(card.id()))
+          .append("/card.svg?slug=")
+          .append(esc(company.slug()))
+          .append("\">Download SVG</a> <a href=\"/manage/placements/")
+          .append(esc(card.id()))
+          .append("/card.png?slug=")
+          .append(esc(company.slug()))
+          .append("\">Download PNG</a></p></article>");
+    }
+    body.append("</section></main>");
+    return layout("Print cards", body.toString());
+  }
+
+  record PrintCard(String id, String label, String campaign, String url, String svg) {}
 
   private static String signOut(String csrf) {
     return "<form method=\"post\" action=\"/manage/logout\"><input type=\"hidden\" name=\"csrf\" value=\""

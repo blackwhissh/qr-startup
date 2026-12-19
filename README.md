@@ -167,6 +167,7 @@ Set values in your shell or a local env file that is **not** committed. Names on
 | `ANALYTICS_EVENT_RETENTION_DAYS` | analytics | Guest event retention (default **90**, QR-26 draft) |
 | `ANALYTICS_DEMO_RETENTION_DAYS` | analytics | Demo observation retention (default **30**, QR-26 draft) |
 | `KARTE_PUBLIC_CONTACT` | content | Public operator contact on `/contact` (falls back to `hello@karte.local`) |
+| `KARTE_PUBLIC_ORIGIN` | desk | Optional public origin printed on placement cards. Empty uses the desk request host |
 | `SPRING_DATASOURCE_URL` | each service | JDBC URL (H2 default if unset) |
 | `SPRING_DATASOURCE_USERNAME` | each service | DB user |
 | `SPRING_DATASOURCE_PASSWORD` | each service | DB password |
@@ -190,6 +191,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 **Placement codes (QR-35):** `/manage/placements` creates one opaque `/q/{id}` per table or bill. A paused code shows a paused page. Older `/?brand=…&entry=menu|review` links still open the guest card. See [`docs/pilot-qr-35.md`](docs/pilot-qr-35.md).
 
 **Historical attribution (QR-36):** a scan stores the placement label, campaign, destination, and revision from that moment. Reassigning the code later leaves earlier events unchanged. A repeated request id counts once. A missing or foreign placement id is stored as unknown. See [`docs/pilot-qr-36.md`](docs/pilot-qr-36.md).
+
+**Printable placement cards (QR-37):** `/manage/placements/print` renders this location's table and bill cards. SVG and PNG downloads decode to `/q/{id}`, and the link is also printed as text. See [`docs/pilot-qr-37.md`](docs/pilot-qr-37.md).
 
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
