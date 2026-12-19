@@ -83,6 +83,28 @@ public class InternalContentController {
 
   public record AvailabilityRequest(String itemId, Boolean available) {}
 
+  @GetMapping("/internal/profiles/{slug}/passport")
+  public java.util.List<ProfileStore.PassportItem> passport(@PathVariable String slug) {
+    return profiles.passport(slug);
+  }
+
+  @PostMapping("/internal/profiles/{slug}/passport")
+  public Warning savePassport(
+      @PathVariable String slug,
+      @RequestBody PassportRequest body,
+      @RequestHeader(value = "X-Editor", required = false) String editor) {
+    return new Warning(
+        profiles.savePassport(
+            slug,
+            body == null ? "" : body.itemId(),
+            body == null ? "" : body.englishName(),
+            body != null && Boolean.TRUE.equals(body.approved()),
+            body == null ? "unknown" : body.gluten(),
+            editor));
+  }
+
+  public record PassportRequest(String itemId, String englishName, Boolean approved, String gluten) {}
+
   @GetMapping("/internal/profiles/{slug}/draft")
   public DraftStatus draft(@PathVariable String slug) {
     return new DraftStatus(profiles.hasDraft(slug));

@@ -118,6 +118,7 @@ final class ManagePages {
               <a class="button" href="/manage/setup">Finish first publication</a>
               <a href="/manage/edit">Edit menu and hours</a>
               <a href="/manage/availability?slug=%s">Sold out</a>
+              <a href="/manage/passport?slug=%s">Passport</a>
               <a href="/manage/team">Team</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
@@ -130,6 +131,7 @@ final class ManagePages {
                 esc(account.companyName() == null ? "Management" : account.companyName()),
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -1084,6 +1086,60 @@ final class ManagePages {
                 esc(String.valueOf(report.getOrDefault("rawEvents", 0))),
                 rows);
     return layout("Placement activity", body);
+  }
+
+  static String passport(
+      String csrf, Company company, List<CatalogClient.PassportItem> items, String error, String saved) {
+    StringBuilder rows = new StringBuilder();
+    for (CatalogClient.PassportItem item : items) {
+      rows.append("<li><b>")
+          .append(esc(item.name()))
+          .append("</b><form method=\"post\" action=\"/manage/passport\">")
+          .append("<input type=\"hidden\" name=\"csrf\" value=\"")
+          .append(esc(csrf))
+          .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+          .append(esc(company.slug()))
+          .append("\"><input type=\"hidden\" name=\"itemId\" value=\"")
+          .append(esc(item.id()))
+          .append("\"><label>English name <input name=\"englishName\" value=\"")
+          .append(esc(item.englishName()))
+          .append("\"></label><label><input type=\"checkbox\" name=\"approved\" value=\"true\"")
+          .append(item.approved() ? " checked" : "")
+          .append("> Approved</label><label>Gluten <select name=\"gluten\">")
+          .append(option("unknown", "Not confirmed", item.gluten()))
+          .append(option("contains", "Contains", item.gluten()))
+          .append(option("absent", "Confirmed absent", item.gluten()))
+          .append("</select></label><button type=\"submit\">Save</button></form></li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No menu items yet.</li>");
+    String body =
+        """
+        <header class="bar wide">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>%s</nav>
+        </header>
+        <main class="wrap wide">
+          <section class="card">
+            <p class="kicker">Dish details</p>
+            <h1>Passport</h1>
+            <p class="lede">An English name stays private until you approve it. Not confirmed never means the dish is free from that allergen.</p>
+            %s
+            %s
+            <ul class="plain">%s</ul>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(company.name()),
+                signOut(csrf),
+                error(error),
+                saved == null || saved.isBlank() ? "" : "<p class=\"ok\">" + esc(saved) + "</p>",
+                rows);
+    return layout("Passport", body);
+  }
+
+  private static String option(String value, String label, String current) {
+    return "<option value=\"" + value + "\"" + (value.equals(current) ? " selected" : "") + ">" + label + "</option>";
   }
 
   static String availability(

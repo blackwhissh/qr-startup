@@ -107,6 +107,42 @@ public class ProfileStore {
     }
   }
 
+  public List<PassportItem> passport(String slug) {
+    BrandDocument current =
+        documents
+            .findBySlug(slug)
+            .orElseThrow(() -> new BusinessService.ManageException("This business has no page to edit yet."));
+    try {
+      return readPassport(current.documentJson());
+    } catch (IOException | RuntimeException error) {
+      throw new BusinessService.ManageException("The page file could not be read.");
+    }
+  }
+
+  public String savePassport(
+      String slug, String itemId, String englishName, boolean approved, String gluten, String editor) {
+    Company company =
+        companies.findBySlug(slug).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
+    BrandDocument current =
+        documents
+            .findBySlug(slug)
+            .orElseThrow(() -> new BusinessService.ManageException("This business has no page to edit yet."));
+    String chosen = itemId == null ? "" : itemId.trim();
+    if (!chosen.matches("[a-z0-9-]{1,40}")) {
+      throw new BusinessService.ManageException("Choose a menu item.");
+    }
+    String state = gluten == null ? "unknown" : gluten.trim();
+    if (!state.equals("contains") && !state.equals("absent") && !state.equals("unknown")) {
+      throw new BusinessService.ManageException("Choose contains, confirmed absent, or not confirmed.");
+    }
+    try {
+      String nextJson = writePassport(MenuIds.ensure(current.documentJson()), chosen, englishName, approved, state);
+      return commit(company, current, nextJson, editor, company.name(), "Saved the dish details, but the public page was not rebuilt.");
+    } catch (IOException | RuntimeException error) {
+      throw new BusinessService.ManageException("The dish details could not be saved.");
+    }
+  }
+
   /** Sold-out changes publish immediately and do not publish an unpublished price draft. */
   public String setAvailability(String slug, String itemId, boolean available, String editor) {
     Company company =
@@ -193,6 +229,80 @@ public class ProfileStore {
     if (!found) return new Marked(json, false);
     return new Marked(mapper.writeValueAsString(brand), changed);
   }
+
+  private List<PassportItem> readPassport(String json) throws IOException {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> brand = mapper.readValue(json, Map.class);
+    List<PassportItem> items = new ArrayList<>();
+    Object groupsRaw = brand.get("menuGroups");
+    if (!(groupsRaw instanceof List<?> groups)) return items;
+    for (Object groupRow : groups) {
+      if (!(groupRow instanceof Map<?, ?> group)) continue;
+      Object itemsRaw = group.get("items");
+      if (!(itemsRaw instanceof List<?> rows)) continue;
+      for (Object itemRow : rows) {
+        if (!(itemRow instanceof Map<?, ?> item)) continue;
+        String id = item.get("id") == null ? "" : String.valueOf(item.get("id"));
+        String name = item.get("name") == null ? "" : String.valueOf(item.get("name"));
+        String english = "";
+        boolean approved = false;
+        String gluten = "unknown";
+        if (item.get("passport") instanceof Map<?, ?> passport) {
+          if (passport.get("translations") instanceof Map<?, ?> translations
+              && translations.get("en") instanceof Map<?, ?> en) {
+            english = en.get("name") == null ? "" : String.valueOf(en.get("name"));
+            approved = Boolean.TRUE.equals(en.get("approved"));
+          }
+          if (passport.get("allergens") instanceof Map<?, ?> allergens && allergens.get("gluten") != null) {
+            gluten = String.valueOf(allergens.get("gluten"));
+          }
+        }
+        items.add(new PassportItem(id, name, english, approved, gluten));
+      }
+    }
+    return items;
+  }
+
+  private String writePassport(String json, String itemId, String englishName, boolean approved, String gluten)
+      throws IOException {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> brand = mapper.readValue(json, Map.class);
+    boolean found = false;
+    Object groupsRaw = brand.get("menuGroups");
+    if (groupsRaw instanceof List<?> groups) {
+      for (Object groupRow : groups) {
+        if (!(groupRow instanceof Map<?, ?> group)) continue;
+        Object itemsRaw = group.get("items");
+        if (!(itemsRaw instanceof List<?> rows)) continue;
+        for (Object itemRow : rows) {
+          if (!(itemRow instanceof Map<?, ?> raw)) continue;
+          @SuppressWarnings("unchecked")
+          Map<String, Object> item = (Map<String, Object>) raw;
+          if (!itemId.equals(String.valueOf(item.get("id")))) continue;
+          found = true;
+          @SuppressWarnings("unchecked")
+          Map<String, Object> passport =
+              item.get("passport") instanceof Map<?, ?> existing
+                  ? (Map<String, Object>) existing
+                  : new java.util.LinkedHashMap<>();
+          Map<String, Object> translations = new java.util.LinkedHashMap<>();
+          Map<String, Object> english = new java.util.LinkedHashMap<>();
+          english.put("name", englishName == null ? "" : englishName.trim());
+          english.put("approved", approved);
+          translations.put("en", english);
+          passport.put("translations", translations);
+          Map<String, Object> allergens = new java.util.LinkedHashMap<>();
+          allergens.put("gluten", gluten);
+          passport.put("allergens", allergens);
+          item.put("passport", passport);
+        }
+      }
+    }
+    if (!found) throw new BusinessService.ManageException("That item is not on this menu.");
+    return mapper.writeValueAsString(brand);
+  }
+
+  public record PassportItem(String id, String name, String englishName, boolean approved, String gluten) {}
 
   private boolean hasItem(String json, String itemId) throws IOException {
     return readMenu(json).stream().anyMatch(item -> itemId.equals(item.id()));
