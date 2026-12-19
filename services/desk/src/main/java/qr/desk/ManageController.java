@@ -45,6 +45,7 @@ public class ManageController {
   private final KnowledgeStore knowledge;
   private final ChecklistStore checklists;
   private final EquipmentStore equipment;
+  private final ContinuityStore continuity;
   private final String publicOrigin;
 
   public ManageController(
@@ -68,6 +69,7 @@ public class ManageController {
       KnowledgeStore knowledge,
       ChecklistStore checklists,
       EquipmentStore equipment,
+      ContinuityStore continuity,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -89,6 +91,7 @@ public class ManageController {
     this.knowledge = knowledge;
     this.checklists = checklists;
     this.equipment = equipment;
+    this.continuity = continuity;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -952,6 +955,124 @@ public class ManageController {
     } catch (BusinessService.ManageException error) {
       return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
     }
+  }
+
+  @GetMapping("/manage/continuity")
+  public ResponseEntity<String> continuityPage(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String outage) {
+    try {
+      Account account = auth.current(request);
+      String chosen = continuitySlug(request, slug);
+      boolean editor = account.operator() || access.allows(account, chosen, AccessPolicy.Capability.EDIT);
+      String role = account.operator() ? "operator" : memberships.role(account.id(), chosen).orElse("staff");
+      boolean simulated = "1".equals(outage);
+      if (!simulated) {
+        companies.findBySlug(chosen).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
+      }
+      List<ContinuityStore.Procedure> rows = continuity.visible(chosen, editor && !simulated, role);
+      return page(
+          ManagePages.continuity(
+              auth.csrf(request),
+              chosen,
+              rows,
+              editor && !simulated,
+              simulated,
+              id -> continuity.acknowledged(id, account.id())));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/continuity")
+  public ResponseEntity<String> continuityDraft(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String title,
+      @RequestParam(defaultValue = "") String body,
+      @RequestParam(defaultValue = "") String fallback,
+      @RequestParam(defaultValue = "staff") String audience) {
+    try {
+      String chosen = continuitySlug(request, slug);
+      Account account = auth.current(request);
+      boolean editor = account.operator() || access.allows(account, chosen, AccessPolicy.Capability.EDIT);
+      if (!editor) return ResponseEntity.status(403).build();
+      if (auth.csrfOk(request) && !title.isBlank() && !body.isBlank() && !fallback.isBlank()) {
+        String role = audience.matches("staff|manager|owner") ? audience : "staff";
+        continuity.saveDraft(chosen, title.trim(), body.trim(), fallback.trim(), role);
+      }
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/continuity?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/continuity/approve")
+  public ResponseEntity<String> continuityApprove(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam long id) {
+    try {
+      String chosen = continuitySlug(request, slug);
+      Account account = auth.current(request);
+      boolean editor = account.operator() || access.allows(account, chosen, AccessPolicy.Capability.EDIT);
+      if (!editor) return ResponseEntity.status(403).build();
+      if (auth.csrfOk(request)) continuity.approve(chosen, id);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/continuity?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/continuity/ack")
+  public ResponseEntity<String> continuityAck(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam long id,
+      @RequestParam(defaultValue = "") String outage) {
+    try {
+      String chosen = continuitySlug(request, slug);
+      Account account = auth.current(request);
+      if (auth.csrfOk(request)) continuity.acknowledge(chosen, id, account.id());
+      String next = "/manage/continuity?slug=" + chosen + ("1".equals(outage) ? "&outage=1" : "");
+      return ResponseEntity.status(303).header("Location", next).cacheControl(CacheControl.noStore()).build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  private String continuitySlug(HttpServletRequest request, String slug) {
+    Account account = auth.current(request);
+    if (account == null) throw new BusinessService.ManageException("Sign in required.");
+    String chosen = slug == null ? "" : slug.trim();
+    if (!account.operator()) {
+      String own = access.primarySlug(account);
+      if (own.isEmpty()) throw new BusinessService.ManageException("This sign-in is not attached to a business.");
+      if (!chosen.isEmpty() && !access.allows(account, chosen, AccessPolicy.Capability.HANDOVER)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+      chosen = chosen.isEmpty() ? own : chosen;
+      if (!access.allows(account, chosen, AccessPolicy.Capability.HANDOVER)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+    } else if (chosen.isEmpty()) {
+      throw new BusinessService.ManageException("Choose a business from the list.");
+    }
+    if (!chosen.matches("[a-z0-9-]{2,40}")) throw new BusinessService.ManageException("Unknown business.");
+    return chosen;
   }
 
   @GetMapping("/equipment/{token}")

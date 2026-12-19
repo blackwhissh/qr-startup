@@ -93,6 +93,18 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v19UpgradeAddsContinuityTables() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 19 where singleton = 1");
+    jdbc.execute("drop table continuity_acks");
+    jdbc.execute("drop table continuity_procedures");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from continuity_procedures", Integer.class));
+  }
+
+  @Test
   void v18UpgradeAddsEquipmentTables() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 18 where singleton = 1");
