@@ -233,6 +233,11 @@ body.is-dining {
   margin-top: 32px;
 }
 
+.dining .assist,
+.dining .rating-choice {
+  margin: 16px 20px 0;
+}
+
 .lede,
 .menu-head p,
 .dish small,

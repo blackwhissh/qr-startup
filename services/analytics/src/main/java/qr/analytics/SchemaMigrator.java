@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 3;
+  public static final int CURRENT_VERSION = 4;
 
   private static final Logger log = LoggerFactory.getLogger(SchemaMigrator.class);
 
@@ -65,6 +65,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureCurrentEventsTable();
       ensurePlacementIdColumn();
       ensureAttributionColumns();
+      ensureAssistTable();
       return;
     }
 
@@ -89,6 +90,13 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureCurrentEventsTable();
       ensurePlacementIdColumn();
       ensureAttributionColumns();
+      return;
+    }
+    if (targetVersion == 4) {
+      ensureCurrentEventsTable();
+      ensurePlacementIdColumn();
+      ensureAttributionColumns();
+      ensureAssistTable();
       return;
     }
     throw new IllegalStateException("No analytics upgrade path to version " + targetVersion);
@@ -245,6 +253,26 @@ public class SchemaMigrator implements ApplicationRunner {
     if (!tableExists("EVENTS") || !columnExists("EVENTS", "COMPANY_ID")) return;
     if (columnExists("EVENTS", "PLACEMENT_ID")) return;
     jdbc.execute("alter table events add column placement_id varchar(32) not null default ''");
+  }
+
+  private void ensureAssistTable() {
+    jdbc.execute(
+        """
+        create table if not exists assist_requests (
+          id varchar(32) primary key,
+          company_id bigint not null,
+          company_slug varchar(40) not null,
+          placement_id varchar(16) not null,
+          kind varchar(16) not null,
+          status varchar(16) not null,
+          request_id varchar(64) not null,
+          created_at bigint not null
+        )
+        """);
+    jdbc.execute(
+        "create unique index if not exists assist_company_request on assist_requests (company_id, request_id)");
+    jdbc.execute(
+        "create index if not exists assist_open_kind on assist_requests (company_id, placement_id, kind, status)");
   }
 
   private void ensureEventsIndex() {

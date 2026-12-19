@@ -93,7 +93,7 @@ Set `hero.src` and `highlights[].src` to photos under `img/` or HTTPS URLs. Prov
 | CSRF + origin | manage HTML forms / desk mutations | Session CSRF token; login rotates the session id; `Origin`/`Referer` must match the desk host on POST/PUT/PATCH/DELETE |
 | Login lockout | desk | 8 failures / 15 minutes per client |
 | Roles | `accounts.role` | Operator: all businesses, create, password reset, review sync. Owner: own company only |
-| `X-Internal-Token` | content `/internal/**`; analytics everything except `POST /api/events` and `/actuator/**` | Shared `INTERNAL_TOKEN` |
+| `X-Internal-Token` | content `/internal/**`; analytics everything except `POST /api/events`, `POST /api/assist`, and `/actuator/**` | Shared `INTERNAL_TOKEN` |
 | Public | guest pages, places, `/business`, `POST /api/events` | Events rate-limited per visitor |
 
 ### APIs (via gateway on `:8080`)
@@ -101,6 +101,7 @@ Set `hero.src` and `highlights[].src` to photos under `img/` or HTTPS URLs. Prov
 **Public**
 
 - `POST /api/events` → analytics (guest scan/click ingest)
+- `POST /api/assist` → analytics (table bill, help, and private issue)
 - `GET /`, `/places/...`, `/business/...`, static under `page/` → content
 
 **Signed-in browser (desk session)**
@@ -206,6 +207,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Dish passport (QR-43):** An unapproved English name stays private. Allergen lines distinguish contains, confirmed absence, and not confirmed. The guest card and the public page show the approved details. See [`docs/pilot-qr-43.md`](docs/pilot-qr-43.md).
 
+**Table requests (QR-44):** A staffed table code can ask for the bill, help, or a private issue. Repeated taps keep one request. Closed service offers a fallback. Every rating keeps the same Google review link. See [`docs/pilot-qr-44.md`](docs/pilot-qr-44.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
@@ -275,7 +278,7 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 5** (`create_requests`, location memberships, invitations, recovery tokens); analytics is at **3** (placement snapshot and request id on events).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 5** (`create_requests`, location memberships, invitations, recovery tokens); analytics is at **4** (placement snapshot, request id, and table requests).
 
 | Starting state | Behaviour |
 | --- | --- |

@@ -119,6 +119,7 @@ final class ManagePages {
               <a href="/manage/edit">Edit menu and hours</a>
               <a href="/manage/availability?slug=%s">Sold out</a>
               <a href="/manage/passport?slug=%s">Passport</a>
+              <a href="/manage/assist?slug=%s">Requests</a>
               <a href="/manage/team">Team</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
@@ -131,6 +132,7 @@ final class ManagePages {
                 esc(account.companyName() == null ? "Management" : account.companyName()),
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -1192,6 +1194,38 @@ final class ManagePages {
                 saved == null || saved.isBlank() ? "" : "<p class=\"ok\">" + esc(saved) + "</p>",
                 rows);
     return layout("Sold out", body);
+  }
+
+  static String assist(String csrf, Company company, List<java.util.Map<String, Object>> requests) {
+    StringBuilder rows = new StringBuilder();
+    if (requests == null || requests.isEmpty()) {
+      rows.append("<li>No open requests.</li>");
+    } else {
+      for (java.util.Map<String, Object> request : requests) {
+        rows.append("<li>")
+            .append(esc(String.valueOf(request.getOrDefault("kind", ""))))
+            .append(" · ")
+            .append(esc(String.valueOf(request.getOrDefault("placementId", ""))))
+            .append("</li>");
+      }
+    }
+    String body =
+        """
+        <header class="bar">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>%s</nav>
+        </header>
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Table requests</p>
+            <h1>Requests</h1>
+            <p class="lede">Bill, help, and private issue requests from this location stay here. Assignment comes later.</p>
+            <ul class="plain">%s</ul>
+          </section>
+        </main>
+        """
+            .formatted(esc(company.name()), signOut(csrf), rows);
+    return layout("Requests", body);
   }
 
   static String printCards(String csrf, Company company, List<PrintCard> cards) {

@@ -96,6 +96,21 @@ public class AnalyticsClient {
     return body == null ? Map.of() : body;
   }
 
+  public List<Map<String, Object>> assistRequests(String slug) {
+    try {
+      List<Map<String, Object>> rows =
+          http.get()
+              .uri("/internal/assist/{slug}", slug)
+              .retrieve()
+              .body(new ParameterizedTypeReference<>() {});
+      return rows == null ? List.of() : rows;
+    } catch (RestClientResponseException error) {
+      throw new BusinessService.ManageException("Requests could not be loaded.");
+    } catch (RuntimeException error) {
+      throw new BusinessService.ManageException("Requests could not be loaded.");
+    }
+  }
+
   public void delete(String slug) {
     try {
       http.delete().uri("/internal/companies/{slug}", slug).retrieve().toBodilessEntity();
