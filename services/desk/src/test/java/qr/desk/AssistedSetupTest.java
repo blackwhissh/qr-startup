@@ -91,7 +91,7 @@ class AssistedSetupTest {
         .contains("First publication")
         .contains("Opening hours")
         .contains("Euro")
-        .contains("Printable cards")
+        .contains("Download QR cards")
         .contains("Publish first menu");
   }
 

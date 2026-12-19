@@ -833,8 +833,8 @@ function empty(title, copy) {
 
 function emptyCompany() {
   return empty(
-    "No events yet",
-    "Open a table card or receipt for this company to record the first scan. The pages stay in place so the first event has somewhere to land."
+    "No guest activity yet",
+    "This dashboard shows only recorded scans and clicks. It does not show sample numbers. Open a table card or receipt to record the first scan."
   );
 }
 

@@ -229,6 +229,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Onboarding progress (QR-57):** `/manage/signup` creates a verified account. Business type, profile, menu, hours, and trial steps resume only for that account. A repeated trial submit keeps one organization. See [`docs/pilot-qr-57.md`](docs/pilot-qr-57.md).
 
+**First publication (QR-58):** A signed-in owner can preview the saved page, add an https booking link, download QR cards, publish, and open a dashboard that stays empty until a real scan. A failed publish can be retried. See [`docs/pilot-qr-58.md`](docs/pilot-qr-58.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
