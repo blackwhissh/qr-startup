@@ -162,6 +162,7 @@ final class ManagePages {
               <a href="/analytics?company=%s">Analytics</a>
               <a href="/manage/google?slug=%s">Google</a>
               <a href="/manage/reputation?slug=%s">Reputation</a>
+              <a href="/manage/knowledge?slug=%s">Knowledge</a>
             </div>
           </section>
         </main>
@@ -185,6 +186,70 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
+                esc(slug)));
+  }
+
+  static String knowledge(String csrf, String slug, List<KnowledgeStore.Card> cards, boolean editor, String error) {
+    StringBuilder rows = new StringBuilder();
+    for (KnowledgeStore.Card card : cards) {
+      rows.append("<li><b>")
+          .append(esc(card.question()))
+          .append("</b><p>")
+          .append(esc(card.answer()))
+          .append("</p><p>Source: ")
+          .append(esc(card.source()))
+          .append(" · ")
+          .append(esc(card.status()))
+          .append(" · version ")
+          .append(card.version())
+          .append("</p>");
+      if (editor && "draft".equals(card.status())) {
+        rows.append("<form method=\"post\" action=\"/manage/knowledge/approve\"><input type=\"hidden\" name=\"csrf\" value=\"")
+            .append(esc(csrf))
+            .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+            .append(esc(slug))
+            .append("\"><input type=\"hidden\" name=\"id\" value=\"")
+            .append(card.id())
+            .append("\"><button type=\"submit\">Approve</button></form>");
+      }
+      rows.append("</li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No approved answers.</li>");
+    String form =
+        editor
+            ? """
+              <form method="post" action="/manage/knowledge">
+                <input type="hidden" name="csrf" value="%s">
+                <input type="hidden" name="slug" value="%s">
+                <label>Question <input name="question" required maxlength="240"></label>
+                <label>Answer <textarea name="answer" required maxlength="1000"></textarea></label>
+                <label>Source <input name="source" required maxlength="160"></label>
+                <label>Expires <input name="expires" type="date" required></label>
+                <button type="submit">Save draft</button>
+              </form>
+              """
+                .formatted(esc(csrf), esc(slug))
+            : "";
+    return layout(
+        "Knowledge",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Staff knowledge</p>
+            <h1>Approved answers</h1>
+            <p class="lede">Drafts and expired answers stay hidden from staff.</p>
+            %s
+            <ul>%s</ul>
+            %s
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(
+                error == null || error.isBlank() ? "" : "<p class=\"error\">" + esc(error) + "</p>",
+                rows,
+                form,
                 esc(slug)));
   }
 

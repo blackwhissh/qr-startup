@@ -42,6 +42,7 @@ public class ManageController {
   private final AccountCloseService closures;
   private final LocationCompare compare;
   private final ReputationStore reputation;
+  private final KnowledgeStore knowledge;
   private final String publicOrigin;
 
   public ManageController(
@@ -62,6 +63,7 @@ public class ManageController {
       AccountCloseService closures,
       LocationCompare compare,
       ReputationStore reputation,
+      KnowledgeStore knowledge,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -80,6 +82,7 @@ public class ManageController {
     this.closures = closures;
     this.compare = compare;
     this.reputation = reputation;
+    this.knowledge = knowledge;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -660,6 +663,55 @@ public class ManageController {
         hoursNote,
         current.requestKey(),
         organizationSlug);
+  }
+
+  @GetMapping("/manage/knowledge")
+  public ResponseEntity<String> knowledgePage(HttpServletRequest request, @RequestParam String slug) {
+    Account account = auth.current(request);
+    if (account == null || (!account.operator() && !access.allows(account, slug, AccessPolicy.Capability.VIEW))) {
+      return ResponseEntity.status(403).build();
+    }
+    boolean editor = account.operator() || access.allows(account, slug, AccessPolicy.Capability.EDIT);
+    return page(ManagePages.knowledge(auth.csrf(request), slug, knowledge.visible(slug, editor, System.currentTimeMillis()), editor, ""));
+  }
+
+  @PostMapping("/manage/knowledge")
+  public ResponseEntity<String> knowledgeDraft(
+      HttpServletRequest request,
+      @RequestParam String slug,
+      @RequestParam String question,
+      @RequestParam String answer,
+      @RequestParam String source,
+      @RequestParam String expires) {
+    Account account = auth.current(request);
+    if (account == null || (!account.operator() && !access.allows(account, slug, AccessPolicy.Capability.EDIT))) {
+      return ResponseEntity.status(403).build();
+    }
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.knowledge(auth.csrf(request), slug, knowledge.visible(slug, true, System.currentTimeMillis()), true, "Save the draft again."));
+    }
+    long expiresAt;
+    try {
+      expiresAt = java.time.LocalDate.parse(expires).plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+    } catch (RuntimeException error) {
+      return page(ManagePages.knowledge(auth.csrf(request), slug, knowledge.visible(slug, true, System.currentTimeMillis()), true, "Enter an expiry date."));
+    }
+    if (question.isBlank() || answer.isBlank() || source.isBlank()) {
+      return page(ManagePages.knowledge(auth.csrf(request), slug, knowledge.visible(slug, true, System.currentTimeMillis()), true, "Enter the question, answer, and source."));
+    }
+    knowledge.saveDraft(slug, question.trim(), answer.trim(), source.trim(), expiresAt);
+    return ResponseEntity.status(303).header("Location", "/manage/knowledge?slug=" + slug).cacheControl(CacheControl.noStore()).build();
+  }
+
+  @PostMapping("/manage/knowledge/approve")
+  public ResponseEntity<String> knowledgeApprove(
+      HttpServletRequest request, @RequestParam String slug, @RequestParam long id) {
+    Account account = auth.current(request);
+    if (account == null || (!account.operator() && !access.allows(account, slug, AccessPolicy.Capability.EDIT))) {
+      return ResponseEntity.status(403).build();
+    }
+    if (auth.csrfOk(request)) knowledge.approve(slug, id);
+    return ResponseEntity.status(303).header("Location", "/manage/knowledge?slug=" + slug).cacheControl(CacheControl.noStore()).build();
   }
 
   @GetMapping("/manage/reputation")
