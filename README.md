@@ -27,7 +27,7 @@ This stage is a **working vertical slice**, not the full roadmap in the PDF plan
 
 Planning PDFs at the repo root describe a broader product. **Treat code as source of truth**; do not implement PDF-only modules unless a ticket asks for them.
 
-**Pilot:** city **Gori** ([QR-9](docs/pilot-qr-9.md)); owner interview kit ([QR-10](docs/pilot-qr-10.md)); privacy / tracking review kit ([QR-25](docs/pilot-qr-25.md)).
+**Pilot:** city **Gori** ([QR-9](docs/pilot-qr-9.md)); owner interview kit ([QR-10](docs/pilot-qr-10.md)); privacy / tracking review kit ([QR-25](docs/pilot-qr-25.md)). Privacy limits ([QR-26](docs/pilot-qr-26.md)).
 
 **Publication store (QR-16):** PostgreSQL is the system of record for profiles/menus; caching later ([decision](docs/pilot-qr-16.md)).
 
@@ -164,6 +164,9 @@ Set values in your shell or a local env file that is **not** committed. Names on
 | `INTERNAL_TOKEN` | content, analytics, desk | Shared service-to-service token |
 | `ANALYTICS_GOOGLE_ACCESS_TOKEN` | analytics | Optional Google reviews; empty → reconnect (no fabricated reviews) |
 | `ANALYTICS_DEMO_FIXTURES` | analytics | Optional. `true` enables Linden sample visits + fixture review sync for local demos (default off) |
+| `ANALYTICS_EVENT_RETENTION_DAYS` | analytics | Guest event retention (default **90**, QR-26 draft) |
+| `ANALYTICS_DEMO_RETENTION_DAYS` | analytics | Demo observation retention (default **30**, QR-26 draft) |
+| `KARTE_PUBLIC_CONTACT` | content | Public operator contact on `/contact` (falls back to `hello@karte.local`) |
 | `SPRING_DATASOURCE_URL` | each service | JDBC URL (H2 default if unset) |
 | `SPRING_DATASOURCE_USERNAME` | each service | DB user |
 | `SPRING_DATASOURCE_PASSWORD` | each service | DB password |
@@ -183,6 +186,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 | **Owner (any new business)** | Operator creates a business under `/manage` → one-time owner email/password is shown on the created page. Do **not** create slug `cafe` (reserved for Linden). |
 
 **Management scope (QR-21):** Owners may edit/export only their own `company`/`slug`. Missing, blank, duplicated, or foreign scope on `/api/analytics/**` and `/api/reviews` fails closed (HTTP 403). Anonymous callers get 401 on those APIs and a redirect to `/manage` for HTML routes. `/api/companies` returns only the signed-in owner’s row.
+
+**Privacy limits (QR-26, draft defaults):** Guest tracking is optional — declining leaves the menu usable. `/privacy` and `/contact` are public. Signed-in export/purge: `GET /api/privacy/export?company=` and `POST /api/privacy/purge?company=` (CSRF). See [`docs/pilot-qr-26.md`](docs/pilot-qr-26.md).
 
 To exercise the **owner** UI against Linden specifically, either use the operator account or add an owner row yourself in a private env (never commit passwords). For a normal owner path in demos, create a second business with a different name.
 

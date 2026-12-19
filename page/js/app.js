@@ -1113,9 +1113,76 @@ function textLink(action, className) {
   return link;
 }
 
+function trackingChoice() {
+  try {
+    return localStorage.getItem("qr-tracking");
+  } catch (error) {
+    return "deny";
+  }
+}
+
+function trackingAllowed() {
+  return trackingChoice() === "allow";
+}
+
+function setTrackingChoice(value) {
+  try {
+    localStorage.setItem("qr-tracking", value);
+  } catch (error) {
+    /* Menu stays usable without storage. */
+  }
+}
+
+function mountPrivacyChrome(lang) {
+  if (document.body.hasAttribute("data-demo") || params.get("print") === "cards") return;
+  if (!document.querySelector("#privacy-links")) {
+    const links = document.createElement("p");
+    links.id = "privacy-links";
+    links.className = "privacy-links";
+    const privacy = document.createElement("a");
+    privacy.href = lang === "en" ? "/privacy?lang=en" : "/privacy";
+    privacy.textContent = lang === "en" ? "Privacy" : "Datenschutz";
+    const contact = document.createElement("a");
+    contact.href = "/contact";
+    contact.textContent = lang === "en" ? "Contact" : "Kontakt";
+    links.append(privacy, document.createTextNode(" · "), contact);
+    document.body.appendChild(links);
+  }
+  if (trackingChoice()) return;
+  if (document.querySelector("#tracking-banner")) return;
+  const banner = document.createElement("div");
+  banner.id = "tracking-banner";
+  banner.setAttribute("role", "dialog");
+  banner.setAttribute("aria-label", lang === "en" ? "Optional visit tracking" : "Optionale Besuchsmessung");
+  const text = document.createElement("p");
+  text.textContent =
+    lang === "en"
+      ? "Optional anonymous visit counts help the venue. The menu works either way."
+      : "Optionale anonyme Besuchszählung hilft dem Betrieb. Die Karte funktioniert in jedem Fall.";
+  const allow = document.createElement("button");
+  allow.type = "button";
+  allow.textContent = lang === "en" ? "Allow counts" : "Zählung erlauben";
+  const deny = document.createElement("button");
+  deny.type = "button";
+  deny.textContent = lang === "en" ? "Decline" : "Ablehnen";
+  allow.addEventListener("click", () => {
+    setTrackingChoice("allow");
+    banner.remove();
+    const brand = window.BRAND;
+    if (brand) recordEvent(brand, entry, lang, "scan", "");
+  });
+  deny.addEventListener("click", () => {
+    setTrackingChoice("deny");
+    banner.remove();
+  });
+  banner.append(text, allow, deny);
+  document.body.appendChild(banner);
+}
+
 function watchPage(brand, mode, lang) {
   if (document.body.hasAttribute("data-demo")) return;
-  recordEvent(brand, mode, lang, "scan", "");
+  mountPrivacyChrome(lang);
+  if (trackingAllowed()) recordEvent(brand, mode, lang, "scan", "");
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a[data-track]");
     if (!link) return;
@@ -1124,6 +1191,7 @@ function watchPage(brand, mode, lang) {
 }
 
 function recordEvent(brand, mode, lang, kind, target) {
+  if (!trackingAllowed()) return;
   try {
     const payload = JSON.stringify({
       brand: brand.id,
@@ -1163,6 +1231,7 @@ function deviceKind() {
 }
 
 function visitorId() {
+  if (!trackingAllowed()) return "anonymous";
   const requested = params.get("visitor");
   if (requested && /^[A-Za-z0-9-]{8,64}$/.test(requested)) return requested;
   const key = "qr-visitor";

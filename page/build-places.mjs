@@ -38,6 +38,8 @@ const COPY = {
     offers: "Angebote",
     cuisine: "Küche",
     table: "Tischkarte",
+    privacy: "Datenschutz",
+    contact: "Kontakt",
     directions: "Wegbeschreibung",
     where: (name) => `Wo liegt ${name}?`,
     when: (name) => `Wann hat ${name} geöffnet?`,
@@ -354,6 +356,8 @@ function writePage(source, brand, lang, langs) {
     <p class="foot">
       ${brand.sampleNote ? `${esc(brand.sampleNote)} ` : ""}
       <a href="/?brand=${esc(brand.id)}&amp;entry=menu${lang === base ? "" : `&amp;lang=${esc(lang)}`}">${esc(copy.table)}</a>
+      · <a href="${lang === "en" ? "/privacy?lang=en" : "/privacy"}">${lang === "en" ? "Privacy" : "Datenschutz"}</a>
+      · <a href="/contact">${lang === "en" ? "Contact" : "Kontakt"}</a>
     </p>
     </div>
   </main>
