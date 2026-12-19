@@ -89,6 +89,7 @@ class SchemaMigratorTest {
     assertEquals(2, afterFirst.eventCount());
     assertEquals(List.of("cafe"), afterFirst.companySlugs());
     assertTrue(columnExists("EVENTS", "COMPANY_ID"));
+    assertTrue(columnExists("EVENTS", "PLACEMENT_ID"));
     assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
 
     migrator.upgradeSchema();

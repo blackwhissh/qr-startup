@@ -62,11 +62,11 @@ class PrivacyLimitsTest {
     events.deleteByCompany(beta.id());
     events.save(
         alpha.id(),
-        new EventStore.IncomingEvent("alpha-bistro", "menu", "scan", "", "de", "phone", "visitor-alpha"),
+        new EventStore.IncomingEvent("alpha-bistro", "menu", "scan", "", "de", "phone", "visitor-alpha", ""),
         Instant.now());
     events.save(
         beta.id(),
-        new EventStore.IncomingEvent("beta-bakery", "menu", "scan", "", "de", "phone", "visitor-beta"),
+        new EventStore.IncomingEvent("beta-bakery", "menu", "scan", "", "de", "phone", "visitor-beta", ""),
         Instant.now());
   }
 
@@ -98,7 +98,7 @@ class PrivacyLimitsTest {
     Company alpha = companies.findBySlug("alpha-bistro").orElseThrow();
     events.save(
         alpha.id(),
-        new EventStore.IncomingEvent("alpha-bistro", "menu", "scan", "", "de", "phone", "visitor-old"),
+        new EventStore.IncomingEvent("alpha-bistro", "menu", "scan", "", "de", "phone", "visitor-old", ""),
         Instant.now().minus(120, ChronoUnit.DAYS));
     jdbc.update(
         "insert into demo_events (run_id, sequence_no, observed_at, step_no, action, language) values (?,?,?,?,?,?)",

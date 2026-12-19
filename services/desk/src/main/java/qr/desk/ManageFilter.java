@@ -113,6 +113,7 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.startsWith("/manage/edit")
         || path.startsWith("/manage/prices")
         || path.startsWith("/manage/setup")
+        || path.startsWith("/manage/placements")
         || path.equals("/manage/revert")) {
       return AccessPolicy.Capability.EDIT;
     }

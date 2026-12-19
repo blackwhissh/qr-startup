@@ -141,6 +141,50 @@ public class CatalogClient {
     }
   }
 
+  public List<Placement> placements(String slug) {
+    try {
+      List<Placement> rows =
+          http.get()
+              .uri("/internal/placements/{slug}", slug)
+              .retrieve()
+              .body(new ParameterizedTypeReference<>() {});
+      return rows == null ? List.of() : rows;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public Placement createPlacement(String slug, String kind, String campaign, String label) {
+    try {
+      Placement created =
+          http.post()
+              .uri("/internal/placements/{slug}", slug)
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(new PlacementCreate(kind, campaign, label))
+              .retrieve()
+              .body(Placement.class);
+      if (created == null || created.id() == null) {
+        throw new BusinessService.ManageException("The code could not be saved.");
+      }
+      return created;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public void pausePlacement(String slug, String id, boolean paused) {
+    try {
+      http.post()
+          .uri("/internal/placements/{slug}/{id}/pause", slug, id)
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(new PlacementPause(paused))
+          .retrieve()
+          .toBodilessEntity();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
   public void delete(String slug) {
     try {
       http.delete().uri("/internal/companies/{slug}", slug).retrieve().toBodilessEntity();
@@ -169,6 +213,19 @@ public class CatalogClient {
   public record RevertRequest(long revision, Long expectedRevision) {}
 
   public record DraftStatus(boolean draft) {}
+
+  public record Placement(
+      String id,
+      String companySlug,
+      String locationSlug,
+      String campaign,
+      String label,
+      String destination,
+      boolean paused) {}
+
+  public record PlacementCreate(String kind, String campaign, String label) {}
+
+  public record PlacementPause(boolean paused) {}
 
   public record PlaceDraft(
       String name,

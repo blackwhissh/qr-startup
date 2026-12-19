@@ -18,8 +18,8 @@ public class EventStore {
   public void save(long companyId, IncomingEvent event, Instant when) {
     jdbc.update(
         """
-        insert into events (occurred_at, company_id, name, actor, placement, target, device, language)
-        values (?, ?, ?, ?, ?, ?, ?, ?)
+        insert into events (occurred_at, company_id, name, actor, placement, target, device, language, placement_id)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         when.toEpochMilli(),
         companyId,
@@ -28,7 +28,8 @@ public class EventStore {
         event.entry(),
         event.target() == null ? "" : event.target(),
         event.device(),
-        event.lang() == null ? "" : event.lang());
+        event.lang() == null ? "" : event.lang(),
+        event.placementId() == null ? "" : event.placementId());
   }
 
   public List<EventRow> load(long companyId, long fromInclusive, long toExclusive) {
@@ -134,7 +135,8 @@ public class EventStore {
       String target,
       String lang,
       String device,
-      String visitor) {}
+      String visitor,
+      String placementId) {}
 
   public record EventRow(
       Instant at,

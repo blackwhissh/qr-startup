@@ -79,4 +79,26 @@ class EventControllerTest {
                     """))
         .andExpect(status().isNoContent());
   }
+
+  @Test
+  void keepsPlacementIdOnARegisteredScan() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/events")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"brand":"cafe","entry":"menu","kind":"scan","target":"","lang":"de","device":"phone","visitor":"visitor-ok-2","placementId":"aabbccddeeff"}
+                    """))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(
+            post("/api/events")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"brand":"cafe","entry":"menu","kind":"scan","target":"","lang":"de","device":"phone","visitor":"visitor-ok-3","placementId":"BAD ID"}
+                    """))
+        .andExpect(status().isBadRequest());
+  }
 }
