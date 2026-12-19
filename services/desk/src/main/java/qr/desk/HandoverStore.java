@@ -51,7 +51,8 @@ public class HandoverStore {
   public List<Note> list(String slug) {
     return jdbc.query(
         """
-        select id, category, responsibility, body, request_id, author_email, created_at
+        select id, category, responsibility, body, request_id, author_email, created_at,
+               acknowledged_at, acknowledged_by, resolved
         from handover_notes where location_slug = ? order by created_at desc, id desc
         """,
         (rs, row) ->
@@ -62,8 +63,46 @@ public class HandoverStore {
                 rs.getString("body"),
                 rs.getString("request_id"),
                 rs.getString("author_email"),
-                rs.getLong("created_at")),
+                rs.getLong("created_at"),
+                rs.getObject("acknowledged_at") == null ? null : rs.getLong("acknowledged_at"),
+                rs.getString("acknowledged_by"),
+                rs.getBoolean("resolved")),
         slug);
+  }
+
+  public List<Note> open(String slug) {
+    return list(slug).stream().filter(note -> !note.resolved()).toList();
+  }
+
+  /** First acknowledgement wins. A later tap leaves the original acknowledgement. */
+  public boolean acknowledge(String slug, long id, String actor, Instant now) {
+    int updated =
+        jdbc.update(
+            """
+            update handover_notes
+            set acknowledged_at = ?, acknowledged_by = ?
+            where id = ? and location_slug = ? and resolved = false and acknowledged_at is null
+            """,
+            now.toEpochMilli(),
+            actor,
+            id,
+            slug);
+    return updated == 1;
+  }
+
+  public void resolve(String slug, long id) {
+    jdbc.update(
+        "update handover_notes set resolved = true where id = ? and location_slug = ?", id, slug);
+  }
+
+  public Long acknowledgedAt(String slug, long id) {
+    List<Long> rows =
+        jdbc.query(
+            "select acknowledged_at from handover_notes where id = ? and location_slug = ?",
+            (rs, row) -> rs.getObject("acknowledged_at") == null ? null : rs.getLong("acknowledged_at"),
+            id,
+            slug);
+    return rows.isEmpty() ? null : rows.getFirst();
   }
 
   public int auditCount(String slug) {
@@ -82,5 +121,8 @@ public class HandoverStore {
       String body,
       String requestId,
       String authorEmail,
-      long createdAt) {}
+      long createdAt,
+      Long acknowledgedAt,
+      String acknowledgedBy,
+      boolean resolved) {}
 }

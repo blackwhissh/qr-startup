@@ -504,6 +504,51 @@ public class ManageController {
     }
   }
 
+  @PostMapping("/manage/handover/ack")
+  public ResponseEntity<String> acknowledgeHandover(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String noteId) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
+    }
+    try {
+      Company company = handoverFor(request, slug);
+      Account account = auth.current(request);
+      handovers.acknowledge(company.slug(), noteId(noteId), account.email(), java.time.Instant.now());
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/handover?slug=" + company.slug())
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/handover/resolve")
+  public ResponseEntity<String> resolveHandover(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String noteId) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
+    }
+    try {
+      Company company = handoverFor(request, slug);
+      handovers.resolve(company.slug(), noteId(noteId));
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/handover?slug=" + company.slug())
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
   @PostMapping("/manage/assist/retry")
   public ResponseEntity<String> retryAssist(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
     if (!auth.csrfOk(request)) {
@@ -966,6 +1011,16 @@ public class ManageController {
     int port = request.getServerPort();
     if (port != 80 && port != 443) origin += ":" + port;
     return origin + "/q/" + id;
+  }
+
+  private static long noteId(String raw) {
+    try {
+      long id = Long.parseLong(raw == null ? "" : raw.trim());
+      if (id > 0) return id;
+    } catch (NumberFormatException ignored) {
+      // Fall through to the same rejection.
+    }
+    throw new BusinessService.ManageException("Choose a note from this location.");
   }
 
   private Company handoverFor(HttpServletRequest request, String slug) {

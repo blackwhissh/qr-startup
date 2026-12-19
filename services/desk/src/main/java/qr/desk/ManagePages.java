@@ -1313,23 +1313,52 @@ final class ManagePages {
       }
     }
     StringBuilder rows = new StringBuilder();
-    if (notes == null || notes.isEmpty()) {
-      rows.append("<li>No handover notes yet.</li>");
-    } else {
+    StringBuilder closed = new StringBuilder();
+    int openCount = 0;
+    if (notes != null) {
       for (HandoverStore.Note note : notes) {
-        rows.append("<li><p>")
+        StringBuilder target = note.resolved() ? closed : rows;
+        if (!note.resolved()) openCount++;
+        target.append("<li><p>")
             .append(esc(note.category()))
             .append(" · ")
-            .append(esc(note.responsibility()))
-            .append("</p><p>")
-            .append(esc(note.body()))
-            .append("</p>");
-        if (note.requestId() != null && !note.requestId().isBlank()) {
-          rows.append("<p>Linked request ").append(esc(requestLabel(knownRequests, note.requestId()))).append("</p>");
+            .append(esc(note.responsibility()));
+        if (note.acknowledgedAt() != null) {
+          target.append(" · Acknowledged");
+          if (note.acknowledgedBy() != null && !note.acknowledgedBy().isBlank()) {
+            target.append(" by ").append(esc(note.acknowledgedBy()));
+          }
         }
-        rows.append("<p>").append(esc(note.authorEmail())).append("</p></li>");
+        if (note.resolved()) target.append(" · Resolved");
+        target.append("</p><p>").append(esc(note.body())).append("</p>");
+        if (note.requestId() != null && !note.requestId().isBlank()) {
+          target.append("<p>Linked request ").append(esc(requestLabel(knownRequests, note.requestId()))).append("</p>");
+        }
+        target.append("<p>").append(esc(note.authorEmail())).append("</p>");
+        if (!note.resolved() && note.acknowledgedAt() == null) {
+          target.append("<form method=\"post\" action=\"/manage/handover/ack\">")
+              .append("<input type=\"hidden\" name=\"csrf\" value=\"")
+              .append(esc(csrf))
+              .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+              .append(esc(company.slug()))
+              .append("\"><input type=\"hidden\" name=\"noteId\" value=\"")
+              .append(note.id())
+              .append("\"><button type=\"submit\">Acknowledge</button></form>");
+        }
+        if (!note.resolved()) {
+          target.append("<form method=\"post\" action=\"/manage/handover/resolve\">")
+              .append("<input type=\"hidden\" name=\"csrf\" value=\"")
+              .append(esc(csrf))
+              .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+              .append(esc(company.slug()))
+              .append("\"><input type=\"hidden\" name=\"noteId\" value=\"")
+              .append(note.id())
+              .append("\"><button type=\"submit\">Resolve</button></form>");
+        }
+        target.append("</li>");
       }
     }
+    if (openCount == 0) rows.append("<li>No open handover notes.</li>");
     String body =
         """
         <header class="bar">
@@ -1340,7 +1369,7 @@ final class ManagePages {
           <section class="card">
             <p class="kicker">This location only</p>
             <h1>Handover</h1>
-            <p class="lede">Save a short note for the next shift. Category and responsibility are required.</p>
+            <p class="lede">Unresolved notes stay for the next shift until they are resolved. Acknowledge a note with one tap.</p>
             %s
             <form method="post" action="/manage/handover">
               <input type="hidden" name="csrf" value="%s">
@@ -1358,7 +1387,9 @@ final class ManagePages {
               <label>Open request <select name="requestId">%s</select></label>
               <button type="submit">Save note</button>
             </form>
+            <h2>Open notes</h2>
             <ul class="plain">%s</ul>
+            %s
           </section>
         </main>
         """
@@ -1370,7 +1401,8 @@ final class ManagePages {
                 esc(company.slug()),
                 esc(draft == null ? "" : draft),
                 requestOptions,
-                rows);
+                rows,
+                closed.isEmpty() ? "" : "<h2>Closed notes</h2><ul class=\"plain\">" + closed + "</ul>");
     return layout("Handover", body);
   }
 
