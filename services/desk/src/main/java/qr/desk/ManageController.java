@@ -33,6 +33,7 @@ public class ManageController {
   private final AnalyticsClient analytics;
   private final InboxStore inbox;
   private final HandoverStore handovers;
+  private final SubscriptionService subscriptions;
   private final String publicOrigin;
 
   public ManageController(
@@ -45,6 +46,7 @@ public class ManageController {
       AnalyticsClient analytics,
       InboxStore inbox,
       HandoverStore handovers,
+      SubscriptionService subscriptions,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -55,6 +57,7 @@ public class ManageController {
     this.analytics = analytics;
     this.inbox = inbox;
     this.handovers = handovers;
+    this.subscriptions = subscriptions;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -425,6 +428,25 @@ public class ManageController {
                 ResponseEntity.status(404)
                     .contentType(MediaType.TEXT_HTML)
                     .body(ManagePages.note("This receipt was not found.", "")));
+  }
+
+  @GetMapping("/manage/billing")
+  public ResponseEntity<String> billing(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      Company company = viewable(request, slug);
+      Account account = auth.current(request);
+      if (account != null
+          && !account.operator()
+          && !access.allows(account, company.slug(), AccessPolicy.Capability.BILLING)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
+      return page(ManagePages.billing(auth.csrf(request), company, subscriptions.invoices(company.slug())));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
   }
 
   @GetMapping("/manage/radar")

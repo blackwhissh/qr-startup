@@ -135,7 +135,7 @@ class LocationMembershipTest {
     mockMvc
         .perform(get("/api/analytics/export").session(session).param("company", HOME))
         .andExpect(status().isBadGateway());
-    mockMvc.perform(get("/manage/billing").session(session)).andExpect(status().isNotFound());
+    mockMvc.perform(get("/manage/billing").session(session)).andExpect(status().isOk());
   }
 
   @Test

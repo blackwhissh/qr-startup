@@ -93,6 +93,26 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v11UpgradeKeepsTheSubscriptionEventAndAddsInvoices() {
+    migrator.upgradeSchema();
+    jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
+    jdbc.update(
+        """
+        insert into subscription_events (event_id, organization_id, kind, occurred_at, applied)
+        select 'evt_keep', id, 'checkout.completed', 2, true from organizations where slug = 'cafe'
+        """);
+    jdbc.update("update schema_meta set version = 11 where singleton = 1");
+    jdbc.execute("drop table invoices");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(1, jdbc.queryForObject("select count(*) from subscription_events", Integer.class));
+    assertEquals(0, jdbc.queryForObject("select count(*) from invoices", Integer.class));
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from subscription_events", Integer.class));
+  }
+
+  @Test
   void v10UpgradeKeepsThePlanAndAddsSubscriptionEvents() {
     migrator.upgradeSchema();
     jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
