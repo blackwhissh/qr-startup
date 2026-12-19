@@ -16,10 +16,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class ManageFilter extends OncePerRequestFilter {
   private final ManageAuth auth;
   private final AccessPolicy access;
+  private final EntitlementService entitlements;
 
-  public ManageFilter(ManageAuth auth, AccessPolicy access) {
+  public ManageFilter(ManageAuth auth, AccessPolicy access, EntitlementService entitlements) {
     this.auth = auth;
     this.access = access;
+    this.entitlements = entitlements;
   }
 
   @Override
@@ -43,6 +45,10 @@ public class ManageFilter extends OncePerRequestFilter {
       response.sendError(HttpServletResponse.SC_FORBIDDEN);
       return;
     }
+    if (!account.operator() && mutation(request) && trialLocked(request, path, account)) {
+      response.sendError(HttpServletResponse.SC_FORBIDDEN, "The trial has ended.");
+      return;
+    }
     chain.doFilter(request, response);
   }
 
@@ -61,7 +67,8 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.startsWith("/api/analytics")
         || path.startsWith("/api/reviews")
         || path.startsWith("/api/privacy")
-        || path.startsWith("/api/billing")) {
+        || path.startsWith("/api/billing")
+        || path.equals("/api/locations")) {
       return true;
     }
     return false;
@@ -105,7 +112,9 @@ public class ManageFilter extends OncePerRequestFilter {
   }
 
   private static AccessPolicy.Capability capability(HttpServletRequest request, String path) {
-    if (path.startsWith("/manage/billing") || path.startsWith("/api/billing")) {
+    if (path.startsWith("/manage/billing")
+        || path.startsWith("/api/billing")
+        || path.equals("/api/locations")) {
       return AccessPolicy.Capability.BILLING;
     }
     if (path.startsWith("/api/privacy") || path.equals("/api/analytics/export") || path.startsWith("/api/analytics/export")) {
@@ -171,6 +180,15 @@ public class ManageFilter extends OncePerRequestFilter {
     response.sendError(HttpServletResponse.SC_FORBIDDEN);
   }
 
+  private boolean trialLocked(HttpServletRequest request, String path, Account account) {
+    if (path.startsWith("/api/billing") || path.startsWith("/manage/billing")) return false;
+    if (path.equals("/manage/login") || path.equals("/manage/logout")) return false;
+    String slug = request.getParameter("slug");
+    if (slug == null || slug.isBlank()) slug = request.getParameter("company");
+    if (slug == null || slug.isBlank()) slug = access.primarySlug(account);
+    return slug != null && !slug.isBlank() && entitlements.expired(slug);
+  }
+
   private static boolean mutation(HttpServletRequest request) {
     String method = request.getMethod();
     return "POST".equalsIgnoreCase(method)
@@ -186,7 +204,8 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.startsWith("/api/analytics")
         || path.startsWith("/api/reviews")
         || path.startsWith("/api/privacy")
-        || path.startsWith("/api/billing")) {
+        || path.startsWith("/api/billing")
+        || path.equals("/api/locations")) {
       return true;
     }
     return false;
