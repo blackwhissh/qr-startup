@@ -74,7 +74,7 @@ class PlacementDeskTest {
     when(catalog.createPlacement(eq(HOME), eq("table"), eq("lunch"), eq("Table 1")))
         .thenReturn(
             new CatalogClient.Placement(
-                "aabbccddeeff", HOME, HOME, "lunch", "Table 1", "/?brand=alpha-bistro&entry=menu&placement=aabbccddeeff", false));
+                "aabbccddeeff", HOME, HOME, "lunch", "Table 1", "/?brand=alpha-bistro&entry=menu&placement=aabbccddeeff", false, 1));
   }
 
   @Test

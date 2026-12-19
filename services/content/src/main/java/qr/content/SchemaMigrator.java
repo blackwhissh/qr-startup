@@ -13,12 +13,13 @@ import org.springframework.stereotype.Component;
  * versions fail before any schema writes. Version 2 adds SQL-backed brand documents (QR-17). Version
  * 3 adds {@code companies.request_key} for idempotent company create (QR-18). Version 4 adds the menu
  * revision ledger and per-item price history (QR-27). Version 5 stores unpublished menu drafts
- * (QR-28). Version 6 registers one opaque QR id per placement (QR-35).
+ * (QR-28). Version 6 registers one opaque QR id per placement (QR-35). Version 7
+ * records a placement revision so later reassignment does not rewrite earlier scans (QR-36).
  */
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 6;
+  public static final int CURRENT_VERSION = 7;
 
   private final JdbcTemplate jdbc;
 
@@ -50,6 +51,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureRevisionLedger();
       ensureDraftTable();
       ensurePlacementTable();
+      ensurePlacementRevisionColumn();
       return;
     }
 
@@ -98,6 +100,16 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureRevisionLedger();
       ensureDraftTable();
       ensurePlacementTable();
+      return;
+    }
+    if (targetVersion == 7) {
+      ensureCompaniesTable();
+      ensureBrandDocumentsTable();
+      ensureRequestKeyColumn();
+      ensureRevisionLedger();
+      ensureDraftTable();
+      ensurePlacementTable();
+      ensurePlacementRevisionColumn();
       return;
     }
     throw new IllegalStateException("No content upgrade path to version " + targetVersion);
@@ -208,9 +220,15 @@ public class SchemaMigrator implements ApplicationRunner {
           label varchar(80) not null,
           destination varchar(200) not null,
           paused boolean not null default false,
+          revision int not null default 1,
           created_at timestamp not null
         )
         """);
+  }
+
+  private void ensurePlacementRevisionColumn() {
+    if (!tableExists("PLACEMENTS") || columnExists("PLACEMENTS", "REVISION")) return;
+    jdbc.execute("alter table placements add column revision int not null default 1");
   }
 
   private void ensureMetaTable() {

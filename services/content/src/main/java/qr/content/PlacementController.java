@@ -43,6 +43,11 @@ public class PlacementController {
     return ResponseEntity.status(HttpStatus.FOUND).header("Location", placement.destination()).build();
   }
 
+  @GetMapping("/internal/placement-codes/{id}")
+  public ResponseEntity<PlacementStore.Placement> one(@PathVariable String id) {
+    return placements.find(id).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+  }
+
   @GetMapping("/internal/placements/{slug}")
   public ResponseEntity<?> list(@PathVariable String slug) {
     if (companies.findBySlug(slug).isEmpty()) return ResponseEntity.notFound().build();
@@ -61,6 +66,18 @@ public class PlacementController {
     requireCompany(slug);
     boolean paused = body != null && Boolean.TRUE.equals(body.paused());
     return placements.setPaused(slug, id, paused);
+  }
+
+  @PostMapping("/internal/placements/{slug}/{id}/reassign")
+  public PlacementStore.Placement reassign(
+      @PathVariable String slug, @PathVariable String id, @RequestBody CreateRequest body) {
+    requireCompany(slug);
+    return placements.reassign(
+        slug,
+        id,
+        body == null ? "" : body.kind(),
+        body == null ? "" : body.campaign(),
+        body == null ? "" : body.label());
   }
 
   private void requireCompany(String slug) {

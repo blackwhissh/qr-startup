@@ -17,15 +17,18 @@ public class EventController {
   private static final Pattern LANG = Pattern.compile("[a-z]{0,2}");
   private static final Pattern VISITOR = Pattern.compile("[A-Za-z0-9-]{8,64}");
   private static final Pattern PLACEMENT = Pattern.compile("[a-z0-9]{0,32}");
+  private static final Pattern REQUEST = Pattern.compile("[A-Za-z0-9-]{0,64}");
   private static final int PER_MINUTE = 40;
 
   private final EventStore store;
   private final CompanyRepository companies;
+  private final PlacementLookup placements;
   private final Map<String, ArrayDeque<Long>> hits = new ConcurrentHashMap<>();
 
-  public EventController(EventStore store, CompanyRepository companies) {
+  public EventController(EventStore store, CompanyRepository companies, PlacementLookup placements) {
     this.store = store;
     this.companies = companies;
+    this.placements = placements;
   }
 
   @PostMapping("/api/events")
@@ -62,6 +65,7 @@ public class EventController {
     String device = event.device() == null ? "" : event.device();
     String visitor = event.visitor() == null ? "" : event.visitor();
     String placementId = event.placementId() == null ? "" : event.placementId();
+    String requestId = event.requestId() == null ? "" : event.requestId();
     if (!BRAND.matcher(brand).matches()) return null;
     if (!entry.equals("menu") && !entry.equals("review")) return null;
     if (!kind.equals("scan") && !kind.equals("click")) return null;
@@ -70,7 +74,23 @@ public class EventController {
     if (!device.equals("phone") && !device.equals("desk")) return null;
     if (!VISITOR.matcher(visitor).matches()) return null;
     if (!PLACEMENT.matcher(placementId).matches()) return null;
+    if (!REQUEST.matcher(requestId).matches()) return null;
     if (kind.equals("scan") && !target.isEmpty()) return null;
-    return new EventStore.IncomingEvent(brand, entry, kind, target, lang, device, visitor, placementId);
+    PlacementLookup.Snapshot snapshot = placements.find(brand, placementId);
+    return new EventStore.IncomingEvent(
+        brand,
+        entry,
+        kind,
+        target,
+        lang,
+        device,
+        visitor,
+        placementId,
+        requestId,
+        Integer.valueOf(snapshot.revision()),
+        snapshot.label(),
+        snapshot.campaign(),
+        snapshot.destination(),
+        snapshot.state());
   }
 }

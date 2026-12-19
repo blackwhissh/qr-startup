@@ -172,6 +172,24 @@ public class CatalogClient {
     }
   }
 
+  public Placement reassignPlacement(String slug, String id, String kind, String campaign, String label) {
+    try {
+      Placement updated =
+          http.post()
+              .uri("/internal/placements/{slug}/{id}/reassign", slug, id)
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(new PlacementCreate(kind, campaign, label))
+              .retrieve()
+              .body(Placement.class);
+      if (updated == null || updated.id() == null) {
+        throw new BusinessService.ManageException("The code could not be reassigned.");
+      }
+      return updated;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
   public void pausePlacement(String slug, String id, boolean paused) {
     try {
       http.post()
@@ -221,7 +239,8 @@ public class CatalogClient {
       String campaign,
       String label,
       String destination,
-      boolean paused) {}
+      boolean paused,
+      int revision) {}
 
   public record PlacementCreate(String kind, String campaign, String label) {}
 

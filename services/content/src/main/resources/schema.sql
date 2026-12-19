@@ -61,5 +61,6 @@ create table if not exists placements (
   label varchar(80) not null,
   destination varchar(200) not null,
   paused boolean not null default false,
+  revision int not null default 1,
   created_at timestamp not null
 );
