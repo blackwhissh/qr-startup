@@ -104,9 +104,11 @@ function view(brand) {
       href: text(item && item.href),
     })),
     groups: (Array.isArray(brand.menuGroups) ? brand.menuGroups : []).map((group) => ({
+      id: text(group && group.id),
       title: text(group && group.title),
       note: text(group && group.note),
       items: (Array.isArray(group && group.items) ? group.items : []).map((item) => ({
+        id: text(item && item.id),
         name: text(item && item.name),
         detail: text(item && item.detail),
         price: text(item && item.price),
@@ -191,10 +193,14 @@ function update(brand, patch) {
 
   const oldGroups = Array.isArray(brand.menuGroups) ? brand.menuGroups : [];
   const usedIds = new Set();
+  const usedItemIds = new Set();
   brand.menuGroups = patch.groups.map((group, index) => {
-    const previous = objectAt(oldGroups, index);
+    const previous = findById(oldGroups, group.id) || (!group.id ? objectAt(oldGroups, index) : {});
     const previousItems = Array.isArray(previous.items) ? previous.items : [];
-    let id = typeof previous.id === "string" ? previous.id : "";
+    let id = typeof group.id === "string" ? group.id : "";
+    if (!/^[a-z0-9-]{1,40}$/.test(id) || usedIds.has(id)) {
+      id = typeof previous.id === "string" && previous.id ? previous.id : "";
+    }
     if (!/^[a-z0-9-]{1,40}$/.test(id) || usedIds.has(id)) id = groupId(group.title, usedIds);
     else usedIds.add(id);
     return {
@@ -203,12 +209,22 @@ function update(brand, patch) {
       icon: typeof previous.icon === "string" && previous.icon ? previous.icon : "plate",
       title: group.title,
       note: group.note,
-      items: group.items.map((item, itemIndex) => ({
-        ...(objectAt(previousItems, itemIndex)),
-        name: item.name,
-        detail: item.detail,
-        price: item.price,
-      })),
+      items: group.items.map((item, itemIndex) => {
+        const prior = findById(previousItems, item.id) || (!item.id ? objectAt(previousItems, itemIndex) : {});
+        let itemId = typeof item.id === "string" ? item.id : "";
+        if (!/^[a-z0-9-]{1,40}$/.test(itemId) || usedItemIds.has(itemId)) {
+          itemId = typeof prior.id === "string" && prior.id ? prior.id : "";
+        }
+        if (!/^[a-z0-9-]{1,40}$/.test(itemId) || usedItemIds.has(itemId)) itemId = groupId(item.name, usedItemIds);
+        else usedItemIds.add(itemId);
+        return {
+          ...prior,
+          id: itemId,
+          name: item.name,
+          detail: item.detail,
+          price: item.price,
+        };
+      }),
     };
   });
 
@@ -239,11 +255,27 @@ function fitLocales(brand, patch) {
       locale.facts = facts;
     }
     if (Array.isArray(locale.menuGroups)) {
-      locale.menuGroups.length = Math.min(locale.menuGroups.length, patch.groups.length);
-      locale.menuGroups.forEach((group, index) => {
-        if (group && Array.isArray(group.items)) {
-          group.items.length = Math.min(group.items.length, patch.groups[index].items.length);
+      const assigned = Array.isArray(brand.menuGroups) ? brand.menuGroups : [];
+      const byId = new Map();
+      for (const group of locale.menuGroups) {
+        if (group && typeof group.id === "string" && group.id) byId.set(group.id, group);
+      }
+      locale.menuGroups = assigned.map((group, index) => {
+        const previous = (group.id && byId.get(group.id)) || locale.menuGroups[index] || {};
+        const previousItems = Array.isArray(previous.items) ? previous.items : [];
+        const itemsById = new Map();
+        for (const item of previousItems) {
+          if (item && typeof item.id === "string" && item.id) itemsById.set(item.id, item);
         }
+        const items = Array.isArray(group.items) ? group.items : [];
+        return {
+          ...previous,
+          id: group.id || previous.id,
+          items: items.map((item, itemIndex) => {
+            const prior = (item.id && itemsById.get(item.id)) || previousItems[itemIndex] || {};
+            return { ...prior, id: item.id || prior.id };
+          }),
+        };
       });
     }
   }
@@ -320,6 +352,11 @@ function https(value) {
   } catch (error) {
     return false;
   }
+}
+
+function findById(rows, id) {
+  if (!id || !Array.isArray(rows)) return null;
+  return rows.find((row) => row && row.id === id) || null;
 }
 
 function groupId(title, used) {

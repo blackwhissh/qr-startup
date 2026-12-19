@@ -54,7 +54,8 @@ class MenuRevisionPublishTest {
     companies = new CompanyRepository(jdbc);
     documents = new BrandDocumentRepository(jdbc);
     publisher = new BrandPublisher(pageDir.toString(), publishDir.toString());
-    profiles = new ProfileStore(publisher, companies, documents);
+    BrandRevisionRepository revisions = new BrandRevisionRepository(jdbc);
+    profiles = new ProfileStore(publisher, companies, documents, revisions);
     brandImport = new BrandImport(companies, documents, publisher);
 
     companies.upsertSeed("cafe", "Linden Café", "cafe", "Europe/Berlin", "de");
@@ -159,13 +160,14 @@ class MenuRevisionPublishTest {
             .map(
                 group ->
                     new BrandProfile.MenuGroup(
+                        group.id(),
                         group.title(),
                         group.note(),
                         group.items().stream()
                             .map(
                                 item ->
                                     "Espresso".equals(item.name())
-                                        ? new BrandProfile.Dish(item.name(), item.detail(), price)
+                                        ? new BrandProfile.Dish(item.id(), item.name(), item.detail(), price)
                                         : item)
                             .toList()))
             .toList();

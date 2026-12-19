@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -50,9 +51,29 @@ public class InternalContentController {
   }
 
   @PutMapping("/internal/profiles/{slug}")
-  public Warning save(@PathVariable String slug, @RequestBody BrandProfile profile) {
-    return new Warning(profiles.save(slug, profile));
+  public Warning save(
+      @PathVariable String slug,
+      @RequestBody BrandProfile profile,
+      @RequestHeader(value = "X-Editor", required = false) String editor) {
+    return new Warning(profiles.save(slug, profile, editor));
   }
+
+  @GetMapping("/internal/profiles/{slug}/revisions")
+  public java.util.List<BrandRevisionRepository.RevisionSummary> revisions(@PathVariable String slug) {
+    return profiles.history(slug);
+  }
+
+  @PostMapping("/internal/profiles/{slug}/revert")
+  public Warning revert(
+      @PathVariable String slug,
+      @RequestBody RevertRequest body,
+      @RequestHeader(value = "X-Editor", required = false) String editor) {
+    long target = body == null || body.revision() == null ? -1 : body.revision();
+    Long expected = body == null ? null : body.expectedRevision();
+    return new Warning(profiles.revert(slug, target, expected, editor));
+  }
+
+  public record RevertRequest(Long revision, Long expectedRevision) {}
 
   @ExceptionHandler(ConflictException.class)
   public ResponseEntity<Warning> conflict(ConflictException error) {

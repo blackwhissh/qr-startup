@@ -168,13 +168,19 @@ function localize(brand, lang) {
   }
   if (locale.menuGroups) {
     next.menuGroups = (brand.menuGroups || []).map((group, index) => {
-      const copy = locale.menuGroups[index] || {};
+      const copy =
+        (group.id && locale.menuGroups.find((row) => row && row.id === group.id)) ||
+        locale.menuGroups[index] ||
+        {};
       return {
         ...group,
         title: copy.title || group.title,
         note: copy.note ?? group.note,
         items: (group.items || []).map((item, itemIndex) => {
-          const itemCopy = (copy.items && copy.items[itemIndex]) || {};
+          const itemCopy =
+            (item.id && copy.items && copy.items.find((row) => row && row.id === item.id)) ||
+            (copy.items && copy.items[itemIndex]) ||
+            {};
           return { ...item, name: itemCopy.name || item.name, detail: itemCopy.detail ?? item.detail };
         }),
       };
@@ -488,7 +494,7 @@ function menuSection(brand, copy) {
   if (!groups.length && !menus.length) return "";
   const blocks = groups
     .map(
-      (group) => `<section class="group">
+      (group) => `<section class="group"${group.id ? ` data-group-id="${esc(group.id)}"` : ""}>
         <h3>${esc(group.title || "")}</h3>
         ${group.note ? `<p class="note">${esc(group.note)}</p>` : ""}
         <div class="dishes">
@@ -496,7 +502,7 @@ function menuSection(brand, copy) {
             .map(
               (item) => {
                 const image = photoPath(item.src || brand.highlights?.find(photo => photo.group === group.id && photo.title === item.name)?.src);
-                return `<div class="dish">${image ? `<img loading="lazy" src="${esc(image)}" alt="">` : ""}<div><strong>${esc(item.name || "")}</strong>${
+                return `<div class="dish"${item.id ? ` data-item-id="${esc(item.id)}"` : ""}>${image ? `<img loading="lazy" src="${esc(image)}" alt="">` : ""}<div><strong>${esc(item.name || "")}</strong>${
                 item.detail ? `<small>${esc(item.detail)}</small>` : ""
               }</div>${item.price ? `<b>${esc(item.price)}</b>` : ""}</div>`;
               }

@@ -27,7 +27,7 @@ This stage is a **working vertical slice**, not the full roadmap in the PDF plan
 
 Planning PDFs at the repo root describe a broader product. **Treat code as source of truth**; do not implement PDF-only modules unless a ticket asks for them.
 
-**Pilot:** city **Gori** ([QR-9](docs/pilot-qr-9.md)); owner interview kit ([QR-10](docs/pilot-qr-10.md)); privacy / tracking review kit ([QR-25](docs/pilot-qr-25.md)). Privacy limits ([QR-26](docs/pilot-qr-26.md)).
+**Pilot:** city **Gori** ([QR-9](docs/pilot-qr-9.md)); owner interview kit ([QR-10](docs/pilot-qr-10.md)); privacy / tracking review kit ([QR-25](docs/pilot-qr-25.md)). Privacy limits ([QR-26](docs/pilot-qr-26.md)). Menu ledger ([QR-27](docs/pilot-qr-27.md)).
 
 **Publication store (QR-16):** PostgreSQL is the system of record for profiles/menus; caching later ([decision](docs/pilot-qr-16.md)).
 
@@ -70,7 +70,7 @@ Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered
 | Analytics DB | H2 file `./data/analytics` | Postgres DB `analytics` |
 | Desk DB | H2 file `./data/desk` | Postgres DB `desk` |
 
-Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **3**, desk **2**, analytics **1**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
+Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **4**, desk **2**, analytics **1**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
 
 **Tables (summary):**
 
@@ -134,7 +134,7 @@ Actuator health is exposed on each service.
 1. Operator creates a business in desk → desk sends a stable `requestKey` (hidden form field) to content `/internal/companies` and tracks the attempt in desk `create_requests`.
 2. Content inserts the company row (with `request_key`) and a `brand_documents` row (full brand JSON + revision), then stages and publishes place HTML under `PUBLISH_DIR/live/places/{slug}/` (both locales switched together). A retry with the same `requestKey` returns the existing company instead of inserting a second one.
 3. Desk then registers analytics (slug upsert) and inserts the owner account. Interrupted creates resume from `create_requests` without compensation-deleting content; the same request key yields **one** company and **one** usable owner password reveal.
-4. Profile edits: desk PUT `/internal/profiles/{slug}` with the current `revision` → content applies the patch to SQL (optimistic concurrency) → staged `build-places.mjs` → atomic live switch. Stale `revision` → **409 Conflict**. Failed render leaves the previous live routes untouched.
+4. Profile edits: desk PUT `/internal/profiles/{slug}` with the current `revision` → content applies the patch to SQL (optimistic concurrency) → staged `build-places.mjs` → atomic live switch. Stale `revision` → **409 Conflict**. Failed render leaves the previous live routes untouched. Menu group and dish IDs stay stable across rename and reorder. Each save records prices, editor, and time in the revision ledger. Restore (`POST /internal/profiles/{slug}/revert`) writes a new revision.
 5. On startup, missing SQL documents are imported from `page/brands/{slug}.js` when present (never overwrites an existing SQL document — redeploy preserves price changes).
 6. Seed/demo HTML under `page/places/` remains for git/offline; runtime prefers `PUBLISH_DIR/live/`.
 
@@ -189,6 +189,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Privacy limits (QR-26, draft defaults):** Guest tracking is optional — declining leaves the menu usable. `/privacy` and `/contact` are public. Signed-in export/purge: `GET /api/privacy/export?company=` and `POST /api/privacy/purge?company=` (CSRF). See [`docs/pilot-qr-26.md`](docs/pilot-qr-26.md).
 
+**Menu ledger (QR-27):** Linden dishes have stable IDs. Content schema **v4** stores `brand_revisions` and `brand_price_ledger`. See [`docs/pilot-qr-27.md`](docs/pilot-qr-27.md).
+
 To exercise the **owner** UI against Linden specifically, either use the operator account or add an owner row yourself in a private env (never commit passwords). For a normal owner path in demos, create a second business with a different name.
 
 ### Full stack (recommended)
@@ -238,18 +240,19 @@ mvn -B verify
 node page/check-guest-contracts.mjs
 ```
 
-Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), desk **two-owner edit guards** (`TwoOwnerEditGuardTest`), desk **create recovery** (`CompanyCreateRecoveryTest`: timeout after each write + same request key → one company / one owner login), content **create idempotency** (`CompanyCreateIdempotencyTest`), versioned **schema upgrades** (`SchemaMigratorTest` in content/analytics/desk), content **recoverable menu revision** (`MenuRevisionPublishTest`: failed render keeps last good DE/EN routes, concurrent save → conflict, wipe derived HTML + republish from SQL keeps price), and analytics **report reconcile** (`ReportReconcileTest`: same company timezone/date bounds across activity, dashboard, PDF and XLSX; review clicks stay separate from synced reviews with no inferred placement). Prefer Compose for full UI smoke.
+Covers analytics event ingest, desk auth gates, content root/business routing (QR-11), guest/print entry contracts (table=`entry=menu`, bill=`entry=review`, idempotent `build-places`), desk **two-owner edit guards** (`TwoOwnerEditGuardTest`), desk **create recovery** (`CompanyCreateRecoveryTest`: timeout after each write + same request key → one company / one owner login), content **create idempotency** (`CompanyCreateIdempotencyTest`), versioned **schema upgrades** (`SchemaMigratorTest` in content/analytics/desk), content **recoverable menu revision** (`MenuRevisionPublishTest`: failed render keeps last good DE/EN routes, concurrent save → conflict, wipe derived HTML + republish from SQL keeps price), content **menu ledger** (`MenuLedgerTest`: rename/reorder keep IDs, revert creates a new revision, DE/EN pages share the price), and analytics **report reconcile** (`ReportReconcileTest`: same company timezone/date bounds across activity, dashboard, PDF and XLSX; review clicks stay separate from synced reviews with no inferred placement). Prefer Compose for full UI smoke.
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 3** (`brand_documents` + `companies.request_key`); **desk is at version 2** (`create_requests`); analytics remains at **1**.
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 4** (`brand_documents`, `companies.request_key`, menu revision ledger); **desk is at version 2** (`create_requests`); analytics remains at **1**.
 
 | Starting state | Behaviour |
 | --- | --- |
-| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **3** includes `brand_documents` and `request_key`; desk **2** includes `create_requests`; analytics also creates `events`). |
-| Legacy (tables present, no `schema_meta` row) | Migrator adopts the current version (content creates `brand_documents` then `request_key` on the way to **3**; desk adds `create_requests` on the way to **2**). Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
-| Content already at **1** | Upgrade to **2** adds `brand_documents`; upgrade to **3** adds nullable unique `request_key` without touching company rows. |
-| Content already at **2** | Upgrade to **3** adds `request_key` only. |
+| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **4** includes `brand_documents`, `request_key`, and the menu ledger; desk **2** includes `create_requests`; analytics also creates `events`). |
+| Legacy (tables present, no `schema_meta` row) | Migrator adopts the current version (content creates `brand_documents`, `request_key`, then the revision ledger on the way to **4**; desk adds `create_requests` on the way to **2**). Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
+| Content already at **1** | Upgrade to **2** adds `brand_documents`; upgrade to **3** adds nullable unique `request_key`; upgrade to **4** adds `brand_revisions` and `brand_price_ledger`. |
+| Content already at **2** | Upgrade to **3** adds `request_key`; upgrade to **4** adds the menu ledger. |
+| Content already at **3** | Upgrade to **4** adds `brand_revisions` and `brand_price_ledger` without rewriting company rows. |
 | Desk already at **1** | Upgrade to **2** adds `create_requests` without touching accounts. |
 | Already at current version | No-op (idempotent; re-running preserves row counts and keys). |
 | Unknown version (`>` current) | Startup fails **before** schema writes. Fix by restoring a backed-up DB or aligning the deployed app version. |

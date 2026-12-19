@@ -128,9 +128,21 @@ public class ManageController {
     try {
       Company company = editable(request, slug);
       String warning = takeWarning(request, saved);
+      java.util.List<CatalogClient.RevisionSummary> history;
+      try {
+        history = profiles.history(company.slug());
+      } catch (BusinessService.ManageException ignored) {
+        history = java.util.List.of();
+      }
       return page(
           ManagePages.editor(
-              auth.csrf(request), company, profiles.load(company.slug()), "", "1".equals(saved), warning));
+              auth.csrf(request),
+              company,
+              profiles.load(company.slug()),
+              "",
+              "1".equals(saved),
+              warning,
+              history));
     } catch (BusinessService.ManageException error) {
       return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
     }
@@ -150,7 +162,7 @@ public class ManageController {
               auth.csrf(request), company, profiles.draft(request), "The form expired. Try again.", false, ""));
     }
     try {
-      String warning = profiles.save(company, profiles.clean(request));
+      String warning = profiles.save(company, profiles.clean(request), editorEmail(request));
       request.getSession(true).setAttribute(EDIT_WARNING, warning == null ? "" : warning);
       return ResponseEntity.status(303)
           .header("Location", "/manage/edit?slug=" + company.slug() + "&saved=1")
@@ -160,6 +172,49 @@ public class ManageController {
       return page(
           ManagePages.editor(auth.csrf(request), company, profiles.draft(request), error.getMessage(), false, ""));
     }
+  }
+
+  @PostMapping("/manage/edit/revert")
+  public ResponseEntity<String> revertEdit(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String target) {
+    Company company;
+    try {
+      company = editable(request, slug);
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+    if (!auth.csrfOk(request)) {
+      return page(
+          ManagePages.editor(
+              auth.csrf(request), company, profiles.load(company.slug()), "The form expired. Try again.", false, ""));
+    }
+    try {
+      long revision = Long.parseLong(target.trim());
+      Long expected = null;
+      String raw = request.getParameter("revision");
+      if (raw != null && !raw.isBlank()) expected = Long.parseLong(raw.trim());
+      String warning = profiles.revert(company, revision, expected, editorEmail(request));
+      request.getSession(true).setAttribute(EDIT_WARNING, warning == null ? "" : warning);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/edit?slug=" + company.slug() + "&saved=1")
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (NumberFormatException error) {
+      return page(
+          ManagePages.editor(
+              auth.csrf(request), company, profiles.load(company.slug()), "Choose a save to restore.", false, ""));
+    } catch (BusinessService.ManageException error) {
+      return page(
+          ManagePages.editor(
+              auth.csrf(request), company, profiles.load(company.slug()), error.getMessage(), false, ""));
+    }
+  }
+
+  private String editorEmail(HttpServletRequest request) {
+    Account account = auth.current(request);
+    return account == null || account.email() == null || account.email().isBlank() ? "system" : account.email();
   }
 
   @GetMapping("/manage/created")
