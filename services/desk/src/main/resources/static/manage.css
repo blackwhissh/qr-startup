@@ -180,6 +180,7 @@ legend {
 .items { display: grid; gap: 8px; }
 .price-editor input[inputmode="decimal"] { font-size: 1.15rem; min-height: 48px; }
 .preview-row { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.setup-steps { margin: 0 0 16px; padding-left: 1.2rem; display: grid; gap: 4px; }
 .grid-3, .grid-2 { display: grid; gap: 8px; }
 .grid-3 { grid-template-columns: 1.3fr 0.8fr 0.8fr; }
 .grid-2 { grid-template-columns: 1fr 1fr; }
