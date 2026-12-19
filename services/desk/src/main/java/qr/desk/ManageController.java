@@ -427,6 +427,20 @@ public class ManageController {
                     .body(ManagePages.note("This receipt was not found.", "")));
   }
 
+  @GetMapping("/manage/radar")
+  public ResponseEntity<String> radar(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      Company company = viewable(request, slug);
+      refreshInbox(company.slug());
+      return page(ManagePages.radar(auth.csrf(request), company, radarAlerts(company.slug())));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
   @GetMapping("/manage/handover")
   public ResponseEntity<String> handover(
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
@@ -1021,6 +1035,54 @@ public class ManageController {
       // Fall through to the same rejection.
     }
     throw new BusinessService.ManageException("Choose a note from this location.");
+  }
+
+  private List<ManagePages.RadarAlert> radarAlerts(String slug) {
+    List<ManagePages.RadarAlert> alerts = new java.util.ArrayList<>();
+    String assist = "/manage/assist?slug=" + slug;
+    for (InboxStore.Row request : inbox.list(slug)) {
+      if (request.resolved()) continue;
+      if (request.escalatedAt() != null) {
+        alerts.add(
+            new ManagePages.RadarAlert(
+                "Overdue request",
+                request.kind() + " · " + request.placementId(),
+                assist,
+                "Open the inbox"));
+      }
+    }
+    for (InboxStore.Row request : inbox.list(slug)) {
+      if (request.resolved() || request.escalatedAt() != null) continue;
+      alerts.add(
+          new ManagePages.RadarAlert(
+              "Open request",
+              request.kind() + " · " + request.placementId(),
+              assist,
+              "Open the inbox"));
+    }
+    for (HandoverStore.Note note : handovers.open(slug)) {
+      alerts.add(
+          new ManagePages.RadarAlert(
+              "Open handover",
+              note.category() + " · " + note.body(),
+              "/manage/handover?slug=" + slug,
+              "Open handover"));
+    }
+    try {
+      for (CatalogClient.MenuItem item : companies.liveMenu(slug)) {
+        if (!item.available()) {
+          alerts.add(
+              new ManagePages.RadarAlert(
+                  "Sold out",
+                  item.name(),
+                  "/manage/availability?slug=" + slug,
+                  "Open sold out"));
+        }
+      }
+    } catch (RuntimeException ignored) {
+      // Availability alerts stay off when the live menu cannot be read.
+    }
+    return alerts;
   }
 
   private Company handoverFor(HttpServletRequest request, String slug) {

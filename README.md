@@ -217,6 +217,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Carry-forward notes (QR-49):** An unresolved handover note stays open for the next shift. One tap acknowledges it, and a second tap leaves that acknowledgement. Resolving the note stops the carryover. See [`docs/pilot-qr-49.md`](docs/pilot-qr-49.md).
 
+**Daily operations (QR-50):** `/manage/radar` ranks overdue requests, open requests, open handover notes, and sold-out items for one location. Each alert links to its source. An empty location shows no alerts. See [`docs/pilot-qr-50.md`](docs/pilot-qr-50.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).

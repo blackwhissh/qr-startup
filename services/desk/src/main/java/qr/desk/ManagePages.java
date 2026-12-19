@@ -121,6 +121,7 @@ final class ManagePages {
               <a href="/manage/passport?slug=%s">Passport</a>
               <a href="/manage/assist?slug=%s">Requests</a>
               <a href="/manage/handover?slug=%s">Handover</a>
+              <a href="/manage/radar?slug=%s">Radar</a>
               <a href="/manage/team">Team</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
@@ -139,7 +140,49 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  record RadarAlert(String title, String detail, String href, String action) {}
+
+  static String radar(String csrf, Company company, List<RadarAlert> alerts) {
+    StringBuilder rows = new StringBuilder();
+    if (alerts == null || alerts.isEmpty()) {
+      rows.append("<li>No alerts.</li>");
+    } else {
+      int rank = 1;
+      for (RadarAlert alert : alerts) {
+        rows.append("<li><p>")
+            .append(rank++)
+            .append(". ")
+            .append(esc(alert.title()))
+            .append("</p><p>")
+            .append(esc(alert.detail()))
+            .append("</p><p><a href=\"")
+            .append(esc(alert.href()))
+            .append("\">")
+            .append(esc(alert.action()))
+            .append("</a></p></li>");
+      }
+    }
+    String body =
+        """
+        <header class="bar">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>%s</nav>
+        </header>
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">This location only</p>
+            <h1>Daily operations</h1>
+            <p class="lede">Open work for this location. Resolve the source to clear the alert.</p>
+            <ul class="plain">%s</ul>
+          </section>
+        </main>
+        """
+            .formatted(esc(company.name()), signOut(csrf), rows);
+    return layout("Daily operations", body);
   }
 
   static String created(BusinessService.Result result, String signIn, boolean reset) {
