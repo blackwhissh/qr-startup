@@ -123,7 +123,7 @@ function view(brand) {
 }
 
 function update(brand, patch) {
-  const problem = invalid(patch);
+  const problem = invalid(patch, brand);
   if (problem) fail(problem);
   const profile = brand.profile && typeof brand.profile === "object" ? brand.profile : {};
   brand.profile = profile;
@@ -281,13 +281,15 @@ function fitLocales(brand, patch) {
   }
 }
 
-function invalid(patch) {
+function invalid(patch, brand) {
   if (!patch || typeof patch !== "object") return "The details could not be saved.";
   if (badText(patch.name, 2, 80)) return "Enter the business name.";
   if (badText(patch.description, 10, 400)) return "Describe the business in one or two sentences.";
   if (badText(patch.about, 10, 800)) return "Enter the text guests should read.";
   if (badText(patch.street, 2, 120)) return "Enter the street address.";
-  if (badText(patch.city, 2, 60)) return "Enter the city.";
+  const existingCity = text(brand && brand.profile && brand.profile.address && brand.profile.address.addressLocality);
+  // Linden and other older seeds omit city. A price-only save must not invent one.
+  if (!(existingCity === "" && text(patch.city) === "") && badText(patch.city, 2, 60)) return "Enter the city.";
   if (patch.place && badText(patch.place, 2, 60)) return "The card location is too long.";
   if (patch.postalCode && !/^[0-9A-Za-z][0-9A-Za-z -]{2,9}$/.test(patch.postalCode)) return "Enter a postal code.";
   if (!validPhone(patch.phone)) return "Enter a phone number.";

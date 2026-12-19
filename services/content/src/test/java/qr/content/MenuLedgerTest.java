@@ -52,7 +52,7 @@ class MenuLedgerTest {
     documents = new BrandDocumentRepository(jdbc);
     revisions = new BrandRevisionRepository(jdbc);
     publisher = new BrandPublisher(pageDir.toString(), publishDir.toString());
-    profiles = new ProfileStore(publisher, companies, documents, revisions);
+    profiles = new ProfileStore(publisher, companies, documents, revisions, new BrandDraftRepository(jdbc));
     brandImport = new BrandImport(companies, documents, publisher);
     bootstrap = new MenuLedgerBootstrap(companies, documents, revisions, publisher);
 

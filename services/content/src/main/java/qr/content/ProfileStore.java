@@ -13,17 +13,20 @@ public class ProfileStore {
   private final CompanyRepository companies;
   private final BrandDocumentRepository documents;
   private final BrandRevisionRepository revisions;
+  private final BrandDraftRepository drafts;
   private final JsonMapper mapper = JsonMapper.builder().build();
 
   public ProfileStore(
       BrandPublisher publisher,
       CompanyRepository companies,
       BrandDocumentRepository documents,
-      BrandRevisionRepository revisions) {
+      BrandRevisionRepository revisions,
+      BrandDraftRepository drafts) {
     this.publisher = publisher;
     this.companies = companies;
     this.documents = documents;
     this.revisions = revisions;
+    this.drafts = drafts;
   }
 
   public BrandProfile load(String slug) {
@@ -32,7 +35,9 @@ public class ProfileStore {
             .findBySlug(slug)
             .orElseThrow(() -> new BusinessService.ManageException("This business has no page to edit yet."));
     try {
-      String json = MenuIds.ensure(document.documentJson());
+      String source =
+          drafts.findBySlug(slug).map(BrandDraftRepository.Draft::documentJson).orElse(document.documentJson());
+      String json = MenuIds.ensure(source);
       BrandProfile profile = mapper.readValue(publisher.editableProfileJson(json, slug), BrandProfile.class);
       return withRevision(profile, document.revision());
     } catch (IOException | RuntimeException error) {
@@ -59,16 +64,43 @@ public class ProfileStore {
       throw new ConflictException("Someone else saved this page first. Reload and try again.");
     }
 
-    String nextJson;
+    String nextJson = apply(current, profile);
+    drafts.deleteBySlug(slug);
+    return commit(company, current, nextJson, editor, profile.name(), "Saved the details, but the public page was not rebuilt.");
+  }
+
+  public String saveDraft(String slug, BrandProfile profile, String editor) {
+    companies.findBySlug(slug).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
+    BrandDocument current =
+        documents
+            .findBySlug(slug)
+            .orElseThrow(() -> new BusinessService.ManageException("This business has no page to edit yet."));
+    if (profile.revision() == null) {
+      throw new ConflictException("Reload the form and try again. Another save may have changed this page.");
+    }
+    if (!profile.revision().equals(current.revision())) {
+      throw new ConflictException("Someone else saved this page first. Reload and try again.");
+    }
+    String nextJson = apply(current, profile);
+    // Keep the published revision. A draft must not look like a live save after restart.
+    drafts.upsert(slug, nextJson, current.revision(), editor);
+    return "";
+  }
+
+  public boolean hasDraft(String slug) {
+    return drafts.findBySlug(slug).isPresent();
+  }
+
+  private String apply(BrandDocument current, BrandProfile profile) {
     try {
+      String base =
+          drafts.findBySlug(current.slug()).map(BrandDraftRepository.Draft::documentJson).orElse(current.documentJson());
       String editable = mapper.writeValueAsString(withoutRevision(profile));
-      nextJson = MenuIds.ensure(publisher.applyProfileToDocument(current.documentJson(), slug, editable));
+      return MenuIds.ensure(publisher.applyProfileToDocument(base, current.slug(), editable));
     } catch (IOException | RuntimeException error) {
-      log.warn("Could not update brand {}", slug, error);
+      log.warn("Could not update brand {}", current.slug(), error);
       throw new BusinessService.ManageException("The details could not be saved.");
     }
-
-    return commit(company, current, nextJson, editor, profile.name(), "Saved the details, but the public page was not rebuilt.");
   }
 
   public String revert(String slug, long targetRevision, Long expectedRevision, String editor) {
@@ -88,6 +120,7 @@ public class ProfileStore {
         revisions
             .document(slug, targetRevision)
             .orElseThrow(() -> new BusinessService.ManageException("That earlier save is not in the menu history."));
+    drafts.deleteBySlug(slug);
     String nextJson = MenuIds.ensure(snapshot);
     String name = company.name();
     try {

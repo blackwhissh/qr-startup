@@ -44,3 +44,11 @@ create table if not exists brand_price_ledger (
   recorded_at timestamp not null,
   primary key (slug, revision, item_id)
 );
+
+create table if not exists brand_drafts (
+  slug varchar(40) primary key,
+  document_json text not null,
+  revision bigint not null,
+  editor varchar(200) not null,
+  updated_at timestamp not null
+);
