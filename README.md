@@ -223,6 +223,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Subscription events (QR-54):** `/api/billing/webhook` accepts signed sandbox events for checkout, renewal, plan change, failed renewal, and cancellation. Forged, duplicate, and older events do not grant access. Cancellation and a failed renewal keep access only through the configured grace period. See [`docs/pilot-qr-54.md`](docs/pilot-qr-54.md).
 
+**Billing history (QR-55):** `/manage/billing` shows this organization's invoices, tax, and payment status. Failed payments stay marked Failed. Staff and another organization cannot open the page. See [`docs/pilot-qr-55.md`](docs/pilot-qr-55.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
@@ -292,7 +294,7 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 11** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events); analytics is at **4** (placement snapshot, request id, and table requests).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 12** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices); analytics is at **4** (placement snapshot, request id, and table requests).
 
 | Starting state | Behaviour |
 | --- | --- |

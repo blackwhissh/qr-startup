@@ -97,9 +97,68 @@ public class SubscriptionService {
           "update organization_plans set last_event_at = ? where organization_id = ?",
           occurredAt,
           organizationId);
+      recordInvoice(organizationId, id, type, event, occurredAt);
     }
     return new ApplyResult(true, applied ? "applied" : "ignored");
   }
+
+  private void recordInvoice(long organizationId, String eventId, String type, JsonNode event, long occurredAt) {
+    if (!event.has("total")) return;
+    String status =
+        "renewal.failed".equals(type) ? "failed" : "paid";
+    if (!"checkout.completed".equals(type)
+        && !"renewal.succeeded".equals(type)
+        && !"renewal.failed".equals(type)) {
+      return;
+    }
+    jdbc.update(
+        """
+        insert into invoices
+          (id, organization_id, currency, subtotal, tax, total, tax_name, status, issued_at)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        eventId,
+        organizationId,
+        text(event, "currency").isBlank() ? "EUR" : text(event, "currency"),
+        event.path("subtotal").asLong(0),
+        event.path("tax").asLong(0),
+        event.path("total").asLong(0),
+        text(event, "taxName").isBlank() ? "VAT" : text(event, "taxName"),
+        status,
+        occurredAt);
+  }
+
+  public List<Invoice> invoices(String locationSlug) {
+    Long organizationId = organizationId(locationSlug);
+    if (organizationId == null) return List.of();
+    return jdbc.query(
+        """
+        select id, currency, subtotal, tax, total, tax_name, status, issued_at
+        from invoices where organization_id = ?
+        order by issued_at desc
+        """,
+        (rs, row) ->
+            new Invoice(
+                rs.getString("id"),
+                rs.getString("currency"),
+                rs.getLong("subtotal"),
+                rs.getLong("tax"),
+                rs.getLong("total"),
+                rs.getString("tax_name"),
+                rs.getString("status"),
+                rs.getLong("issued_at")),
+        organizationId);
+  }
+
+  public record Invoice(
+      String id,
+      String currency,
+      long subtotal,
+      long tax,
+      long total,
+      String taxName,
+      String status,
+      long issuedAt) {}
 
   private boolean applyChange(long organizationId, String type, JsonNode event, long occurredAt) {
     return switch (type) {

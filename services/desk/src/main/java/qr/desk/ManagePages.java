@@ -122,6 +122,7 @@ final class ManagePages {
               <a href="/manage/assist?slug=%s">Requests</a>
               <a href="/manage/handover?slug=%s">Handover</a>
               <a href="/manage/radar?slug=%s">Radar</a>
+              <a href="/manage/billing?slug=%s">Billing</a>
               <a href="/manage/team">Team</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
@@ -141,7 +142,57 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String billing(String csrf, Company company, List<SubscriptionService.Invoice> invoices) {
+    StringBuilder rows = new StringBuilder();
+    if (invoices == null || invoices.isEmpty()) {
+      rows.append("<p>No invoices.</p>");
+    } else {
+      rows.append("<table class=\"report-table\"><thead><tr><th>Invoice</th><th>Subtotal</th><th>Tax</th><th>Total</th><th>Status</th></tr></thead><tbody>");
+      for (SubscriptionService.Invoice invoice : invoices) {
+        String status = "failed".equals(invoice.status()) ? "Failed" : "Paid";
+        rows.append("<tr><td>")
+            .append(esc(invoice.id()))
+            .append("</td><td>")
+            .append(money(invoice.subtotal(), invoice.currency()))
+            .append("</td><td>")
+            .append(esc(invoice.taxName()))
+            .append(" ")
+            .append(money(invoice.tax(), invoice.currency()))
+            .append("</td><td>")
+            .append(money(invoice.total(), invoice.currency()))
+            .append("</td><td>")
+            .append(status)
+            .append("</td></tr>");
+      }
+      rows.append("</tbody></table>");
+    }
+    return layout(
+        "Billing",
+        """
+        <header class="bar">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>%s</nav>
+        </header>
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Organization settings</p>
+            <h1>Billing</h1>
+            <p class="lede">Invoices for this organization. A failed payment stays marked Failed.</p>
+            %s
+            <p class="links"><a href="/manage">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(esc(company.name()), signOut(csrf), rows.toString()));
+  }
+
+  private static String money(long minor, String currency) {
+    return esc(currency) + " " + (minor / 100) + "." + String.format("%02d", Math.abs(minor % 100));
   }
 
   record RadarAlert(String title, String detail, String href, String action) {}
