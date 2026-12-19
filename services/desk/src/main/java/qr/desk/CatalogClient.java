@@ -67,12 +67,46 @@ public class CatalogClient {
   }
 
   public String saveProfile(String slug, BrandProfile profile) {
+    return saveProfile(slug, profile, "system");
+  }
+
+  public String saveProfile(String slug, BrandProfile profile, String editor) {
     try {
       Warning warning =
           http.put()
               .uri("/internal/profiles/{slug}", slug)
               .contentType(MediaType.APPLICATION_JSON)
+              .header("X-Editor", editor == null || editor.isBlank() ? "system" : editor)
               .body(profile)
+              .retrieve()
+              .body(Warning.class);
+      return warning == null || warning.warning() == null ? "" : warning.warning();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public List<RevisionSummary> revisions(String slug) {
+    try {
+      List<RevisionSummary> rows =
+          http.get()
+              .uri("/internal/profiles/{slug}/revisions", slug)
+              .retrieve()
+              .body(new ParameterizedTypeReference<>() {});
+      return rows == null ? List.of() : rows;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public String revertProfile(String slug, long revision, Long expectedRevision, String editor) {
+    try {
+      Warning warning =
+          http.post()
+              .uri("/internal/profiles/{slug}/revert", slug)
+              .contentType(MediaType.APPLICATION_JSON)
+              .header("X-Editor", editor == null || editor.isBlank() ? "system" : editor)
+              .body(new RevertRequest(revision, expectedRevision))
               .retrieve()
               .body(Warning.class);
       return warning == null || warning.warning() == null ? "" : warning.warning();
@@ -103,6 +137,10 @@ public class CatalogClient {
   public record Created(String slug, String name, String category, String timezone, String locale, String warning) {}
 
   public record Warning(String warning) {}
+
+  public record RevisionSummary(long revision, String editor, String createdAt) {}
+
+  public record RevertRequest(long revision, Long expectedRevision) {}
 
   public record PlaceDraft(
       String name,

@@ -88,7 +88,10 @@ class ManagementScopeTest {
                 List.of(),
                 List.of(
                     new BrandProfile.MenuGroup(
-                        "Menu", "", List.of(new BrandProfile.Dish("House dish", "Seasonal", "8,50 €")))),
+                        "menu",
+                        "Menu",
+                        "",
+                        List.of(new BrandProfile.Dish("house-dish", "House dish", "Seasonal", "8,50 €")))),
                 List.of(),
                 List.of(),
                 1L));

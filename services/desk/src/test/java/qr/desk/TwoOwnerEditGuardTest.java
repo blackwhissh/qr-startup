@@ -95,7 +95,7 @@ class TwoOwnerEditGuardTest {
               }
               return profile;
             });
-    when(catalog.saveProfile(anyString(), any(BrandProfile.class)))
+    when(catalog.saveProfile(anyString(), any(BrandProfile.class), anyString()))
         .thenAnswer(
             invocation -> {
               String slug = invocation.getArgument(0, String.class);
@@ -117,8 +117,8 @@ class TwoOwnerEditGuardTest {
 
     assertThat(firstPrice(profiles.get(OWNER_A))).isEqualTo(PRICE_A_NEW);
     assertThat(firstPrice(profiles.get(OWNER_B))).isEqualTo(PRICE_B);
-    verify(catalog).saveProfile(eq(OWNER_A), any(BrandProfile.class));
-    verify(catalog, never()).saveProfile(eq(OWNER_B), any(BrandProfile.class));
+    verify(catalog).saveProfile(eq(OWNER_A), any(BrandProfile.class), anyString());
+    verify(catalog, never()).saveProfile(eq(OWNER_B), any(BrandProfile.class), anyString());
   }
 
   @Test
@@ -139,7 +139,7 @@ class TwoOwnerEditGuardTest {
     assertThat(profiles.get(OWNER_B)).isSameAs(beforeB);
     assertThat(firstPrice(profiles.get(OWNER_A))).isEqualTo(PRICE_A);
     assertThat(firstPrice(profiles.get(OWNER_B))).isEqualTo(PRICE_B);
-    verify(catalog, never()).saveProfile(anyString(), any(BrandProfile.class));
+    verify(catalog, never()).saveProfile(anyString(), any(BrandProfile.class), anyString());
   }
 
   @Test
@@ -157,7 +157,7 @@ class TwoOwnerEditGuardTest {
     assertThat(profiles.get(OWNER_B)).isSameAs(beforeB);
     assertThat(firstPrice(profiles.get(OWNER_A))).isEqualTo(PRICE_A);
     assertThat(firstPrice(profiles.get(OWNER_B))).isEqualTo(PRICE_B);
-    verify(catalog, never()).saveProfile(anyString(), any(BrandProfile.class));
+    verify(catalog, never()).saveProfile(anyString(), any(BrandProfile.class), anyString());
   }
 
   @Test
@@ -174,7 +174,7 @@ class TwoOwnerEditGuardTest {
     assertThat(profiles.get("cafe")).isSameAs(beforeCafe);
     assertThat(profiles.get(OWNER_B)).isSameAs(beforeB);
     assertThat(firstPrice(profiles.get("cafe"))).isEqualTo("2,60 €");
-    verify(catalog, never()).saveProfile(anyString(), any(BrandProfile.class));
+    verify(catalog, never()).saveProfile(anyString(), any(BrandProfile.class), anyString());
   }
 
   @Test
@@ -273,7 +273,9 @@ class TwoOwnerEditGuardTest {
         "+49 30 555555",
         List.of(),
         List.of(),
-        List.of(new BrandProfile.MenuGroup("Menu", "", List.of(new BrandProfile.Dish("House dish", "Seasonal", price)))),
+        List.of(
+            new BrandProfile.MenuGroup(
+                "menu", "Menu", "", List.of(new BrandProfile.Dish("house-dish", "House dish", "Seasonal", price)))),
         List.of(),
         List.of(),
         1L);

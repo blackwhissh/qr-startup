@@ -22,9 +22,9 @@ public record BrandProfile(
 
   public record MenuLink(String title, String detail, String href) {}
 
-  public record MenuGroup(String title, String note, List<Dish> items) {}
+  public record MenuGroup(String id, String title, String note, List<Dish> items) {}
 
-  public record Dish(String name, String detail, String price) {}
+  public record Dish(String id, String name, String detail, String price) {}
 
   public record Link(String label, String href) {}
 }

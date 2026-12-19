@@ -84,7 +84,7 @@ class ManageWriteProtectionTest {
               }
               return profile;
             });
-    when(catalog.saveProfile(anyString(), any(BrandProfile.class)))
+    when(catalog.saveProfile(anyString(), any(BrandProfile.class), anyString()))
         .thenAnswer(
             invocation -> {
               String slug = invocation.getArgument(0, String.class);
@@ -306,7 +306,10 @@ class ManageWriteProtectionTest {
         java.util.List.of(),
         java.util.List.of(
             new BrandProfile.MenuGroup(
-                "Menu", "", java.util.List.of(new BrandProfile.Dish("House dish", "Seasonal", price)))),
+                "menu",
+                "Menu",
+                "",
+                java.util.List.of(new BrandProfile.Dish("house-dish", "House dish", "Seasonal", price)))),
         java.util.List.of(),
         java.util.List.of(),
         1L);
