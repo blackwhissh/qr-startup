@@ -114,7 +114,10 @@ class SchemaMigratorTest {
         """);
 
     migrator.upgradeSchema();
-    assertEquals(2, readVersion());
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        1,
+        jdbc.queryForObject("select count(*) from memberships", Integer.class));
     assertTrue(tableExists("CREATE_REQUESTS"));
     assertEquals(List.of("owner@example.test"), snapshot().emails());
 
