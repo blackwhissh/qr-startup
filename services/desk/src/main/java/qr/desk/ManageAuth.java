@@ -137,7 +137,7 @@ public class ManageAuth implements ApplicationRunner {
     Account account = accounts.findByEmail(normalized).orElse(null);
     String hash = account == null ? dummyHash : account.passwordHash();
     boolean match = encoder.matches(password == null ? "" : password, hash);
-    if (account == null || !match) {
+    if (account == null || !match || !accounts.verified(account.id())) {
       recordFailure(client);
       return "Email or password is wrong.";
     }
