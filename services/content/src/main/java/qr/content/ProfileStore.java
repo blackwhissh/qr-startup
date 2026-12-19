@@ -94,6 +94,14 @@ public class ProfileStore {
     return drafts.findBySlug(slug).isPresent();
   }
 
+  /** Published document only. Assist uses live hours, not an unpublished draft. */
+  public String liveDocument(String slug) {
+    return documents
+        .findBySlug(slug)
+        .orElseThrow(() -> new BusinessService.ManageException("This business has no page to edit yet."))
+        .documentJson();
+  }
+
   public List<MenuItem> liveMenu(String slug) {
     BrandDocument document =
         documents

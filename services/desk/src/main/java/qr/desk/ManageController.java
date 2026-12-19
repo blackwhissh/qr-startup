@@ -320,6 +320,18 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/assist")
+  public ResponseEntity<String> assist(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      Company company = viewable(request, slug);
+      return page(ManagePages.assist(auth.csrf(request), company, analytics.assistRequests(company.slug())));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
   @GetMapping("/manage/availability")
   public ResponseEntity<String> availability(
       HttpServletRequest request,

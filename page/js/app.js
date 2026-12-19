@@ -93,6 +93,10 @@ function render(source, mode) {
 
   const actions = renderActions(brand, mode);
   if (actions) app.append(actions);
+  const assist = renderAssist(brand, mode, openBlock, lang);
+  if (assist) app.append(assist);
+  const rating = renderRatingChoice(brand, mode, lang);
+  if (rating) app.append(rating);
 
   if (mode === "review") {
     const menus = renderMenus(brand, ui, true);
@@ -881,6 +885,10 @@ function renderDining(brand, ui, mode, openBlock, upcomingOpen, now, lang, langs
   app.append(renderDiningBar(brand, ui, lang, langs));
   app.append(renderDiningHero(brand));
   app.append(renderDiningStory(brand, ui, mode, openBlock, upcomingOpen, now, noticeState));
+  const assist = renderAssist(brand, mode, openBlock, lang);
+  if (assist) app.append(assist);
+  const rating = renderRatingChoice(brand, mode, lang);
+  if (rating) app.append(rating);
   const menu = renderDiningMenu(brand, ui);
   if (menu) app.append(menu);
   const footer = renderFooter(brand, ui, mode, now);
@@ -1300,6 +1308,131 @@ function eventEndpoint() {
 function placementId() {
   const requested = params.get("placement") || "";
   return /^[a-z0-9]{12}$/.test(requested) ? requested : "";
+}
+
+function renderAssist(brand, mode, openBlock, lang) {
+  if (document.body.hasAttribute("data-demo")) return null;
+  if (mode !== "menu" || !placementId()) return null;
+  const english = lang === "en";
+  const box = el("section", "assist");
+  box.append(el("h2", "", english ? "Ask the table" : "Am Tisch fragen"));
+  if (!openBlock) {
+    const call = findAction(brand, "call") || findAction(brand, "reserve");
+    const phone = call && String(call.href || "").startsWith("tel:") ? call.href : "";
+    box.append(
+      el(
+        "p",
+        "assist-fallback",
+        phone
+          ? english
+            ? "Service is closed. Call the venue if you need help."
+            : "Der Service ist geschlossen. Rufen Sie den Betrieb an, wenn Sie Hilfe brauchen."
+          : english
+            ? "Service is closed. Please come back during opening hours."
+            : "Der Service ist geschlossen. Bitte kommen Sie während der Öffnungszeiten wieder."
+      )
+    );
+    if (phone) {
+      const link = el("a", "btn secondary", english ? "Call" : "Anrufen");
+      link.href = phone;
+      box.append(link);
+    }
+    return box;
+  }
+  const status = el("p", "assist-status");
+  status.setAttribute("aria-live", "polite");
+  [
+    ["bill", english ? "Ask for the bill" : "Rechnung bitte"],
+    ["help", english ? "Ask for help" : "Hilfe holen"],
+    ["issue", english ? "Report a private issue" : "Etwas privat melden"],
+  ].forEach(([kind, label]) => {
+    const button = el("button", "btn secondary", label);
+    button.type = "button";
+    button.addEventListener("click", () => sendAssist(brand, kind, button, status, english));
+    box.append(button);
+  });
+  box.append(status);
+  return box;
+}
+
+function sendAssist(brand, kind, button, status, english) {
+  const id = placementId();
+  const key = `assist:${id}:${kind}`;
+  let requestId = "";
+  try {
+    requestId = sessionStorage.getItem(key) || "";
+  } catch (error) {
+    requestId = "";
+  }
+  if (!requestId) {
+    requestId = crypto.randomUUID();
+    try {
+      sessionStorage.setItem(key, requestId);
+    } catch (error) {
+      /* The request still goes out when storage is blocked. */
+    }
+  }
+  button.disabled = true;
+  fetch("/api/assist", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ brand: brand.id, placementId: id, kind, requestId }),
+  })
+    .then((response) => response.json().then((body) => ({ ok: response.ok, body })))
+    .then((result) => {
+      if (result.body && result.body.status === "closed") {
+        status.textContent = result.body.fallback || "";
+        return;
+      }
+      if (!result.ok) {
+        status.textContent = english ? "This request could not be sent." : "Die Anfrage konnte nicht gesendet werden.";
+        button.disabled = false;
+        return;
+      }
+      status.textContent = english ? "The team has this request." : "Das Team hat diese Anfrage.";
+    })
+    .catch(() => {
+      status.textContent = english ? "This request could not be sent." : "Die Anfrage konnte nicht gesendet werden.";
+      button.disabled = false;
+    });
+}
+
+function renderRatingChoice(brand, mode, lang) {
+  if (document.body.hasAttribute("data-demo")) return null;
+  if (mode !== "review") return null;
+  const review = findAction(brand, "review");
+  if (!review) return null;
+  const english = lang === "en";
+  const box = el("section", "rating-choice");
+  box.append(el("h2", "", english ? "Your rating" : "Ihre Bewertung"));
+  box.append(
+    el(
+      "p",
+      "",
+      english
+        ? "Every rating can open the same Google review."
+        : "Jede Bewertung kann dieselbe Google-Bewertung öffnen."
+    )
+  );
+  const row = el("div", "rating-row");
+  for (let value = 1; value <= 5; value += 1) {
+    const button = el("button", "btn secondary", String(value));
+    button.type = "button";
+    button.setAttribute("aria-label", english ? `${value} out of 5` : `${value} von 5`);
+    button.addEventListener("click", () => {
+      row.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", "false"));
+      button.setAttribute("aria-pressed", "true");
+    });
+    row.append(button);
+  }
+  box.append(row);
+  const link = el("a", "btn primary", review.label || (english ? "Write a Google review" : "Google-Bewertung schreiben"));
+  link.href = safeUrl(review.href) || review.href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.setAttribute("data-track", "review");
+  box.append(link);
+  return box;
 }
 
 function deviceKind() {

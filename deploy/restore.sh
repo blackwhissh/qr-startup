@@ -36,7 +36,7 @@ ARCHIVE="${1:-}"
 
 # App schema baselines (must match SchemaMigrator.CURRENT_VERSION).
 EXPECTED_CONTENT=7
-EXPECTED_ANALYTICS=3
+EXPECTED_ANALYTICS=4
 EXPECTED_DESK=5
 
 set -a
