@@ -65,6 +65,26 @@ public class AnalyticsController {
                 language));
   }
 
+  @GetMapping("/api/analytics/placements")
+  public ResponseEntity<?> placementCompare(
+      @RequestParam String company,
+      @RequestParam(defaultValue = "28") int days,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String campaign,
+      @RequestParam(required = false) String placement) {
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.noStore())
+        .body(
+            analytics.placementCompare(
+                company,
+                clamp(days),
+                AnalyticsService.day(from),
+                AnalyticsService.day(to),
+                campaign,
+                placement));
+  }
+
   @GetMapping("/api/analytics/activity")
   public ResponseEntity<?> activity(
       @RequestParam String company,
