@@ -225,6 +225,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Billing history (QR-55):** `/manage/billing` shows this organization's invoices, tax, and payment status. Failed payments stay marked Failed. Staff and another organization cannot open the page. See [`docs/pilot-qr-55.md`](docs/pilot-qr-55.md).
 
+**Commercial metrics (QR-56):** `/manage/metrics` shows paying accounts, renewals, revenue, MRR, and ARR by currency. Demo businesses are excluded. A missing acquisition cost stays unknown. See [`docs/pilot-qr-56.md`](docs/pilot-qr-56.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
@@ -294,7 +296,7 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 12** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices); analytics is at **4** (placement snapshot, request id, and table requests).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 13** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval); analytics is at **4** (placement snapshot, request id, and table requests).
 
 | Starting state | Behaviour |
 | --- | --- |

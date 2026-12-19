@@ -50,6 +50,7 @@ final class ManagePages {
           <nav>
             <a href="/analytics">Analytics</a>
             <a href="/manage/demo-activity">Demo activity</a>
+            <a href="/manage/metrics">Commercial metrics</a>
             %s
           </nav>
         </header>
@@ -145,6 +146,51 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug)));
+  }
+
+  static String metrics(String csrf, CommercialMetrics.Report report) {
+    StringBuilder body = new StringBuilder();
+    body.append("<p>Paying accounts: ").append(report.payingAccounts()).append("</p>");
+    body.append("<p>Renewals counted: ").append(report.renewals()).append("</p>");
+    body.append("<p>Acquisition cost: ").append(esc(report.acquisitionCost())).append("</p>");
+    body.append("<h2>Revenue by currency</h2>");
+    appendMoney(body, report.revenueByCurrency());
+    body.append("<h2>MRR by currency</h2>");
+    appendMoney(body, report.mrrByCurrency());
+    body.append("<h2>ARR by currency</h2>");
+    appendMoney(body, report.arrByCurrency());
+    return layout(
+        "Commercial metrics",
+        """
+        <header class="bar">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>Karte</b></a>
+          <nav>%s</nav>
+        </header>
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Operator</p>
+            <h1>Commercial metrics</h1>
+            <p class="lede">Demo activity is excluded. Annual amounts are divided by 12 for MRR. Missing acquisition cost stays unknown.</p>
+            %s
+            <p class="links"><a href="/manage">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(signOut(csrf), body.toString()));
+  }
+
+  private static void appendMoney(StringBuilder body, java.util.Map<String, Long> amounts) {
+    if (amounts == null || amounts.isEmpty()) {
+      body.append("<p>None.</p>");
+      return;
+    }
+    body.append("<ul>");
+    amounts.forEach(
+        (currency, minor) ->
+            body.append("<li>")
+                .append(money(minor, currency))
+                .append("</li>"));
+    body.append("</ul>");
   }
 
   static String billing(String csrf, Company company, List<SubscriptionService.Invoice> invoices) {
