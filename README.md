@@ -219,6 +219,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Daily operations (QR-50):** `/manage/radar` ranks overdue requests, open requests, open handover notes, and sold-out items for one location. Each alert links to its source. An empty location shows no alerts. See [`docs/pilot-qr-50.md`](docs/pilot-qr-50.md).
 
+**Plan limits (QR-53):** The desk enforces trial expiry, plan downgrades, and location limits on the server. Limits live in desk configuration. Prices are not shown in the desk. See [`docs/pilot-qr-53.md`](docs/pilot-qr-53.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
@@ -288,7 +290,7 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 9** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement); analytics is at **4** (placement snapshot, request id, and table requests).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 10** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans); analytics is at **4** (placement snapshot, request id, and table requests).
 
 | Starting state | Behaviour |
 | --- | --- |

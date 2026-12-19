@@ -93,6 +93,24 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v9UpgradeKeepsTheOrganizationAndAddsAPilotPlan() {
+    migrator.upgradeSchema();
+    jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
+    jdbc.update("delete from organization_plans");
+    jdbc.update("update schema_meta set version = 9 where singleton = 1");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        "pilot",
+        jdbc.queryForObject(
+            "select plan from organization_plans p join organizations o on o.id = p.organization_id where o.slug = 'cafe'",
+            String.class));
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from organization_plans", Integer.class));
+  }
+
+  @Test
   void v8UpgradeKeepsTheHandoverNoteAndAddsCarryColumns() {
     ensureMeta(8);
     jdbc.execute(

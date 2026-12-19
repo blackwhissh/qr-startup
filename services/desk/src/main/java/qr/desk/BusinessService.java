@@ -14,18 +14,21 @@ public class BusinessService {
   private final ManageAuth auth;
   private final CatalogClient catalog;
   private final AnalyticsClient analytics;
+  private final EntitlementService entitlements;
 
   public BusinessService(
       AccountRepository accounts,
       CreateRequestRepository createRequests,
       ManageAuth auth,
       CatalogClient catalog,
-      AnalyticsClient analytics) {
+      AnalyticsClient analytics,
+      EntitlementService entitlements) {
     this.accounts = accounts;
     this.createRequests = createRequests;
     this.auth = auth;
     this.catalog = catalog;
     this.analytics = analytics;
+    this.entitlements = entitlements;
   }
 
   public Result create(Draft raw) {
@@ -157,6 +160,7 @@ public class BusinessService {
       throw new ManageException("That email already has a sign-in.");
     }
     accounts.insertOwner(email, passwordHash, slug, name);
+    entitlements.startTrialIfMissing(slug);
   }
 
   public Result resetPassword(String slug) {

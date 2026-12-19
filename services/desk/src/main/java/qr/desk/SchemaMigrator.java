@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 9;
+  public static final int CURRENT_VERSION = 10;
 
   private final JdbcTemplate jdbc;
 
@@ -56,6 +56,8 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureCommitmentColumns();
       ensureHandoverTable();
       ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
       return;
     }
 
@@ -146,7 +148,47 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureCarryColumns();
       return;
     }
+    if (targetVersion == 10) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensurePlanTable() {
+    jdbc.execute(
+        """
+        create table if not exists organization_plans (
+          organization_id bigint primary key,
+          plan varchar(16) not null,
+          trial_ends_at bigint,
+          updated_at bigint not null
+        )
+        """);
+  }
+
+  private void backfillPilotPlans() {
+    jdbc.update(
+        """
+        insert into organization_plans (organization_id, plan, trial_ends_at, updated_at)
+        select o.id, 'pilot', null, ?
+        from organizations o
+        where not exists (
+          select 1 from organization_plans p where p.organization_id = o.id
+        )
+        """,
+        System.currentTimeMillis());
   }
 
   private void ensureCarryColumns() {
