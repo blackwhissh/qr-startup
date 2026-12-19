@@ -93,6 +93,51 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v6InboxKeepsTheRequestAndGainsADeadline() {
+    ensureMeta(6);
+    jdbc.execute(
+        """
+        create table assist_inbox (
+          request_id varchar(32) primary key,
+          location_slug varchar(40) not null,
+          placement_id varchar(16) not null,
+          kind varchar(16) not null,
+          assignee varchar(200),
+          acknowledged boolean not null default false,
+          notify_state varchar(16) not null,
+          notify_attempts int not null default 0,
+          created_at bigint not null
+        )
+        """);
+    jdbc.update(
+        """
+        insert into assist_inbox
+          (request_id, location_slug, placement_id, kind, assignee, acknowledged, notify_state, notify_attempts, created_at)
+        values ('reqkeep00000001', 'cafe', 'cccccccccccc', 'help', null, false, 'delivered', 1, 1000)
+        """);
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        1000L + InboxStore.DEADLINE_MS,
+        jdbc.queryForObject("select due_at from assist_inbox where request_id = 'reqkeep00000001'", Long.class));
+    String token =
+        jdbc.queryForObject(
+            "select receipt_token from assist_inbox where request_id = 'reqkeep00000001'", String.class);
+    assertTrue(token != null && token.length() == 32);
+    assertEquals(
+        "help",
+        jdbc.queryForObject("select kind from assist_inbox where request_id = 'reqkeep00000001'", String.class));
+
+    migrator.upgradeSchema();
+    assertEquals(
+        token,
+        jdbc.queryForObject(
+            "select receipt_token from assist_inbox where request_id = 'reqkeep00000001'", String.class));
+    assertEquals(1, jdbc.queryForObject("select count(*) from assist_inbox", Integer.class));
+  }
+
+  @Test
   void v1ToV2AddsCreateRequestsWithoutLosingAccounts() {
     ensureMeta(1);
     jdbc.execute(
