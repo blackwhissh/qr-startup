@@ -18,10 +18,12 @@ import org.springframework.web.client.RestClientResponseException;
 public class AnalyticsProxy {
   private final ManageAuth auth;
   private final AnalyticsClient analytics;
+  private final AccessPolicy access;
 
-  public AnalyticsProxy(ManageAuth auth, AnalyticsClient analytics) {
+  public AnalyticsProxy(ManageAuth auth, AnalyticsClient analytics, AccessPolicy access) {
     this.auth = auth;
     this.analytics = analytics;
+    this.access = access;
   }
 
   @GetMapping("/api/companies")
@@ -30,8 +32,7 @@ public class AnalyticsProxy {
     if (account == null) return ResponseEntity.status(401).build();
     List<AnalyticsClient.CompanySummary> list = analytics.companies();
     if (!account.operator()) {
-      String slug = account.companySlug() == null ? "" : account.companySlug();
-      list = list.stream().filter(item -> item.slug().equals(slug)).toList();
+      list = list.stream().filter(item -> access.slugs(account).contains(item.slug())).toList();
     }
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(list);
   }
@@ -42,9 +43,12 @@ public class AnalyticsProxy {
     if (account == null) return ResponseEntity.status(401).build();
     // QR-21 defense in depth: never proxy another owner's company even if a filter is bypassed.
     if (!account.operator()) {
-      String own = account.companySlug() == null ? "" : account.companySlug().trim();
       String company = request.getParameter("company");
-      if (own.isEmpty() || company == null || company.isBlank() || !own.equals(company.trim())) {
+      String chosen = company == null ? "" : company.trim();
+      boolean export = request.getRequestURI().contains("/api/analytics/export");
+      AccessPolicy.Capability capability =
+          export ? AccessPolicy.Capability.EXPORT : AccessPolicy.Capability.VIEW;
+      if (chosen.isEmpty() || !access.allows(account, chosen, capability)) {
         return ResponseEntity.status(403).build();
       }
       if ("POST".equalsIgnoreCase(request.getMethod())

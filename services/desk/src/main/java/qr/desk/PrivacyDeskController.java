@@ -18,11 +18,14 @@ public class PrivacyDeskController {
   private final ManageAuth auth;
   private final AnalyticsClient analytics;
   private final CatalogClient catalog;
+  private final AccessPolicy access;
 
-  public PrivacyDeskController(ManageAuth auth, AnalyticsClient analytics, CatalogClient catalog) {
+  public PrivacyDeskController(
+      ManageAuth auth, AnalyticsClient analytics, CatalogClient catalog, AccessPolicy access) {
     this.auth = auth;
     this.analytics = analytics;
     this.catalog = catalog;
+    this.access = access;
   }
 
   @GetMapping("/api/privacy/export")
@@ -62,10 +65,8 @@ public class PrivacyDeskController {
     }
   }
 
-  private static boolean allowed(Account account, String company) {
+  private boolean allowed(Account account, String company) {
     if (company == null || !company.matches("[a-z0-9-]{2,40}")) return false;
-    if (account.operator()) return true;
-    String own = account.companySlug() == null ? "" : account.companySlug().trim();
-    return own.equals(company);
+    return access.allows(account, company, AccessPolicy.Capability.EXPORT);
   }
 }

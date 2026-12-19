@@ -26,18 +26,21 @@ public class ManageController {
   private final ProfileService profiles;
   private final CatalogClient companies;
   private final AccountRepository accounts;
+  private final AccessPolicy access;
 
   public ManageController(
       ManageAuth auth,
       BusinessService businesses,
       ProfileService profiles,
       CatalogClient companies,
-      AccountRepository accounts) {
+      AccountRepository accounts,
+      AccessPolicy access) {
     this.auth = auth;
     this.businesses = businesses;
     this.profiles = profiles;
     this.companies = companies;
     this.accounts = accounts;
+    this.access = access;
   }
 
   @GetMapping("/manage/login")
@@ -433,13 +436,17 @@ public class ManageController {
     if (account == null) throw new BusinessService.ManageException("Sign in required.");
     String chosen = slug == null ? "" : slug.trim();
     if (!account.operator()) {
-      if (account.companySlug() == null || account.companySlug().isBlank()) {
+      String own = access.primarySlug(account);
+      if (own.isEmpty()) {
         throw new BusinessService.ManageException("This sign-in is not attached to a business.");
       }
-      if (!chosen.isEmpty() && !chosen.equals(account.companySlug())) {
+      if (!chosen.isEmpty() && !access.allows(account, chosen, AccessPolicy.Capability.EDIT)) {
         throw new ResponseStatusException(HttpStatus.FORBIDDEN);
       }
-      chosen = account.companySlug();
+      chosen = chosen.isEmpty() ? own : chosen;
+      if (!access.allows(account, chosen, AccessPolicy.Capability.EDIT)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+      }
     } else if (chosen.isEmpty()) {
       throw new BusinessService.ManageException("Choose a business from the list.");
     }

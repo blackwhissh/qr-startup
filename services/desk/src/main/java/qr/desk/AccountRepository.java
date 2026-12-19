@@ -10,9 +10,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AccountRepository {
   private final JdbcTemplate jdbc;
+  private final MembershipRepository memberships;
 
-  public AccountRepository(JdbcTemplate jdbc) {
+  public AccountRepository(JdbcTemplate jdbc, MembershipRepository memberships) {
     this.jdbc = jdbc;
+    this.memberships = memberships;
   }
 
   public Optional<Account> findByEmail(String email) {
@@ -66,6 +68,7 @@ public class AccountRepository {
         slug,
         name,
         System.currentTimeMillis());
+    findOwner(slug).ifPresent(owner -> memberships.attachOwner(owner.id(), slug, name));
   }
 
   public void updatePassword(long id, String passwordHash) {
