@@ -691,7 +691,8 @@ final class ManagePages {
           <section class="card">
             <p class="kicker">First publication</p>
             <h1>Set up %s</h1>
-            <p class="lede">Walk through contacts, hours, currency, and the menu, then publish. No files need to be edited. Contact links must start with https://.</p>
+            <p class="lede">Preview the saved page, add contacts and a booking link, then publish. No files need to be edited. Contact and booking links must start with https://.</p>
+            <p class="links"><a href="/manage/setup/preview?slug=%s">Preview the saved page</a></p>
             %s
             %s
             %s
@@ -726,6 +727,7 @@ final class ManagePages {
             esc(company.slug()),
             signOut(csrf),
             esc(company.name()),
+            esc(company.slug()),
             saved && (warning == null || warning.isBlank())
                 ? "<p class=\"ok\">Published. Scan the printed card, then open the guest card.</p>"
                 : "",
@@ -746,17 +748,75 @@ final class ManagePages {
     body.append(hoursBlock(profile));
     body.append(groupsBlock(profile));
     body.append(menusBlock(profile));
-    body.append(linksBlock(profile));
+    body.append("<label>Booking link <input name=\"booking\" maxlength=\"400\" value=\"")
+        .append(esc(bookingHref(profile)))
+        .append("\" placeholder=\"https://\"></label>");
+    body.append(linksBlock(withoutBooking(profile)));
     body.append("<div class=\"links\"><button type=\"submit\">Publish first menu</button></div></form>");
     body.append("<h2>Printable test scan</h2>");
-    body.append("<p class=\"hint\">Print the cards, scan the table QR, and check that the menu and prices match.</p>");
+    body.append("<p class=\"hint\">Download the QR cards, scan the table card, and check that the menu and prices match.</p>");
     body.append("<div class=\"links\">");
     body.append("<a href=\"/places/").append(esc(company.slug())).append("/\">Public page</a>");
     body.append("<a href=\"/?brand=").append(esc(company.slug())).append("&amp;entry=menu\">Guest card</a>");
-    body.append("<a href=\"/?brand=").append(esc(company.slug())).append("&amp;print=cards\">Printable cards</a>");
+    body.append("<a href=\"/?brand=").append(esc(company.slug())).append("&amp;print=cards\">Download QR cards</a>");
+    body.append("<a href=\"/manage/placements/print?slug=").append(esc(company.slug())).append("\">Print location cards</a>");
+    body.append("<a href=\"/analytics?company=").append(esc(company.slug())).append("\">First dashboard</a>");
     body.append("</div></section></main>");
     return layout(
         "Set up " + company.name(), body.toString(), "<script src=\"/manage-edit.js?v=2\"></script>");
+  }
+
+  static String setupPreview(Company company, BrandProfile profile) {
+    StringBuilder body = new StringBuilder();
+    body.append("<main class=\"wrap\"><section class=\"card\">");
+    body.append("<p class=\"kicker\">Preview</p>");
+    body.append("<h1>").append(esc(profile.name())).append("</h1>");
+    body.append("<p>").append(esc(profile.description())).append("</p>");
+    body.append("<p>").append(esc(profile.street())).append(", ").append(esc(profile.city())).append("</p>");
+    body.append("<p>").append(esc(profile.phone())).append("</p>");
+    if (profile.groups() != null) {
+      for (BrandProfile.MenuGroup group : profile.groups()) {
+        body.append("<h2>").append(esc(group.title())).append("</h2><ul>");
+        if (group.items() != null) {
+          for (BrandProfile.Dish dish : group.items()) {
+            body.append("<li>").append(esc(dish.name())).append(" · ").append(esc(dish.price())).append("</li>");
+          }
+        }
+        body.append("</ul>");
+      }
+    }
+    body.append("<p class=\"hint\">This preview uses the saved page. It does not publish a new revision.</p>");
+    body.append("<p><a href=\"/manage/setup?slug=").append(esc(company.slug())).append("\">Back to first publication</a></p>");
+    body.append("</section></main>");
+    return layout("Preview " + company.name(), body.toString());
+  }
+
+  private static BrandProfile withoutBooking(BrandProfile profile) {
+    if (profile.links() == null) return profile;
+    List<BrandProfile.Link> links = profile.links().stream().filter(link -> !"Booking".equals(link.label())).toList();
+    return new BrandProfile(
+        profile.name(),
+        profile.description(),
+        profile.about(),
+        profile.street(),
+        profile.postalCode(),
+        profile.city(),
+        profile.place(),
+        profile.phone(),
+        profile.hours(),
+        profile.menus(),
+        profile.groups(),
+        profile.facts(),
+        links,
+        profile.revision());
+  }
+
+  private static String bookingHref(BrandProfile profile) {
+    if (profile.links() == null) return "";
+    for (BrandProfile.Link link : profile.links()) {
+      if ("Booking".equals(link.label())) return link.href() == null ? "" : link.href();
+    }
+    return "";
   }
 
   static String prices(

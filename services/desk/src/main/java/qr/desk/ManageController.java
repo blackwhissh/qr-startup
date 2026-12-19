@@ -256,6 +256,16 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/setup/preview")
+  public ResponseEntity<String> setupPreview(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      Company company = editable(request, slug);
+      return page(ManagePages.setupPreview(company, profiles.load(company.slug())));
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
   @PostMapping("/manage/setup")
   public ResponseEntity<String> publishSetup(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
     Company company;
@@ -287,9 +297,20 @@ public class ManageController {
           .cacheControl(CacheControl.noStore())
           .build();
     } catch (BusinessService.ManageException error) {
+      String message = error.getMessage() == null ? "" : error.getMessage();
+      if (!message.startsWith("Publish failed.")) message = "Publish failed. Try again. " + message;
       return page(
           ManagePages.setup(
-              auth.csrf(request), company, profiles.draft(request), error.getMessage(), false, ""));
+              auth.csrf(request), company, profiles.draft(request), message, false, ""));
+    } catch (RuntimeException error) {
+      return page(
+          ManagePages.setup(
+              auth.csrf(request),
+              company,
+              profiles.draft(request),
+              "Publish failed. Try again.",
+              false,
+              ""));
     }
   }
 
