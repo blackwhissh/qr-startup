@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 12;
+  public static final int CURRENT_VERSION = 13;
 
   private final JdbcTemplate jdbc;
 
@@ -61,6 +61,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureSubscriptionColumns();
       ensureSubscriptionEvents();
       ensureInvoiceTable();
+      ensureInvoiceInterval();
       return;
     }
 
@@ -201,7 +202,31 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureInvoiceTable();
       return;
     }
+    if (targetVersion == 13) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      ensureInvoiceTable();
+      ensureInvoiceInterval();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureInvoiceInterval() {
+    jdbc.execute("alter table invoices add column if not exists billing_interval varchar(16) default 'monthly' not null");
+    jdbc.execute("alter table invoices add column if not exists kind varchar(40) default 'checkout.completed' not null");
   }
 
   private void ensureInvoiceTable() {

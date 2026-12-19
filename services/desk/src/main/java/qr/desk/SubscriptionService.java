@@ -114,8 +114,8 @@ public class SubscriptionService {
     jdbc.update(
         """
         insert into invoices
-          (id, organization_id, currency, subtotal, tax, total, tax_name, status, issued_at)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (id, organization_id, currency, subtotal, tax, total, tax_name, status, issued_at, billing_interval, kind)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         eventId,
         organizationId,
@@ -125,7 +125,9 @@ public class SubscriptionService {
         event.path("total").asLong(0),
         text(event, "taxName").isBlank() ? "VAT" : text(event, "taxName"),
         status,
-        occurredAt);
+        occurredAt,
+        "annual".equals(text(event, "interval")) ? "annual" : "monthly",
+        type);
   }
 
   public List<Invoice> invoices(String locationSlug) {

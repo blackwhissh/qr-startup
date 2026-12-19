@@ -34,6 +34,7 @@ public class ManageController {
   private final InboxStore inbox;
   private final HandoverStore handovers;
   private final SubscriptionService subscriptions;
+  private final CommercialMetrics commercial;
   private final String publicOrigin;
 
   public ManageController(
@@ -47,6 +48,7 @@ public class ManageController {
       InboxStore inbox,
       HandoverStore handovers,
       SubscriptionService subscriptions,
+      CommercialMetrics commercial,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -58,6 +60,7 @@ public class ManageController {
     this.inbox = inbox;
     this.handovers = handovers;
     this.subscriptions = subscriptions;
+    this.commercial = commercial;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -428,6 +431,14 @@ public class ManageController {
                 ResponseEntity.status(404)
                     .contentType(MediaType.TEXT_HTML)
                     .body(ManagePages.note("This receipt was not found.", "")));
+  }
+
+  @GetMapping("/manage/metrics")
+  public ResponseEntity<String> metrics(
+      HttpServletRequest request, @RequestParam(required = false) Long cost) {
+    Account account = auth.current(request);
+    if (account == null || !account.operator()) return ResponseEntity.status(403).build();
+    return page(ManagePages.metrics(auth.csrf(request), commercial.report(cost)));
   }
 
   @GetMapping("/manage/billing")

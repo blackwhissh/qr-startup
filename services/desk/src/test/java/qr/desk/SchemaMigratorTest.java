@@ -93,6 +93,27 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v12UpgradeKeepsTheInvoiceAndAddsInterval() {
+    migrator.upgradeSchema();
+    jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
+    jdbc.update(
+        """
+        insert into invoices
+          (id, organization_id, currency, subtotal, tax, total, tax_name, status, issued_at)
+        select 'inv_keep', id, 'EUR', 1900, 361, 2261, 'VAT', 'paid', 2 from organizations where slug = 'cafe'
+        """);
+    jdbc.update("update schema_meta set version = 12 where singleton = 1");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        "monthly",
+        jdbc.queryForObject("select billing_interval from invoices where id = 'inv_keep'", String.class));
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from invoices", Integer.class));
+  }
+
+  @Test
   void v11UpgradeKeepsTheSubscriptionEventAndAddsInvoices() {
     migrator.upgradeSchema();
     jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
