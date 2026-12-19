@@ -160,6 +160,7 @@ final class ManagePages {
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
               <a href="/analytics?company=%s">Analytics</a>
+              <a href="/manage/google?slug=%s">Google</a>
             </div>
           </section>
         </main>
@@ -180,6 +181,47 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
+                esc(slug),
+                esc(slug)));
+  }
+
+  static String google(String csrf, String slug, Map<String, Object> status, String error) {
+    boolean connected = Boolean.TRUE.equals(status.get("connected"));
+    String state = connected ? "Connected" : Boolean.TRUE.equals(status.get("revoked")) ? "Revoked" : "Not connected";
+    return layout(
+        "Google",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Google location</p>
+            <h1>Connect this location</h1>
+            <p class="lede">Status: %s. Tokens are stored encrypted and are never shown again.</p>
+            %s
+            <form method="post" action="/manage/google/connect" autocomplete="off">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Google account <input name="accountId" maxlength="128"></label>
+              <label>Google location <input name="locationId" required maxlength="128"></label>
+              <label>Refresh token <input name="refreshToken" type="password" required maxlength="400"></label>
+              <label>Access token <input name="accessToken" type="password" required maxlength="400"></label>
+              <button type="submit">Save connection</button>
+            </form>
+            <form method="post" action="/manage/google/revoke">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Revoke sync</button>
+            </form>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(state),
+                error == null || error.isBlank() ? "" : "<p class=\"error\">" + esc(error) + "</p>",
+                esc(csrf),
+                esc(slug),
+                esc(csrf),
                 esc(slug),
                 esc(slug)));
   }

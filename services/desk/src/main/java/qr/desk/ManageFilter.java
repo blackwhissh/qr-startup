@@ -142,6 +142,9 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.startsWith("/manage/handover")) {
       return AccessPolicy.Capability.HANDOVER;
     }
+    if (path.startsWith("/manage/google") || path.startsWith("/api/google")) {
+      return AccessPolicy.Capability.EDIT;
+    }
     if (path.startsWith("/manage/edit")
         || path.startsWith("/manage/prices")
         || path.startsWith("/manage/setup")

@@ -19,6 +19,7 @@ public class ReviewSyncService {
   private final JsonMapper mapper = JsonMapper.builder().build();
   private final HttpClient http = HttpClient.newHttpClient();
   private final boolean demoFixtures;
+  private final GoogleConnectionService connections;
 
   @Value("${analytics.google.access-token:}")
   private String accessToken;
@@ -26,15 +27,27 @@ public class ReviewSyncService {
   public ReviewSyncService(
       CompanyRepository companies,
       ReviewStore reviews,
+      GoogleConnectionService connections,
       @Value("${analytics.demo-fixtures:false}") boolean demoFixtures) {
     this.companies = companies;
     this.reviews = reviews;
+    this.connections = connections;
     this.demoFixtures = demoFixtures;
   }
 
   public SyncResult sync(String slug) {
     Company company =
         companies.findBySlug(slug).orElseThrow(() -> new UnknownCompanyException(slug));
+    if (connections.revoked(slug)) {
+      return SyncResult.disconnected("Google sync is revoked for this location.");
+    }
+    if (connections.active(slug)) {
+      try {
+        return syncGoogle(company, connections.freshAccess(slug));
+      } catch (Exception error) {
+        return SyncResult.failed(shortError(error));
+      }
+    }
     if (!company.googleConnected()
         && (company.googleAccountId() == null || company.googleAccountId().isBlank())) {
       return SyncResult.disconnected("Google is not connected for this company.");
@@ -50,7 +63,7 @@ public class ReviewSyncService {
           "Google credentials are missing. Reconnect the Business Profile to sync reviews.");
     }
     try {
-      return syncGoogle(company);
+      return syncGoogle(company, accessToken);
     } catch (Exception error) {
       return SyncResult.failed(shortError(error));
     }
@@ -75,7 +88,7 @@ public class ReviewSyncService {
     return SyncResult.ok(rows.size(), true);
   }
 
-  private SyncResult syncGoogle(Company company) throws Exception {
+  private SyncResult syncGoogle(Company company, String token) throws Exception {
     String parent =
         "accounts/" + company.googleAccountId() + "/locations/" + company.googleLocationId();
     String pageToken = null;
@@ -90,7 +103,7 @@ public class ReviewSyncService {
               + (pageToken == null ? "" : "&pageToken=" + pageToken);
       HttpRequest request =
           HttpRequest.newBuilder(URI.create(url))
-              .header("Authorization", "Bearer " + accessToken)
+              .header("Authorization", "Bearer " + token)
               .GET()
               .build();
       HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());

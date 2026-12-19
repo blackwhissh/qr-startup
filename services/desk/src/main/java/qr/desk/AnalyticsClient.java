@@ -127,6 +127,41 @@ public class AnalyticsClient {
     }
   }
 
+  public Map<String, Object> googleStatus(String slug) {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> body =
+        http.get().uri("/internal/google/status?company={c}", slug).retrieve().body(Map.class);
+    return body == null ? Map.of() : body;
+  }
+
+  public Map<String, Object> googleConnect(
+      String slug, String accountId, String locationId, String refreshToken, String accessToken, long expiresAt) {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> body =
+        http.post()
+            .uri(
+                builder ->
+                    builder
+                        .path("/internal/google/connect")
+                        .queryParam("company", slug)
+                        .queryParam("accountId", accountId)
+                        .queryParam("locationId", locationId)
+                        .queryParam("refreshToken", refreshToken)
+                        .queryParam("accessToken", accessToken)
+                        .queryParam("expiresAt", expiresAt)
+                        .build())
+            .retrieve()
+            .body(Map.class);
+    return body == null ? Map.of() : body;
+  }
+
+  public Map<String, Object> googleRevoke(String slug) {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> body =
+        http.post().uri("/internal/google/revoke?company={c}", slug).retrieve().body(Map.class);
+    return body == null ? Map.of() : body;
+  }
+
   public void delete(String slug) {
     try {
       http.delete().uri("/internal/companies/{slug}", slug).retrieve().toBodilessEntity();
