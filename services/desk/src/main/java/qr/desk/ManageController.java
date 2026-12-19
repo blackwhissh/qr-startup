@@ -269,6 +269,57 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/passport")
+  public ResponseEntity<String> passport(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam(required = false) String saved) {
+    try {
+      Company company = editable(request, slug);
+      return page(
+          ManagePages.passport(
+              auth.csrf(request),
+              company,
+              companies.passport(company.slug()),
+              "",
+              "1".equals(saved) ? "Approved details are on the guest card and the public page." : ""));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/passport")
+  public ResponseEntity<String> savePassport(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String itemId,
+      @RequestParam(defaultValue = "") String englishName,
+      @RequestParam(defaultValue = "false") boolean approved,
+      @RequestParam(defaultValue = "unknown") String gluten) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
+    }
+    try {
+      Company company = editable(request, slug);
+      Account account = auth.current(request);
+      String editor = account == null ? "system" : account.email();
+      companies.savePassport(company.slug(), itemId, englishName, approved, gluten, editor);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/passport?slug=" + company.slug() + "&saved=1")
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      try {
+        Company company = editable(request, slug);
+        return page(ManagePages.passport(auth.csrf(request), company, companies.passport(company.slug()), error.getMessage(), ""));
+      } catch (RuntimeException ignored) {
+        return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+      }
+    }
+  }
+
   @GetMapping("/manage/availability")
   public ResponseEntity<String> availability(
       HttpServletRequest request,

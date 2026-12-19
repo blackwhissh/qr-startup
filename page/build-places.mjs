@@ -122,7 +122,7 @@ if (!skipPlaces) {
   for (const source of brands) {
     const langs = availableLangs(source);
     for (const lang of langs) {
-      const brand = localize(source, lang);
+      const brand = applyApprovedTranslations(localize(source, lang), lang);
       const file = writePage(source, brand, lang, langs);
       pages.push(file);
     }
@@ -171,6 +171,53 @@ function availableLangs(brand) {
   return [base, ...extra.filter((code) => code !== base)];
 }
 
+function applyApprovedTranslations(brand, lang) {
+  return {
+    ...brand,
+    menuGroups: (brand.menuGroups || []).map((group) => ({
+      ...group,
+      items: (group.items || []).map((item) => approvedPassport(item, lang)),
+    })),
+  };
+}
+
+function approvedPassport(item, lang) {
+  const translation = item.passport && item.passport.translations && item.passport.translations[lang];
+  if (!translation || translation.approved !== true) return item;
+  return {
+    ...item,
+    name: translation.name || item.name,
+    detail: translation.detail ?? item.detail,
+  };
+}
+
+function passportLine(item, lang) {
+  const passport = item.passport;
+  if (!passport) return "";
+  const en = lang === "en";
+  const labels = { gluten: en ? "Gluten" : "Gluten", milk: en ? "Milk" : "Milch", nuts: en ? "Nuts" : "Nüsse", vegan: "Vegan" };
+  const rows = [];
+  const allergens = passport.allergens || {};
+  const keys = Object.keys(allergens);
+  if (!keys.length) rows.push(en ? "Allergens: not confirmed" : "Allergene: nicht bestätigt");
+  for (const key of keys) {
+    const state = allergens[key];
+    const label = labels[key] || key;
+    if (state === "contains") rows.push(en ? `Contains ${label.toLowerCase()}` : `Enthält ${label}`);
+    else if (state === "absent") rows.push(en ? `${label}: confirmed absent` : `${label}: bestätigt nicht enthalten`);
+    else rows.push(en ? `${label}: not confirmed` : `${label}: nicht bestätigt`);
+  }
+  const diet = passport.diet || {};
+  for (const key of Object.keys(diet)) {
+    const state = diet[key];
+    const label = labels[key] || key;
+    if (state === "yes") rows.push(label);
+    else if (state === "no") rows.push(en ? `${label}: confirmed no` : `${label}: bestätigt nein`);
+    else rows.push(en ? `${label}: not confirmed` : `${label}: nicht bestätigt`);
+  }
+  return rows.join(" · ");
+}
+
 function localize(brand, lang) {
   const base = (brand.ui && brand.ui.lang) || "de";
   const locale = lang === base ? null : brand.locales && brand.locales[lang];
@@ -201,7 +248,7 @@ function localize(brand, lang) {
             (item.id && copy.items && copy.items.find((row) => row && row.id === item.id)) ||
             (copy.items && copy.items[itemIndex]) ||
             {};
-          return { ...item, name: itemCopy.name || item.name, detail: itemCopy.detail ?? item.detail };
+          return approvedPassport({ ...item, name: itemCopy.name || item.name, detail: itemCopy.detail ?? item.detail }, lang);
         }),
       };
     });
@@ -538,7 +585,7 @@ function menuSection(brand, copy, en) {
                 const sold = item.available === false;
                 return `<div class="dish${sold ? " sold-out" : ""}"${item.id ? ` data-item-id="${esc(item.id)}"` : ""}>${image ? `<img loading="lazy" src="${esc(image)}" alt="">` : ""}<div><strong>${esc(item.name || "")}</strong>${
                 item.detail ? `<small>${esc(item.detail)}</small>` : ""
-              }${sold ? `<small class="sold-out-label">${en ? "Sold out" : "Ausverkauft"}</small>` : ""}</div>${item.price ? `<b>${esc(item.price)}</b>` : ""}</div>`;
+              }${sold ? `<small class="sold-out-label">${en ? "Sold out" : "Ausverkauft"}</small>` : ""}${passportLine(item, en ? "en" : "de") ? `<small class="passport">${esc(passportLine(item, en ? "en" : "de"))}</small>` : ""}</div>${item.price ? `<b>${esc(item.price)}</b>` : ""}</div>`;
               }
             )
             .join("")}

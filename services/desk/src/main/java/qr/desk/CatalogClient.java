@@ -112,6 +112,40 @@ public class CatalogClient {
     }
   }
 
+  public java.util.List<PassportItem> passport(String slug) {
+    try {
+      java.util.List<PassportItem> rows =
+          http.get()
+              .uri("/internal/profiles/{slug}/passport", slug)
+              .retrieve()
+              .body(new ParameterizedTypeReference<>() {});
+      return rows == null ? java.util.List.of() : rows;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public String savePassport(
+      String slug, String itemId, String englishName, boolean approved, String gluten, String editor) {
+    try {
+      Warning warning =
+          http.post()
+              .uri("/internal/profiles/{slug}/passport", slug)
+              .contentType(MediaType.APPLICATION_JSON)
+              .header("X-Editor", editor == null || editor.isBlank() ? "system" : editor)
+              .body(new PassportRequest(itemId, englishName, approved, gluten))
+              .retrieve()
+              .body(Warning.class);
+      return warning == null || warning.warning() == null ? "" : warning.warning();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public record PassportItem(String id, String name, String englishName, boolean approved, String gluten) {}
+
+  public record PassportRequest(String itemId, String englishName, boolean approved, String gluten) {}
+
   public String setAvailability(String slug, String itemId, boolean available, String editor) {
     try {
       Warning warning =
