@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Kontakt · Karte</title>
+    <style>
+      body { margin: 0; background: #efe6dc; color: #1b1412; font-family: Outfit, "Segoe UI", sans-serif; }
+      main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+      a { color: #c81018; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="/business/">Karte</a></p>
+      <h1>Kontakt</h1>
+      <p>Öffentlicher Betreiberkontakt für den Pilot:</p>
+      <p id="contact-value">…</p>
+      <p><a href="/privacy">Datenschutz</a></p>
+    </main>
+    <script>
+      fetch("/public-contact.json")
+        .then((r) => r.json())
+        .then((data) => {
+          const value = data.contact || "hello@karte.local";
+          const el = document.getElementById("contact-value");
+          const mail = document.createElement("a");
+          mail.href = "mailto:" + value;
+          mail.textContent = value;
+          el.replaceChildren(mail);
+        })
+        .catch(() => {
+          document.getElementById("contact-value").textContent = "hello@karte.local";
+        });
+    </script>
+  </body>
+</html>
