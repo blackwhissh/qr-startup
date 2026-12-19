@@ -53,6 +53,22 @@ public class AnalyticsClient {
     }
   }
 
+  public Map<String, Object> results(String slug, int days) {
+    try {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> body =
+          http.get()
+              .uri(
+                  builder ->
+                      builder.path("/api/analytics/results").queryParam("company", slug).queryParam("days", days).build())
+              .retrieve()
+              .body(Map.class);
+      return body == null ? Map.of() : body;
+    } catch (RuntimeException error) {
+      return Map.of();
+    }
+  }
+
   public Map<String, Object> placementCompare(
       String slug, int days, String from, String to, String campaign, String placement) {
     try {

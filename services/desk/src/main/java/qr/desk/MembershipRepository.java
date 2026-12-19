@@ -13,6 +13,12 @@ public class MembershipRepository {
     this.jdbc = jdbc;
   }
 
+  public String locationName(String slug) {
+    List<String> names =
+        jdbc.query("select name from locations where slug = ?", (rs, row) -> rs.getString(1), slug);
+    return names.isEmpty() || names.get(0) == null || names.get(0).isBlank() ? slug : names.get(0);
+  }
+
   public List<String> slugs(long accountId) {
     return jdbc.query(
         """
