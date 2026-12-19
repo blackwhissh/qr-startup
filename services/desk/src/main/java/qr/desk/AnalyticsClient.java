@@ -1,6 +1,7 @@
 package qr.desk;
 
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
@@ -50,6 +51,20 @@ public class AnalyticsClient {
     } catch (RestClientResponseException error) {
       throw new BusinessService.ManageException("Saved the page, but the analytics name was not updated.");
     }
+  }
+
+  public Map<String, Object> privacyExport(String slug) {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> body =
+        http.get().uri("/internal/privacy/export?company={c}", slug).retrieve().body(Map.class);
+    return body == null ? Map.of() : body;
+  }
+
+  public Map<String, Object> privacyPurge(String slug) {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> body =
+        http.post().uri("/internal/privacy/purge?company={c}", slug).retrieve().body(Map.class);
+    return body == null ? Map.of() : body;
   }
 
   public void delete(String slug) {

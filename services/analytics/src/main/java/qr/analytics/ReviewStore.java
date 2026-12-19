@@ -71,6 +71,14 @@ public class ReviewStore {
     jdbc.update("delete from reviews where company_id = ? and source = 'fixture'", companyId);
   }
 
+  public int deleteByCompany(long companyId) {
+    return jdbc.update("delete from reviews where company_id = ?", companyId);
+  }
+
+  public List<ReviewRow> listAll(long companyId) {
+    return list(companyId, Long.MIN_VALUE, Long.MAX_VALUE, 0, "any", "any", "", "newest");
+  }
+
   public int count(long companyId) {
     Integer count =
         jdbc.queryForObject("select count(*) from reviews where company_id = ?", Integer.class, companyId);

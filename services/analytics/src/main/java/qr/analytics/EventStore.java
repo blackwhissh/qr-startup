@@ -45,6 +45,23 @@ public class EventStore {
         toExclusive);
   }
 
+  public List<EventRow> loadAll(long companyId) {
+    return load(companyId, Long.MIN_VALUE, Long.MAX_VALUE);
+  }
+
+  public int deleteByCompany(long companyId) {
+    return jdbc.update("delete from events where company_id = ?", companyId);
+  }
+
+  public int deleteOlderThan(long cutoffExclusive) {
+    return jdbc.update("delete from events where occurred_at < ?", cutoffExclusive);
+  }
+
+  public int count(long companyId) {
+    Integer n = jdbc.queryForObject("select count(*) from events where company_id = ?", Integer.class, companyId);
+    return n == null ? 0 : n;
+  }
+
   public List<EventRow> loadSince(long companyId, long fromInclusive) {
     return jdbc.query(
         """
