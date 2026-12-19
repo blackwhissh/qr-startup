@@ -31,6 +31,7 @@ public class ManageController {
   private final AccountRepository accounts;
   private final AccessPolicy access;
   private final AnalyticsClient analytics;
+  private final InboxStore inbox;
   private final String publicOrigin;
 
   public ManageController(
@@ -41,6 +42,7 @@ public class ManageController {
       AccountRepository accounts,
       AccessPolicy access,
       AnalyticsClient analytics,
+      InboxStore inbox,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -49,6 +51,7 @@ public class ManageController {
     this.accounts = accounts;
     this.access = access;
     this.analytics = analytics;
+    this.inbox = inbox;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -321,10 +324,83 @@ public class ManageController {
   }
 
   @GetMapping("/manage/assist")
-  public ResponseEntity<String> assist(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+  public ResponseEntity<String> assist(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String outage) {
     try {
       Company company = viewable(request, slug);
-      return page(ManagePages.assist(auth.csrf(request), company, analytics.assistRequests(company.slug())));
+      String notice = "";
+      try {
+        if ("1".equals(outage)) throw new BusinessService.ManageException("simulated");
+        inbox.sync(company.slug(), analytics.assistRequests(company.slug()));
+        inbox.deliverPending(company.slug());
+      } catch (BusinessService.ManageException error) {
+        inbox.markNotifyFailed(company.slug());
+        notice = "The request list could not be refreshed. The saved inbox is unchanged.";
+      }
+      return page(ManagePages.assist(auth.csrf(request), company, inbox.list(company.slug()), notice));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/assist/claim")
+  public ResponseEntity<String> claimAssist(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String requestId) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
+    }
+    try {
+      Company company = viewable(request, slug);
+      Account account = auth.current(request);
+      inbox.claim(company.slug(), requestId, account.email());
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/assist?slug=" + company.slug())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/assist/ack")
+  public ResponseEntity<String> ackAssist(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String requestId) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
+    }
+    try {
+      Company company = viewable(request, slug);
+      inbox.acknowledge(company.slug(), requestId);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/assist?slug=" + company.slug())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/assist/retry")
+  public ResponseEntity<String> retryAssist(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
+    }
+    try {
+      Company company = viewable(request, slug);
+      inbox.retryNotifications(company.slug());
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/assist?slug=" + company.slug())
+          .build();
     } catch (ResponseStatusException error) {
       throw error;
     } catch (BusinessService.ManageException error) {

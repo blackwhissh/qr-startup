@@ -209,6 +209,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Table requests (QR-44):** A staffed table code can ask for the bill, help, or a private issue. Repeated taps keep one request. Closed service offers a fallback. Every rating keeps the same Google review link. See [`docs/pilot-qr-44.md`](docs/pilot-qr-44.md).
 
+**Staff inbox (QR-45):** `/manage/assist` shows only this location’s requests. Staff can claim, acknowledge, and retry a notice. See [`docs/pilot-qr-45.md`](docs/pilot-qr-45.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
@@ -278,7 +280,7 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 5** (`create_requests`, location memberships, invitations, recovery tokens); analytics is at **4** (placement snapshot, request id, and table requests).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 6** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox); analytics is at **4** (placement snapshot, request id, and table requests).
 
 | Starting state | Behaviour |
 | --- | --- |

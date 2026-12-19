@@ -80,7 +80,7 @@ class AssistDeskTest {
               return Optional.empty();
             });
     when(analytics.assistRequests(HOME))
-        .thenReturn(List.of(Map.of("kind", "help", "placementId", "aaaaaaaaaaaa")));
+        .thenReturn(List.of(Map.of("id", "reqhelp00000001", "kind", "help", "placementId", "aaaaaaaaaaaa")));
   }
 
   @Test
