@@ -659,6 +659,63 @@ public class ManageController {
         organizationSlug);
   }
 
+  @GetMapping("/manage/google")
+  public ResponseEntity<String> google(HttpServletRequest request, @RequestParam String slug) {
+    Account account = auth.current(request);
+    if (account == null || (!account.operator() && !access.allows(account, slug, AccessPolicy.Capability.EDIT))) {
+      return ResponseEntity.status(403).build();
+    }
+    Map<String, Object> status;
+    try {
+      status = analytics.googleStatus(slug);
+    } catch (RuntimeException error) {
+      status = Map.of("connected", false);
+    }
+    return page(ManagePages.google(auth.csrf(request), slug, status, ""));
+  }
+
+  @PostMapping("/manage/google/connect")
+  public ResponseEntity<String> googleConnect(
+      HttpServletRequest request,
+      @RequestParam String slug,
+      @RequestParam(defaultValue = "") String accountId,
+      @RequestParam String locationId,
+      @RequestParam String refreshToken,
+      @RequestParam String accessToken) {
+    Account account = auth.current(request);
+    if (account == null || (!account.operator() && !access.allows(account, slug, AccessPolicy.Capability.EDIT))) {
+      return ResponseEntity.status(403).build();
+    }
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.google(auth.csrf(request), slug, Map.of(), "The form expired. Try again."));
+    }
+    try {
+      analytics.googleConnect(slug, accountId, locationId, refreshToken, accessToken, System.currentTimeMillis() + 60_000L);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/google?slug=" + slug)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (RuntimeException error) {
+      return page(ManagePages.google(auth.csrf(request), slug, Map.of(), "The Google connection could not be saved."));
+    }
+  }
+
+  @PostMapping("/manage/google/revoke")
+  public ResponseEntity<String> googleRevoke(HttpServletRequest request, @RequestParam String slug) {
+    Account account = auth.current(request);
+    if (account == null || (!account.operator() && !access.allows(account, slug, AccessPolicy.Capability.EDIT))) {
+      return ResponseEntity.status(403).build();
+    }
+    if (!auth.csrfOk(request)) {
+      return page(ManagePages.google(auth.csrf(request), slug, Map.of(), "The form expired. Try again."));
+    }
+    analytics.googleRevoke(slug);
+    return ResponseEntity.status(303)
+        .header("Location", "/manage/google?slug=" + slug)
+        .cacheControl(CacheControl.noStore())
+        .build();
+  }
+
   @GetMapping("/api/locations/compare")
   public ResponseEntity<?> locationCompare(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
     try {

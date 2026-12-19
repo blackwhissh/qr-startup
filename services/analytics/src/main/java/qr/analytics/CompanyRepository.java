@@ -108,6 +108,10 @@ public class CompanyRepository {
             });
   }
 
+  public void markGoogleDisconnected(long companyId) {
+    jdbc.update("update companies set google_connected = false where id = ?", companyId);
+  }
+
   public void markGoogleConnected(long companyId, String accountId, String locationId) {
     jdbc.update(
         """
