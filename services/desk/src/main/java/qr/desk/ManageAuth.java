@@ -59,7 +59,7 @@ public class ManageAuth implements ApplicationRunner {
     Object id = session.getAttribute(ACCOUNT);
     if (!(id instanceof Long accountId)) return null;
     Account account = accounts.findById(accountId).orElse(null);
-    if (account == null) return null;
+    if (account == null || accounts.closed(account.id())) return null;
     Object version = session.getAttribute(SESSION_VERSION);
     if (!(version instanceof Integer stored) || stored != account.sessionVersion()) return null;
     return account;
@@ -137,7 +137,7 @@ public class ManageAuth implements ApplicationRunner {
     Account account = accounts.findByEmail(normalized).orElse(null);
     String hash = account == null ? dummyHash : account.passwordHash();
     boolean match = encoder.matches(password == null ? "" : password, hash);
-    if (account == null || !match || !accounts.verified(account.id())) {
+    if (account == null || !match || !accounts.verified(account.id()) || accounts.closed(account.id())) {
       recordFailure(client);
       return "Email or password is wrong.";
     }

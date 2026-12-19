@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpSession;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -37,6 +38,7 @@ public class ManageController {
   private final CommercialMetrics commercial;
   private final OnboardingStore onboarding;
   private final RecoveryService recovery;
+  private final AccountCloseService closures;
   private final String publicOrigin;
 
   public ManageController(
@@ -53,6 +55,7 @@ public class ManageController {
       CommercialMetrics commercial,
       OnboardingStore onboarding,
       RecoveryService recovery,
+      AccountCloseService closures,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -67,6 +70,7 @@ public class ManageController {
     this.commercial = commercial;
     this.onboarding = onboarding;
     this.recovery = recovery;
+    this.closures = closures;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -605,6 +609,74 @@ public class ManageController {
         hoursNote,
         current.requestKey(),
         organizationSlug);
+  }
+
+  @GetMapping("/api/account/export")
+  public ResponseEntity<?> accountExport(HttpServletRequest request, @RequestParam String slug) {
+    try {
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(closures.export(auth.current(request), slug));
+    } catch (BusinessService.ManageException error) {
+      return ResponseEntity.status(403).body(Map.of("message", error.getMessage()));
+    }
+  }
+
+  @GetMapping("/manage/account")
+  public ResponseEntity<String> accountPage(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    Account account = auth.current(request);
+    String chosen = slug;
+    if (account != null && !account.operator() && chosen.isBlank()) chosen = access.primarySlug(account);
+    try {
+      Map<String, Object> exported = closures.export(account, chosen);
+      return page(ManagePages.account(auth.csrf(request), chosen, exported, ""));
+    } catch (BusinessService.ManageException error) {
+      return ResponseEntity.status(403).cacheControl(CacheControl.noStore()).contentType(MediaType.TEXT_HTML).body(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/account/transfer")
+  public ResponseEntity<String> accountTransfer(
+      HttpServletRequest request, @RequestParam String slug, @RequestParam(defaultValue = "") String email) {
+    if (!auth.csrfOk(request)) return ResponseEntity.status(403).build();
+    try {
+      closures.transfer(auth.current(request), slug, email);
+      return ResponseEntity.status(303).header("Location", "/manage/account?slug=" + slug).cacheControl(CacheControl.noStore()).build();
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.account(auth.csrf(request), slug, closures.export(auth.current(request), slug), error.getMessage()));
+    }
+  }
+
+  @PostMapping("/manage/account/close")
+  public ResponseEntity<String> accountClose(HttpServletRequest request, @RequestParam String slug) {
+    if (!auth.csrfOk(request)) return ResponseEntity.status(403).build();
+    try {
+      closures.close(auth.current(request), slug);
+      return ResponseEntity.status(303).header("Location", "/manage").cacheControl(CacheControl.noStore()).build();
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.account(auth.csrf(request), slug, closures.export(auth.current(request), slug), error.getMessage()));
+    }
+  }
+
+  @PostMapping("/manage/account/hold")
+  public ResponseEntity<String> accountHold(
+      HttpServletRequest request, @RequestParam String slug, @RequestParam(defaultValue = "") String reason) {
+    if (!auth.csrfOk(request)) return ResponseEntity.status(403).build();
+    try {
+      closures.hold(auth.current(request), slug, reason);
+      return ResponseEntity.status(303).header("Location", "/manage/account?slug=" + slug).cacheControl(CacheControl.noStore()).build();
+    } catch (BusinessService.ManageException error) {
+      return ResponseEntity.status(403).build();
+    }
+  }
+
+  @PostMapping("/manage/account/hold/clear")
+  public ResponseEntity<String> accountHoldClear(HttpServletRequest request, @RequestParam String slug) {
+    if (!auth.csrfOk(request)) return ResponseEntity.status(403).build();
+    try {
+      closures.clearHold(auth.current(request), slug);
+      return ResponseEntity.status(303).header("Location", "/manage/account?slug=" + slug).cacheControl(CacheControl.noStore()).build();
+    } catch (BusinessService.ManageException error) {
+      return ResponseEntity.status(403).build();
+    }
   }
 
   @GetMapping("/manage/metrics")
