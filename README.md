@@ -257,6 +257,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Supplier prices (QR-73):** `/manage/suppliers` imports a reviewed invoice sample. Equivalent units compare on the same base. Ambiguous lines stay out until confirmed. A duplicate import has no effect. See [`docs/pilot-qr-73.md`](docs/pilot-qr-73.md).
 
+**Recipe margins (QR-74):** `/manage/margins` links approved ingredient quantities to confirmed supplier costs and the published menu price. A missing cost hides the margin. Each estimate is labeled and dated. See [`docs/pilot-qr-74.md`](docs/pilot-qr-74.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
@@ -326,7 +328,7 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 22** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval, onboarding progress, account closure, reputation alerts and private review drafts, staff knowledge cards, shift checklists, equipment labels and incidents, continuity procedures, waiting queue, supplier invoice lines); analytics is at **6** (placement snapshot, request id, table requests, encrypted Google connections, and review sync freshness).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 23** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval, onboarding progress, account closure, reputation alerts and private review drafts, staff knowledge cards, shift checklists, equipment labels and incidents, continuity procedures, waiting queue, supplier invoice lines, recipe lines); analytics is at **6** (placement snapshot, request id, table requests, encrypted Google connections, and review sync freshness).
 
 | Starting state | Behaviour |
 | --- | --- |

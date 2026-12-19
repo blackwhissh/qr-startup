@@ -168,6 +168,7 @@ final class ManagePages {
               <a href="/manage/continuity?slug=%s">Continuity</a>
               <a href="/manage/queue?slug=%s">Queue</a>
               <a href="/manage/suppliers?slug=%s">Suppliers</a>
+              <a href="/manage/margins?slug=%s">Margins</a>
             </div>
           </section>
         </main>
@@ -197,7 +198,88 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String margins(
+      String csrf,
+      String slug,
+      List<RecipeStore.Line> lines,
+      List<RecipeStore.Estimate> estimates) {
+    StringBuilder drafts = new StringBuilder();
+    java.util.LinkedHashSet<String> draftDishes = new java.util.LinkedHashSet<>();
+    for (RecipeStore.Line line : lines) {
+      drafts
+          .append("<li>")
+          .append(esc(line.dishName()))
+          .append(" · ")
+          .append(esc(line.ingredient()))
+          .append(" ")
+          .append(esc(line.quantity()))
+          .append(" ")
+          .append(esc(line.unit()))
+          .append(" · ")
+          .append(esc(line.status()))
+          .append("</li>");
+      if ("draft".equals(line.status())) draftDishes.add(line.dishId());
+    }
+    if (drafts.isEmpty()) drafts.append("<li>No recipe lines yet.</li>");
+    StringBuilder approve = new StringBuilder();
+    for (String dish : draftDishes) {
+      approve
+          .append("<form method=\"post\" action=\"/manage/margins/approve\"><input type=\"hidden\" name=\"csrf\" value=\"")
+          .append(esc(csrf))
+          .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+          .append(esc(slug))
+          .append("\"><input type=\"hidden\" name=\"dish\" value=\"")
+          .append(esc(dish))
+          .append("\"><button type=\"submit\">Approve ")
+          .append(esc(dish))
+          .append("</button></form>");
+    }
+    StringBuilder shown = new StringBuilder();
+    for (RecipeStore.Estimate estimate : estimates) {
+      shown.append("<li>").append(esc(estimate.dishName())).append(" · ").append(esc(estimate.menuPrice()));
+      if (estimate.known()) {
+        shown
+            .append(" · margin ")
+            .append(esc(estimate.margin()))
+            .append(" · ")
+            .append(esc(estimate.label()));
+      } else {
+        shown.append(" · ").append(esc(estimate.label()));
+      }
+      shown.append("</li>");
+    }
+    if (shown.isEmpty()) shown.append("<li>No approved recipe yet.</li>");
+    return layout(
+        "Margins",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Recipe margins</p>
+            <h1>Estimate a margin</h1>
+            <p class="lede">An approved recipe uses confirmed supplier costs and the published menu price. A missing cost hides the margin.</p>
+            <form method="post" action="/manage/margins">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Dish id <input name="dish" required></label>
+              <label>Ingredient <input name="ingredient" required></label>
+              <label>Quantity <input name="quantity" required></label>
+              <label>Unit <input name="unit" placeholder="g" required></label>
+              <button type="submit">Save recipe line</button>
+            </form>
+            %s
+            <h2>Recipe lines</h2>
+            <ul>%s</ul>
+            <h2>Estimates</h2>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(esc(csrf), esc(slug), approve, drafts, shown, esc(slug)));
   }
 
   static String suppliers(

@@ -48,6 +48,7 @@ public class ManageController {
   private final ContinuityStore continuity;
   private final QueueStore queue;
   private final SupplierStore suppliers;
+  private final RecipeStore recipes;
   private final String publicOrigin;
 
   public ManageController(
@@ -74,6 +75,7 @@ public class ManageController {
       ContinuityStore continuity,
       QueueStore queue,
       SupplierStore suppliers,
+      RecipeStore recipes,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -98,6 +100,7 @@ public class ManageController {
     this.continuity = continuity;
     this.queue = queue;
     this.suppliers = suppliers;
+    this.recipes = recipes;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -961,6 +964,90 @@ public class ManageController {
     } catch (BusinessService.ManageException error) {
       return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
     }
+  }
+
+  @GetMapping("/manage/margins")
+  public ResponseEntity<String> marginsPage(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      Company company = editable(request, slug);
+      return page(marginPage(request, company));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/margins")
+  public ResponseEntity<String> marginsSave(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String dish,
+      @RequestParam(defaultValue = "") String ingredient,
+      @RequestParam(defaultValue = "") String quantity,
+      @RequestParam(defaultValue = "") String unit) {
+    try {
+      Company company = editable(request, slug);
+      if (auth.csrfOk(request)) {
+        String name = dishName(company.slug(), dish);
+        if (name != null) recipes.add(company.slug(), dish, name, ingredient, quantity, unit);
+      }
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/margins?slug=" + company.slug())
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/margins/approve")
+  public ResponseEntity<String> marginsApprove(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String dish) {
+    try {
+      Company company = editable(request, slug);
+      if (auth.csrfOk(request)) recipes.approve(company.slug(), dish);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/margins?slug=" + company.slug())
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  private String marginPage(HttpServletRequest request, Company company) {
+    java.util.Map<String, String> prices = new java.util.LinkedHashMap<>();
+    BrandProfile profile = profiles.load(company.slug());
+    if (profile.groups() != null) {
+      for (BrandProfile.MenuGroup group : profile.groups()) {
+        if (group.items() == null) continue;
+        for (BrandProfile.Dish dish : group.items()) prices.put(dish.id(), dish.price());
+      }
+    }
+    return ManagePages.margins(
+        auth.csrf(request),
+        company.slug(),
+        recipes.lines(company.slug()),
+        recipes.estimates(company.slug(), prices, suppliers.confirmed(company.slug())));
+  }
+
+  private String dishName(String slug, String dishId) {
+    BrandProfile profile = profiles.load(slug);
+    if (profile.groups() == null) return null;
+    for (BrandProfile.MenuGroup group : profile.groups()) {
+      if (group.items() == null) continue;
+      for (BrandProfile.Dish dish : group.items()) {
+        if (dish.id().equals(dishId)) return dish.name();
+      }
+    }
+    return null;
   }
 
   @GetMapping("/manage/suppliers")
