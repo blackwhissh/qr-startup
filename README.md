@@ -191,6 +191,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Historical attribution (QR-36):** a scan stores the placement label, campaign, destination, and revision from that moment. Reassigning the code later leaves earlier events unchanged. A repeated request id counts once. A missing or foreign placement id is stored as unknown. See [`docs/pilot-qr-36.md`](docs/pilot-qr-36.md).
 
+**Printable placement cards (QR-37):** `/manage/placements/print` renders this location's table and bill cards. SVG and PNG downloads decode to `/q/{id}`, and the link is also printed as text. See [`docs/pilot-qr-37.md`](docs/pilot-qr-37.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).

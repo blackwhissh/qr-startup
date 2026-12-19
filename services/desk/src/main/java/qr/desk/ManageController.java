@@ -2,6 +2,8 @@ package qr.desk;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -9,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,6 +30,7 @@ public class ManageController {
   private final CatalogClient companies;
   private final AccountRepository accounts;
   private final AccessPolicy access;
+  private final String publicOrigin;
 
   public ManageController(
       ManageAuth auth,
@@ -34,13 +38,15 @@ public class ManageController {
       ProfileService profiles,
       CatalogClient companies,
       AccountRepository accounts,
-      AccessPolicy access) {
+      AccessPolicy access,
+      @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
     this.profiles = profiles;
     this.companies = companies;
     this.accounts = accounts;
     this.access = access;
+    this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
   @GetMapping("/manage/login")
@@ -365,6 +371,39 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/placements/print")
+  public ResponseEntity<String> printPlacements(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(required = false) List<String> id) {
+    try {
+      Company company = editable(request, slug);
+      List<CatalogClient.Placement> selected = selectedPlacements(company.slug(), id);
+      List<ManagePages.PrintCard> cards = new ArrayList<>();
+      for (CatalogClient.Placement row : selected) {
+        String url = publicCardUrl(request, row.id());
+        cards.add(
+            new ManagePages.PrintCard(
+                row.id(), row.label(), row.campaign(), url, new String(PlacementCards.svg(url, row.label()), StandardCharsets.UTF_8)));
+      }
+      return page(ManagePages.printCards(auth.csrf(request), company, cards));
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/manage/placements/{id}/card.svg")
+  public ResponseEntity<byte[]> placementSvg(
+      HttpServletRequest request, @PathVariable String id, @RequestParam(defaultValue = "") String slug) {
+    return cardDownload(request, slug, id, "svg");
+  }
+
+  @GetMapping("/manage/placements/{id}/card.png")
+  public ResponseEntity<byte[]> placementPng(
+      HttpServletRequest request, @PathVariable String id, @RequestParam(defaultValue = "") String slug) {
+    return cardDownload(request, slug, id, "png");
+  }
+
   @GetMapping("/manage/prices")
   public ResponseEntity<String> prices(
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam(required = false) String saved) {
@@ -534,6 +573,66 @@ public class ManageController {
             ? draft.requestKey()
             : BusinessService.newRequestKey();
     return page(ManagePages.operator(auth.csrf(request), error, draft, key, rows));
+  }
+
+  private ResponseEntity<byte[]> cardDownload(HttpServletRequest request, String slug, String id, String format) {
+    Company company;
+    try {
+      company = editable(request, slug);
+    } catch (BusinessService.ManageException error) {
+      return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+    } catch (ResponseStatusException error) {
+      return ResponseEntity.status(error.getStatusCode()).build();
+    }
+    CatalogClient.Placement placement;
+    try {
+      placement = ownedPlacement(company.slug(), id);
+    } catch (BusinessService.ManageException error) {
+      return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+    }
+    String url = publicCardUrl(request, placement.id());
+    if ("png".equals(format)) {
+      return ResponseEntity.ok()
+          .contentType(MediaType.IMAGE_PNG)
+          .header("Content-Disposition", "attachment; filename=\"" + placement.id() + ".png\"")
+          .cacheControl(CacheControl.noStore())
+          .body(PlacementCards.png(url));
+    }
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("image/svg+xml"))
+        .header("Content-Disposition", "attachment; filename=\"" + placement.id() + ".svg\"")
+        .cacheControl(CacheControl.noStore())
+        .body(PlacementCards.svg(url, placement.label()));
+  }
+
+  private List<CatalogClient.Placement> selectedPlacements(String slug, List<String> ids) {
+    List<CatalogClient.Placement> rows = companies.placements(slug);
+    if (ids == null || ids.isEmpty()) return rows;
+    List<CatalogClient.Placement> selected = new ArrayList<>();
+    for (String id : ids) selected.add(ownedPlacement(rows, id));
+    return selected;
+  }
+
+  private CatalogClient.Placement ownedPlacement(String slug, String id) {
+    return ownedPlacement(companies.placements(slug), id);
+  }
+
+  private static CatalogClient.Placement ownedPlacement(List<CatalogClient.Placement> rows, String id) {
+    return rows.stream()
+        .filter(row -> row.id().equals(id))
+        .findFirst()
+        .orElseThrow(() -> new BusinessService.ManageException("That print card is not part of this location."));
+  }
+
+  private String publicCardUrl(HttpServletRequest request, String id) {
+    if (!publicOrigin.isBlank()) {
+      String origin = publicOrigin.endsWith("/") ? publicOrigin.substring(0, publicOrigin.length() - 1) : publicOrigin;
+      return origin + "/q/" + id;
+    }
+    String origin = request.getScheme() + "://" + request.getServerName();
+    int port = request.getServerPort();
+    if (port != 80 && port != 443) origin += ":" + port;
+    return origin + "/q/" + id;
   }
 
   private Company editable(HttpServletRequest request, String slug) {
