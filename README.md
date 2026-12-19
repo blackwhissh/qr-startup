@@ -239,6 +239,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Google connection (QR-63):** `/manage/google` stores an encrypted refresh token per location. An expired mock access token refreshes once. Revoking the connection stops sync. See [`docs/pilot-qr-63.md`](docs/pilot-qr-63.md).
 
+**Review sync (QR-64):** Repeated review pages keep one row per provider id. A failed sync keeps the last good reviews and marks the list stale. Fixtures do not fill a gap. See [`docs/pilot-qr-64.md`](docs/pilot-qr-64.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
@@ -308,7 +310,7 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 15** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval, onboarding progress, account closure); analytics is at **5** (placement snapshot, request id, table requests, and encrypted Google connections).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 15** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval, onboarding progress, account closure); analytics is at **6** (placement snapshot, request id, table requests, encrypted Google connections, and review sync freshness).
 
 | Starting state | Behaviour |
 | --- | --- |

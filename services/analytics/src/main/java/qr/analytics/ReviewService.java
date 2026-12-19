@@ -27,6 +27,10 @@ public class ReviewService {
     this.sync = sync;
   }
 
+  public boolean stale(long companyId) {
+    return sync.stale(companyId);
+  }
+
   public ReviewPage page(
       String slug,
       int days,
@@ -146,11 +150,20 @@ public class ReviewService {
         distribution,
         series,
         items,
-        null);
+        null,
+        sync.stale(company.id()),
+        freshness(company.lastReviewSyncAt(), sync.stale(company.id())));
   }
 
   public ReviewSyncService.SyncResult sync(String slug) {
     return sync.sync(slug);
+  }
+
+  private static String freshness(Long lastSyncAt, boolean stale) {
+    if (stale) return "stale";
+    if (lastSyncAt == null) return "never";
+    if (System.currentTimeMillis() - lastSyncAt > 24L * 60L * 60L * 1000L) return "stale";
+    return "fresh";
   }
 
   private static Double median(List<Long> values) {
@@ -195,7 +208,9 @@ public class ReviewService {
       int[] starDistribution,
       List<DayCount> series,
       List<ReviewItem> items,
-      String message) {
+      String message,
+      boolean stale,
+      String freshness) {
     static ReviewPage disconnected(String slug, String name) {
       return new ReviewPage(
           slug,
@@ -214,7 +229,9 @@ public class ReviewService {
           new int[5],
           List.of(),
           List.of(),
-          "Connect a manager of the verified Google location. A missing connection is not shown as a zero-star rating.");
+          "Connect a manager of the verified Google location. A missing connection is not shown as a zero-star rating.",
+          false,
+          "disconnected");
     }
   }
 }

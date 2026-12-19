@@ -508,9 +508,11 @@ function pageReviews(data) {
   if (!data.connected) {
     return head("Reviews") + empty("Google is not connected", data.message || "Connect a manager of the verified Google location.");
   }
-  const syncLabel = data.lastSyncAt
-    ? `Last sync ${new Date(data.lastSyncAt).toLocaleString()}`
-    : "Not synced yet";
+  const syncLabel = data.freshness === "stale" || data.stale
+    ? `Stale. Last good sync ${data.lastSyncAt ? new Date(data.lastSyncAt).toLocaleString() : "unknown"}`
+    : data.lastSyncAt
+      ? `Last sync ${new Date(data.lastSyncAt).toLocaleString()}`
+      : "Not synced yet";
   const lifetime =
     data.lifetimeAverage != null
       ? `Lifetime on Google: ${data.lifetimeAverage.toFixed(1)} stars from ${num.format(data.lifetimeCount || 0)} reviews.`

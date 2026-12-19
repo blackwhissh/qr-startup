@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 5;
+  public static final int CURRENT_VERSION = 6;
 
   private static final Logger log = LoggerFactory.getLogger(SchemaMigrator.class);
 
@@ -67,6 +67,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureAttributionColumns();
       ensureAssistTable();
       ensureGoogleConnections();
+      ensureReviewSyncState();
       return;
     }
 
@@ -106,6 +107,15 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureAttributionColumns();
       ensureAssistTable();
       ensureGoogleConnections();
+      return;
+    }
+    if (targetVersion == 6) {
+      ensureCurrentEventsTable();
+      ensurePlacementIdColumn();
+      ensureAttributionColumns();
+      ensureAssistTable();
+      ensureGoogleConnections();
+      ensureReviewSyncState();
       return;
     }
     throw new IllegalStateException("No analytics upgrade path to version " + targetVersion);
@@ -262,6 +272,17 @@ public class SchemaMigrator implements ApplicationRunner {
     if (!tableExists("EVENTS") || !columnExists("EVENTS", "COMPANY_ID")) return;
     if (columnExists("EVENTS", "PLACEMENT_ID")) return;
     jdbc.execute("alter table events add column placement_id varchar(32) not null default ''");
+  }
+
+  private void ensureReviewSyncState() {
+    jdbc.execute(
+        """
+        create table if not exists review_sync_state (
+          company_id bigint primary key,
+          stale boolean not null default false,
+          last_attempt_at bigint not null
+        )
+        """);
   }
 
   private void ensureGoogleConnections() {
