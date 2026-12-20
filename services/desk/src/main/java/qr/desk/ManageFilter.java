@@ -15,9 +15,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ManageFilter extends OncePerRequestFilter {
   private final ManageAuth auth;
+  private final AccessPolicy access;
 
-  public ManageFilter(ManageAuth auth) {
+  public ManageFilter(ManageAuth auth, AccessPolicy access) {
     this.auth = auth;
+    this.access = access;
   }
 
   @Override
@@ -37,7 +39,7 @@ public class ManageFilter extends OncePerRequestFilter {
       deny(request, response, path);
       return;
     }
-    if (!account.operator() && forbiddenToOwner(request, path, account)) {
+    if (!account.operator() && forbidden(request, path, account)) {
       response.sendError(HttpServletResponse.SC_FORBIDDEN);
       return;
     }
@@ -51,7 +53,8 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.equals("/api/companies")
         || path.startsWith("/api/analytics")
         || path.startsWith("/api/reviews")
-        || path.startsWith("/api/privacy")) {
+        || path.startsWith("/api/privacy")
+        || path.startsWith("/api/billing")) {
       return true;
     }
     return false;
@@ -67,7 +70,7 @@ public class ManageFilter extends OncePerRequestFilter {
    * QR-21: owners may only touch their own company. Missing or ambiguous company/slug
    * parameters fail closed on scoped routes. Operator-only mutations stay operator-only.
    */
-  private static boolean forbiddenToOwner(HttpServletRequest request, String path, Account account) {
+  private boolean forbidden(HttpServletRequest request, String path, Account account) {
     if ("POST".equalsIgnoreCase(request.getMethod())
         && (path.equals("/manage/businesses")
             || path.equals("/manage/password")
@@ -77,20 +80,37 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.startsWith("/manage/demo-activity")) {
       return true;
     }
-
-    String own = account.companySlug() == null ? "" : account.companySlug().trim();
-    if (own.isEmpty()) return true;
+    if (access.slugs(account).isEmpty()) return true;
 
     ScopeParam company = scopeParam(request, "company");
     ScopeParam slug = scopeParam(request, "slug");
 
     if (company.kind == Kind.MISSING && slug.kind == Kind.MISSING) {
-      return requiresExplicitScope(path);
+      if (requiresExplicitScope(path)) return true;
+      String own = access.primarySlug(account);
+      return own.isEmpty() || !access.allows(account, own, capability(request, path));
     }
     if (company.kind == Kind.BAD || slug.kind == Kind.BAD) return true;
-    if (company.kind == Kind.VALUE && !own.equals(company.value)) return true;
-    if (slug.kind == Kind.VALUE && !own.equals(slug.value)) return true;
+    AccessPolicy.Capability capability = capability(request, path);
+    if (company.kind == Kind.VALUE && !access.allows(account, company.value, capability)) return true;
+    if (slug.kind == Kind.VALUE && !access.allows(account, slug.value, capability)) return true;
     return false;
+  }
+
+  private static AccessPolicy.Capability capability(HttpServletRequest request, String path) {
+    if (path.startsWith("/manage/billing") || path.startsWith("/api/billing")) {
+      return AccessPolicy.Capability.BILLING;
+    }
+    if (path.startsWith("/api/privacy") || path.equals("/api/analytics/export") || path.startsWith("/api/analytics/export")) {
+      return AccessPolicy.Capability.EXPORT;
+    }
+    if (path.startsWith("/manage/edit")
+        || path.startsWith("/manage/prices")
+        || path.startsWith("/manage/setup")
+        || path.equals("/manage/revert")) {
+      return AccessPolicy.Capability.EDIT;
+    }
+    return AccessPolicy.Capability.VIEW;
   }
 
   /** Analytics and reviews need an explicit tenant; edit binds the signed-in owner when slug is omitted. */
@@ -147,7 +167,8 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.equals("/api/companies")
         || path.startsWith("/api/analytics")
         || path.startsWith("/api/reviews")
-        || path.startsWith("/api/privacy")) {
+        || path.startsWith("/api/privacy")
+        || path.startsWith("/api/billing")) {
       return true;
     }
     return false;
