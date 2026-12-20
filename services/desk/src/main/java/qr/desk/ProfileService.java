@@ -33,6 +33,57 @@ public class ProfileService {
     return warning == null ? "" : warning;
   }
 
+  public String saveDraft(Company company, BrandProfile profile, String editor) {
+    String warning = catalog.saveDraft(company.slug(), profile, editor);
+    return warning == null ? "" : warning;
+  }
+
+  public boolean hasDraft(String slug) {
+    return catalog.hasDraft(slug);
+  }
+
+  public BrandProfile withPrices(BrandProfile current, jakarta.servlet.http.HttpServletRequest request) {
+    java.util.List<BrandProfile.MenuGroup> groups = new java.util.ArrayList<>();
+    int index = 0;
+    for (BrandProfile.MenuGroup group : current.groups() == null ? java.util.List.<BrandProfile.MenuGroup>of() : current.groups()) {
+      String[] prices = request.getParameterValues("itemPrice" + index);
+      java.util.List<BrandProfile.Dish> items = new java.util.ArrayList<>();
+      int itemIndex = 0;
+      for (BrandProfile.Dish item : group.items() == null ? java.util.List.<BrandProfile.Dish>of() : group.items()) {
+        String raw = prices == null || itemIndex >= prices.length ? item.price() : prices[itemIndex];
+        String price = checkedPrice(raw);
+        items.add(new BrandProfile.Dish(item.id(), item.name(), item.detail(), price));
+        itemIndex += 1;
+      }
+      groups.add(new BrandProfile.MenuGroup(group.id(), group.title(), group.note(), items));
+      index += 1;
+    }
+    return new BrandProfile(
+        current.name(),
+        current.description(),
+        current.about(),
+        current.street(),
+        current.postalCode(),
+        current.city(),
+        current.place(),
+        current.phone(),
+        current.hours(),
+        current.menus(),
+        groups,
+        current.facts(),
+        current.links(),
+        current.revision());
+  }
+
+  static String checkedPrice(String raw) {
+    String price = raw == null ? "" : raw.trim().replace('\u00a0', ' ');
+    if (price.isEmpty()) return "";
+    if (price.length() > 24 || !price.matches("\\d{1,4}([.,]\\d{1,2})?(\\s?€)?")) {
+      throw new BusinessService.ManageException("Enter a price such as 2,60 €.");
+    }
+    return price;
+  }
+
   public java.util.List<CatalogClient.RevisionSummary> history(String slug) {
     return catalog.revisions(slug);
   }
@@ -201,7 +252,7 @@ public class ProfileService {
       }
       name = BusinessService.line(name, 1, 80, "Each dish needs a name.");
       detail = detail.isBlank() ? "" : BusinessService.line(detail, 1, 120, "A dish detail is too long.");
-      price = priceInput.isBlank() ? "" : BusinessService.line(priceInput, 1, 24, "A price is too long.");
+      price = priceInput.isBlank() ? "" : checkedPrice(priceInput);
       items.add(new BrandProfile.Dish(id, name, detail, price));
     }
     return List.copyOf(items);

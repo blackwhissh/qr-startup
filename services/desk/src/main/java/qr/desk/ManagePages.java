@@ -191,7 +191,7 @@ final class ManagePages {
   }
 
   static String editor(String csrf, Company company, BrandProfile profile, String error, boolean saved, String warning) {
-    return editor(csrf, company, profile, error, saved, warning, List.of());
+    return editor(csrf, company, profile, error, saved, false, warning, List.of());
   }
 
   static String editor(
@@ -200,6 +200,18 @@ final class ManagePages {
       BrandProfile profile,
       String error,
       boolean saved,
+      String warning,
+      List<CatalogClient.RevisionSummary> revisions) {
+    return editor(csrf, company, profile, error, saved, false, warning, revisions);
+  }
+
+  static String editor(
+      String csrf,
+      Company company,
+      BrandProfile profile,
+      String error,
+      boolean saved,
+      boolean draft,
       String warning,
       List<CatalogClient.RevisionSummary> revisions) {
     StringBuilder body = new StringBuilder();
@@ -216,8 +228,9 @@ final class ManagePages {
           <section class="card">
             <p class="kicker">Business details</p>
             <h1>Edit</h1>
-            <p class="lede">Changes appear on the public page and the guest card. The page address stays the same. Only you and the operator can open this form.</p>
+            <p class="lede">Save a draft to keep changes private. Publish when guests should see them. The page address stays the same.</p>
             <div class="links">
+              <a href="/manage/prices?slug=%s">Change prices</a>
               <a href="/places/%s/">Public page</a>
               <a href="/?brand=%s&amp;entry=menu">Guest card</a>
             </div>
@@ -244,7 +257,12 @@ final class ManagePages {
             signOut(csrf),
             esc(company.slug()),
             esc(company.slug()),
-            saved && (warning == null || warning.isBlank()) ? "<p class=\"ok\">Saved. Guests can see this now.</p>" : "",
+            esc(company.slug()),
+            saved && (warning == null || warning.isBlank())
+                ? "<p class=\"ok\">Published. Guests can see this now.</p>"
+                : draft && (warning == null || warning.isBlank())
+                    ? "<p class=\"ok\">Draft saved. Guests still see the last published menu.</p>"
+                    : "",
             warning == null || warning.isBlank() ? "" : error(warning),
             error(error),
             esc(csrf),
@@ -265,11 +283,12 @@ final class ManagePages {
         .append(esc(String.join("\n", profile.facts() == null ? List.of() : profile.facts())))
         .append("</textarea></label><p class=\"hint\">One detail per line, such as WLAN or step-free entrance.</p>");
     body.append(linksBlock(profile));
-    body.append("<button type=\"submit\">Save</button></form>");
+    body.append("<div class=\"links\"><button type=\"submit\" class=\"secondary\" formaction=\"/manage/edit/draft\">Save draft</button>");
+    body.append("<button type=\"submit\">Publish</button></div></form>");
     body.append(historyBlock(csrf, company, profile, revisions));
     body.append(templates());
     body.append("</section></main>");
-    return layout("Edit " + company.name(), body.toString(), "<script src=\"/manage-edit.js?v=1\"></script>");
+    return layout("Edit " + company.name(), body.toString(), "<script src=\"/manage-edit.js?v=2\"></script>");
   }
 
   private static String hoursBlock(BrandProfile profile) {
@@ -326,6 +345,7 @@ final class ManagePages {
     if (groups.isEmpty()) html.append(groupBlock(null, 0));
     for (int i = 0; i < groups.size(); i++) html.append(groupBlock(groups.get(i), i));
     html.append("</div><button type=\"button\" class=\"secondary\" data-add=\"menu-groups\" data-template=\"group-template\">Add a group</button></fieldset>");
+    html.append("<div class=\"price-preview\" id=\"menu-preview\"><h2>Preview</h2></div>");
     return html.toString();
   }
 
@@ -363,7 +383,7 @@ final class ManagePages {
           <div class="grid-3">
             <label>Dish <input data-name="itemName" name="itemName%d" maxlength="80" value="%s"></label>
             <label>Detail <input data-name="itemDetail" name="itemDetail%d" maxlength="120" value="%s"></label>
-            <label>Price <input data-name="itemPrice" name="itemPrice%d" maxlength="24" value="%s"></label>
+            <label>Price <input data-name="itemPrice" name="itemPrice%d" maxlength="24" inputmode="decimal" value="%s"></label>
           </div>
           <button type="button" class="text" data-remove=".item">Remove dish</button>
         </div>
@@ -500,6 +520,72 @@ final class ManagePages {
         """;
   }
 
+  static String prices(
+      String csrf, Company company, BrandProfile profile, String error, boolean saved, boolean draft, String warning) {
+    StringBuilder body = new StringBuilder();
+    body.append("""
+        <header class="bar wide">
+          <a class="brand" href="/manage"><img src="/img/logos/orbit-scan-cafe.jpg" alt="" width="32" height="32"><b>%s</b></a>
+          <nav>
+            <a href="/manage/edit?slug=%s">Full edit</a>
+            %s
+          </nav>
+        </header>
+        <main class="wrap wide">
+          <section class="card">
+            <p class="kicker">Menu prices</p>
+            <h1>Change a price</h1>
+            <p class="lede">Edit the amount, check the preview, then publish. A draft stays off the guest card and the public page.</p>
+            %s
+            %s
+            %s
+            <form class="editor price-editor" method="post" action="/manage/prices" autocomplete="off">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <input type="hidden" name="revision" value="%s">
+        """
+        .formatted(
+            esc(company.name()),
+            esc(company.slug()),
+            signOut(csrf),
+            saved && (warning == null || warning.isBlank())
+                ? "<p class=\"ok\">" + (draft ? "Draft saved. Guests still see the last published menu." : "Published. Guests can see this now.") + "</p>"
+                : "",
+            warning == null || warning.isBlank() ? "" : error(warning),
+            error(error),
+            esc(csrf),
+            esc(company.slug()),
+            profile.revision() == null ? "" : Long.toString(profile.revision())));
+    List<BrandProfile.MenuGroup> groups = profile.groups() == null ? List.of() : profile.groups();
+    body.append("<div class=\"price-preview\"><h2>Preview</h2>");
+    for (int g = 0; g < groups.size(); g++) {
+      BrandProfile.MenuGroup group = groups.get(g);
+      body.append("<h3>").append(esc(group.title() == null ? "" : group.title())).append("</h3>");
+      List<BrandProfile.Dish> items = group.items() == null ? List.of() : group.items();
+      for (int i = 0; i < items.size(); i++) {
+        BrandProfile.Dish item = items.get(i);
+        String price = item.price() == null ? "" : item.price();
+        body.append("<label>")
+            .append(esc(item.name() == null ? "Dish" : item.name()))
+            .append(" <input name=\"itemPrice")
+            .append(g)
+            .append("\" maxlength=\"24\" inputmode=\"decimal\" value=\"")
+            .append(esc(price))
+            .append("\"></label>");
+        body.append("<p class=\"preview-row\"><span>")
+            .append(esc(item.name() == null ? "" : item.name()))
+            .append("</span><b data-preview-price>")
+            .append(esc(price))
+            .append("</b></p>");
+      }
+    }
+    body.append("</div>");
+    body.append("<div class=\"links\"><button type=\"submit\" class=\"secondary\" formaction=\"/manage/prices/draft\">Save draft</button>");
+    body.append("<button type=\"submit\">Publish</button></div></form></section></main>");
+    return layout(
+        "Prices " + company.name(), body.toString(), "<script src=\"/manage-prices.js?v=1\"></script>");
+  }
+
   private static String historyBlock(
       String csrf, Company company, BrandProfile profile, List<CatalogClient.RevisionSummary> revisions) {
     if (revisions == null || revisions.size() < 2) return "";
@@ -601,7 +687,7 @@ final class ManagePages {
           <link rel="preconnect" href="https://fonts.googleapis.com">
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
           <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=Figtree:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-          <link rel="stylesheet" href="/manage.css?v=3">
+          <link rel="stylesheet" href="/manage.css?v=4">
         </head>
         <body>
         %s

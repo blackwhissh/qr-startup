@@ -55,7 +55,7 @@ class MenuRevisionPublishTest {
     documents = new BrandDocumentRepository(jdbc);
     publisher = new BrandPublisher(pageDir.toString(), publishDir.toString());
     BrandRevisionRepository revisions = new BrandRevisionRepository(jdbc);
-    profiles = new ProfileStore(publisher, companies, documents, revisions);
+    profiles = new ProfileStore(publisher, companies, documents, revisions, new BrandDraftRepository(jdbc));
     brandImport = new BrandImport(companies, documents, publisher);
 
     companies.upsertSeed("cafe", "Linden Café", "cafe", "Europe/Berlin", "de");

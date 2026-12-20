@@ -58,6 +58,21 @@ public class InternalContentController {
     return new Warning(profiles.save(slug, profile, editor));
   }
 
+  @PutMapping("/internal/profiles/{slug}/draft")
+  public Warning saveDraft(
+      @PathVariable String slug,
+      @RequestBody BrandProfile profile,
+      @RequestHeader(value = "X-Editor", required = false) String editor) {
+    return new Warning(profiles.saveDraft(slug, profile, editor));
+  }
+
+  @GetMapping("/internal/profiles/{slug}/draft")
+  public DraftStatus draft(@PathVariable String slug) {
+    return new DraftStatus(profiles.hasDraft(slug));
+  }
+
+  public record DraftStatus(boolean draft) {}
+
   @GetMapping("/internal/profiles/{slug}/revisions")
   public java.util.List<BrandRevisionRepository.RevisionSummary> revisions(@PathVariable String slug) {
     return profiles.history(slug);

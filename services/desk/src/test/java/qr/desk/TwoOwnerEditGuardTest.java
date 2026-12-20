@@ -134,7 +134,7 @@ class TwoOwnerEditGuardTest {
             .andExpect(status().isOk())
             .andReturn();
 
-    assertThat(result.getResponse().getContentAsString()).contains("A price is too long.");
+    assertThat(result.getResponse().getContentAsString()).contains("Enter a price such as");
     assertThat(profiles.get(OWNER_A)).isSameAs(beforeA);
     assertThat(profiles.get(OWNER_B)).isSameAs(beforeB);
     assertThat(firstPrice(profiles.get(OWNER_A))).isEqualTo(PRICE_A);
