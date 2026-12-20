@@ -206,6 +206,57 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/setup")
+  public ResponseEntity<String> setup(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam(required = false) String saved) {
+    try {
+      Company company = editable(request, slug);
+      String warning = takeWarning(request, saved);
+      return page(
+          ManagePages.setup(
+              auth.csrf(request), company, profiles.load(company.slug()), "", "1".equals(saved), warning));
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/setup")
+  public ResponseEntity<String> publishSetup(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    Company company;
+    try {
+      company = editable(request, slug);
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+    if (!auth.csrfOk(request)) {
+      return page(
+          ManagePages.setup(
+              auth.csrf(request), company, profiles.load(company.slug()), "The form expired. Try again.", false, ""));
+    }
+    try {
+      if (!"EUR".equals(request.getParameter("currency"))) {
+        throw new BusinessService.ManageException("Choose Euro (€) as the currency.");
+      }
+      BrandProfile next = profiles.clean(request);
+      if (next.hours() == null || next.hours().isEmpty()) {
+        throw new BusinessService.ManageException("Add opening hours before the first publication.");
+      }
+      if (next.groups() == null || next.groups().isEmpty()) {
+        throw new BusinessService.ManageException("Add a menu group and a dish before the first publication.");
+      }
+      String warning = profiles.save(company, next, editorEmail(request));
+      request.getSession(true).setAttribute(EDIT_WARNING, warning == null ? "" : warning);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/setup?slug=" + company.slug() + "&saved=1")
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (BusinessService.ManageException error) {
+      return page(
+          ManagePages.setup(
+              auth.csrf(request), company, profiles.draft(request), error.getMessage(), false, ""));
+    }
+  }
+
   @GetMapping("/manage/prices")
   public ResponseEntity<String> prices(
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug, @RequestParam(required = false) String saved) {
