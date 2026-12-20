@@ -431,16 +431,15 @@ summary:focus-visible {
 }
 .privacy-links a { color: var(--muted); }
 #tracking-banner {
-  position: sticky;
-  bottom: 0;
-  z-index: 20;
-  width: min(440px, 100%);
-  margin: 0 auto;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  position: static;
+  width: 100%;
+  margin: 16px 0 0;
+  padding: 12px 16px;
   background: #1b1412;
   color: #fffdfb;
   display: grid;
   gap: 8px;
+  border-radius: 16px;
 }
 #tracking-banner p { margin: 0; font-size: 0.9rem; }
 #tracking-banner button {

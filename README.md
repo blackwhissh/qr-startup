@@ -195,6 +195,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **First publication (QR-29):** After create, `/manage/setup` guides contacts, hours, Euro prices, the menu, and a printable test scan. Invalid contact links fail. Linden files stay unchanged. See [`docs/pilot-qr-29.md`](docs/pilot-qr-29.md).
 
+**Responsive paths (QR-30):** Guest, print, edit, and analytics screens are checked at 360, 390, 768, and 1440 px. The tracking banner follows the guest actions in page flow so it does not cover them. See [`docs/pilot-qr-30.md`](docs/pilot-qr-30.md).
+
 To exercise the **owner** UI against Linden specifically, either use the operator account or add an owner row yourself in a private env (never commit passwords). For a normal owner path in demos, create a second business with a different name.
 
 ### Full stack (recommended)
