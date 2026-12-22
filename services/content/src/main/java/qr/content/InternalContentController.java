@@ -50,6 +50,11 @@ public class InternalContentController {
     return profiles.load(slug);
   }
 
+  @GetMapping("/internal/profiles/{slug}/published")
+  public BrandProfile publishedProfile(@PathVariable String slug) {
+    return profiles.loadPublished(slug);
+  }
+
   @PutMapping("/internal/profiles/{slug}")
   public Warning save(
       @PathVariable String slug,

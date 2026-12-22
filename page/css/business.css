@@ -158,6 +158,6 @@ details p { padding-bottom: 22px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  .is-in { animation: rise .45s ease-out; }
-  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  .is-in { animation: rise .8s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 }

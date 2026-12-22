@@ -23,6 +23,10 @@ public class ProfileService {
     return catalog.profile(slug);
   }
 
+  public BrandProfile publishedProfile(String slug) {
+    return catalog.publishedProfile(slug);
+  }
+
   public String save(Company company, BrandProfile profile) {
     return save(company, profile, "system");
   }

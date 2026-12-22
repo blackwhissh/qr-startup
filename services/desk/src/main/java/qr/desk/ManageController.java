@@ -989,7 +989,7 @@ public class ManageController {
     try {
       Company company = editable(request, slug);
       if (auth.csrfOk(request)) {
-        String name = dishName(company.slug(), dish);
+        String name = publishedDishName(company.slug(), dish);
         if (name != null) recipes.add(company.slug(), dish, name, ingredient, quantity, unit);
       }
       return ResponseEntity.status(303)
@@ -1024,7 +1024,7 @@ public class ManageController {
 
   private String marginPage(HttpServletRequest request, Company company) {
     java.util.Map<String, String> prices = new java.util.LinkedHashMap<>();
-    BrandProfile profile = profiles.load(company.slug());
+    BrandProfile profile = profiles.publishedProfile(company.slug());
     if (profile.groups() != null) {
       for (BrandProfile.MenuGroup group : profile.groups()) {
         if (group.items() == null) continue;
@@ -1038,8 +1038,8 @@ public class ManageController {
         recipes.estimates(company.slug(), prices, suppliers.confirmed(company.slug())));
   }
 
-  private String dishName(String slug, String dishId) {
-    BrandProfile profile = profiles.load(slug);
+  private String publishedDishName(String slug, String dishId) {
+    BrandProfile profile = profiles.publishedProfile(slug);
     if (profile.groups() == null) return null;
     for (BrandProfile.MenuGroup group : profile.groups()) {
       if (group.items() == null) continue;

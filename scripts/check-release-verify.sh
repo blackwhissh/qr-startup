@@ -50,6 +50,8 @@ grep -q 'location ^~ /actuator' gateway/nginx.conf || die "nginx missing /actuat
 grep -q 'proxy_pass http://content:8081' gateway/nginx.conf || die "nginx missing content upstream"
 grep -q 'proxy_pass http://analytics:8082' gateway/nginx.conf || die "nginx missing analytics upstream"
 grep -q 'proxy_pass http://desk:8083' gateway/nginx.conf || die "nginx missing desk upstream"
+grep -q 'location ^~ /queue' gateway/nginx.conf || die "nginx missing desk queue route"
+grep -q 'location ^~ /equipment/' gateway/nginx.conf || die "nginx missing desk equipment route"
 log "OK gateway denies internal/actuator and proxies apps"
 
 # --- CD / remote-up fail-closed health ---

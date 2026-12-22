@@ -55,6 +55,7 @@ class MenuDraftPublishTest {
 
     BrandProfile draft = profiles.load("cafe");
     assertEquals("4,10 €", espresso(draft));
+    assertEquals(livePrice, espresso(profiles.loadPublished("cafe")));
     assertTrue(profiles.hasDraft("cafe"));
     assertEquals(start.revision(), documents.findBySlug("cafe").orElseThrow().revision());
     assertLivePrice(livePrice);

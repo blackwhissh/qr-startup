@@ -48,6 +48,12 @@ grep -q "EXPECTED_ANALYTICS=${analytics_ver}" deploy/restore.sh \
   || die "restore.sh EXPECTED_ANALYTICS must match analytics SchemaMigrator ($analytics_ver)"
 grep -q "EXPECTED_DESK=${desk_ver}" deploy/restore.sh \
   || die "restore.sh EXPECTED_DESK must match desk SchemaMigrator ($desk_ver)"
+grep -A6 '"expected_app_schema"' deploy/backup.sh | grep -q "\"content\": ${content_ver}" \
+  || die "backup.sh expected_app_schema content must match content SchemaMigrator ($content_ver)"
+grep -A6 '"expected_app_schema"' deploy/backup.sh | grep -q "\"analytics\": ${analytics_ver}" \
+  || die "backup.sh expected_app_schema analytics must match analytics SchemaMigrator ($analytics_ver)"
+grep -A6 '"expected_app_schema"' deploy/backup.sh | grep -q "\"desk\": ${desk_ver}" \
+  || die "backup.sh expected_app_schema desk must match desk SchemaMigrator ($desk_ver)"
 log "OK schema baselines content=$content_ver analytics=$analytics_ver desk=$desk_ver"
 
 # Compose + gateway wiring for ops dumps (admin role / publish volume).

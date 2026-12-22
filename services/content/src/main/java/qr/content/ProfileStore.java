@@ -33,13 +33,24 @@ public class ProfileStore {
   }
 
   public BrandProfile load(String slug) {
+    return readProfile(slug, true);
+  }
+
+  /** Published menu only. A private price draft must not change recipe margins. */
+  public BrandProfile loadPublished(String slug) {
+    return readProfile(slug, false);
+  }
+
+  private BrandProfile readProfile(String slug, boolean includeDraft) {
     BrandDocument document =
         documents
             .findBySlug(slug)
             .orElseThrow(() -> new BusinessService.ManageException("This business has no page to edit yet."));
     try {
       String source =
-          drafts.findBySlug(slug).map(BrandDraftRepository.Draft::documentJson).orElse(document.documentJson());
+          includeDraft
+              ? drafts.findBySlug(slug).map(BrandDraftRepository.Draft::documentJson).orElse(document.documentJson())
+              : document.documentJson();
       String json = MenuIds.ensure(source);
       BrandProfile profile = mapper.readValue(publisher.editableProfileJson(json, slug), BrandProfile.class);
       return withRevision(profile, document.revision());

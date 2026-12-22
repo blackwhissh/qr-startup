@@ -66,6 +66,17 @@ public class CatalogClient {
     }
   }
 
+  public BrandProfile publishedProfile(String slug) {
+    try {
+      BrandProfile profile =
+          http.get().uri("/internal/profiles/{slug}/published", slug).retrieve().body(BrandProfile.class);
+      if (profile == null) throw new BusinessService.ManageException("The page file could not be read.");
+      return profile;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
   public String saveProfile(String slug, BrandProfile profile) {
     return saveProfile(slug, profile, "system");
   }

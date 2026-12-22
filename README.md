@@ -70,7 +70,7 @@ Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered
 | Analytics DB | H2 file `./data/analytics` | Postgres DB `analytics` |
 | Desk DB | H2 file `./data/desk` | Postgres DB `desk` |
 
-Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **7**, desk **5**, analytics **3**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
+Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **7**, desk **23**, analytics **6**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
 
 **Tables (summary):**
 
@@ -332,7 +332,7 @@ No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned
 
 | Starting state | Behaviour |
 | --- | --- |
-| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **7** includes placements and their revision; desk **5** includes memberships, invitations, and recovery; analytics **3** stores the placement snapshot and request id on `events`). |
+| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **7** includes placements and their revision; desk **23** includes memberships, invitations, recovery, and later desk tables; analytics **6** stores placement snapshots, request ids, and review sync state). |
 | Legacy (tables present, no `schema_meta` row) | Migrator adopts the current version (content creates `brand_documents`, `request_key`, the revision ledger, then drafts on the way to **5**; desk adds `create_requests` on the way to **2**). Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
 | Content already at **1** | Upgrade to **2** adds `brand_documents`; upgrade to **3** adds nullable unique `request_key`; upgrade to **4** adds `brand_revisions` and `brand_price_ledger`. |
 | Content already at **2** | Upgrade to **3** adds `request_key`; upgrade to **4** adds the menu ledger. |
