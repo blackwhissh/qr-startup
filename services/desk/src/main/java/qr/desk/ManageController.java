@@ -52,6 +52,7 @@ public class ManageController {
   private final PosStore receipts;
   private final WasteStore waste;
   private final GroupStore groups;
+  private final PromotionStore promotions;
   private final String publicOrigin;
 
   public ManageController(
@@ -82,6 +83,7 @@ public class ManageController {
       PosStore receipts,
       WasteStore waste,
       GroupStore groups,
+      PromotionStore promotions,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -110,6 +112,7 @@ public class ManageController {
     this.receipts = receipts;
     this.waste = waste;
     this.groups = groups;
+    this.promotions = promotions;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -1126,6 +1129,80 @@ public class ManageController {
     } catch (BusinessService.ManageException error) {
       return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
     }
+  }
+
+  @GetMapping("/manage/promotion")
+  public ResponseEntity<String> promotionDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      return page(
+          ManagePages.promotionDesk(
+              auth.csrf(request), chosen, promotions.current(chosen), promotions.counts(chosen)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/promotion")
+  public ResponseEntity<String> promotionSave(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String title,
+      @RequestParam(defaultValue = "") String offer,
+      @RequestParam(defaultValue = "") String ends,
+      @RequestParam(defaultValue = "") String fallback,
+      @RequestParam(defaultValue = "") String campaign) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) {
+        long endsAt = java.time.Instant.parse(ends.trim()).toEpochMilli();
+        promotions.save(chosen, title, offer, endsAt, fallback, campaign);
+      }
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/promotion?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (RuntimeException error) {
+      return page(ManagePages.note("Use an end time such as 2026-12-31T18:00:00Z.", auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/promotion/redeem")
+  public ResponseEntity<String> promotionRedeem(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String code) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) promotions.redeem(chosen, code);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/promotion?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/promo/{slug}")
+  public ResponseEntity<String> promotionGuest(
+      @PathVariable String slug, @RequestParam(defaultValue = "") String placement) {
+    PromotionStore.Campaign campaign = promotions.current(slug);
+    if (!promotions.active(campaign, System.currentTimeMillis())) {
+      return ResponseEntity.status(303)
+          .header("Location", promotions.fallback(slug))
+          .cacheControl(CacheControl.noStore())
+          .build();
+    }
+    String code = promotions.open(slug, placement);
+    return page(ManagePages.promotionGuest(campaign, code));
   }
 
   @GetMapping("/manage/group")
