@@ -50,6 +50,7 @@ public class ManageController {
   private final SupplierStore suppliers;
   private final RecipeStore recipes;
   private final PosStore receipts;
+  private final WasteStore waste;
   private final String publicOrigin;
 
   public ManageController(
@@ -78,6 +79,7 @@ public class ManageController {
       SupplierStore suppliers,
       RecipeStore recipes,
       PosStore receipts,
+      WasteStore waste,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -104,6 +106,7 @@ public class ManageController {
     this.suppliers = suppliers;
     this.recipes = recipes;
     this.receipts = receipts;
+    this.waste = waste;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -1108,6 +1111,56 @@ public class ManageController {
       if (auth.csrfOk(request)) suppliers.confirm(chosen, id, unit);
       return ResponseEntity.status(303)
           .header("Location", "/manage/suppliers?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/manage/waste")
+  public ResponseEntity<String> wastePage(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      HttpSession session = request.getSession(false);
+      String notice = "";
+      if (session != null && session.getAttribute("wasteNotice") instanceof String stored) {
+        notice = stored;
+        session.removeAttribute("wasteNotice");
+      }
+      return page(
+          ManagePages.waste(
+              auth.csrf(request), chosen, waste.entries(chosen, suppliers.confirmed(chosen)), notice));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/waste")
+  public ResponseEntity<String> wasteSave(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String ingredient,
+      @RequestParam(defaultValue = "") String quantity,
+      @RequestParam(defaultValue = "") String unit,
+      @RequestParam(defaultValue = "") String action) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) {
+        boolean saved = waste.log(chosen, ingredient, quantity, unit, action);
+        request
+            .getSession(true)
+            .setAttribute(
+                "wasteNotice",
+                saved ? "Entry saved." : "Recovery and disposal cannot exceed the logged surplus.");
+      }
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/waste?slug=" + chosen)
           .cacheControl(CacheControl.noStore())
           .build();
     } catch (ResponseStatusException error) {

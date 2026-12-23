@@ -162,6 +162,7 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.startsWith("/manage/pos")
         || path.startsWith("/manage/discrepancies")
         || path.startsWith("/manage/leaks")
+        || path.startsWith("/manage/waste")
         || path.equals("/manage/revert")) {
       return AccessPolicy.Capability.EDIT;
     }

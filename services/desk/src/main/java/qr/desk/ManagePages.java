@@ -172,6 +172,7 @@ final class ManagePages {
               <a href="/manage/pos?slug=%s">Till</a>
               <a href="/manage/discrepancies?slug=%s">Bills</a>
               <a href="/manage/leaks?slug=%s">Leaks</a>
+              <a href="/manage/waste?slug=%s">Waste</a>
             </div>
           </section>
         </main>
@@ -181,6 +182,7 @@ final class ManagePages {
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
                 switcher.toString(),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -350,6 +352,56 @@ final class ManagePages {
         </main>
         """
             .formatted(message, esc(csrf), esc(slug), compared, waiting, esc(slug)));
+  }
+
+  static String waste(String csrf, String slug, List<WasteStore.Entry> entries, String notice) {
+    StringBuilder rows = new StringBuilder();
+    for (WasteStore.Entry entry : entries) {
+      rows.append("<li>")
+          .append(esc(entry.action()))
+          .append(" · ")
+          .append(esc(entry.ingredient()))
+          .append(" · ")
+          .append(esc(entry.quantity()))
+          .append(" ")
+          .append(esc(entry.unit()));
+      if (!entry.saved().isBlank()) {
+        rows.append(" · estimated savings ").append(esc(entry.saved()));
+      }
+      rows.append("</li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No waste entries yet.</li>");
+    String message = notice == null || notice.isBlank() ? "" : "<p class=\"lede\">" + esc(notice) + "</p>";
+    return layout(
+        "Waste",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Waste log</p>
+            <h1>Record surplus and recovery</h1>
+            <p class="lede">Recovery and disposal cannot exceed the logged surplus. Estimated savings stay separate from paid revenue.</p>
+            %s
+            <form method="post" action="/manage/waste">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Ingredient <input name="ingredient" required></label>
+              <label>Quantity <input name="quantity" required></label>
+              <label>Unit <input name="unit" placeholder="g" required></label>
+              <label>Action
+                <select name="action">
+                  <option value="surplus">Surplus</option>
+                  <option value="disposal">Disposal</option>
+                  <option value="recovery">Recovery</option>
+                </select>
+              </label>
+              <button type="submit">Save entry</button>
+            </form>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(message, esc(csrf), esc(slug), rows, esc(slug)));
   }
 
   static String leaks(String slug, List<ProfitLeak.ExceptionRow> rows) {
