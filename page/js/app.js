@@ -333,7 +333,19 @@ function passportLine(item, lang) {
     else if (state === "no") rows.push(en ? `${label}: confirmed no` : `${label}: bestätigt nein`);
     else rows.push(en ? `${label}: not confirmed` : `${label}: nicht bestätigt`);
   }
+  const origin = visibleOrigin(passport.origin);
+  if (origin) rows.push(origin);
   return rows.join(" · ");
+}
+
+function visibleOrigin(origin) {
+  if (!origin || origin.approved !== true || !origin.expires) return "";
+  const today = new Date().toISOString().slice(0, 10);
+  if (origin.expires < today) return "";
+  const supplier = origin.supplier || "";
+  const place = origin.place || "";
+  if (!supplier && !place) return "";
+  return [supplier, place, origin.expires].filter(Boolean).join(" · ");
 }
 
 function renderDishGroups(brand, ui) {

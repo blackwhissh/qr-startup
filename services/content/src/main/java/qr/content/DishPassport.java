@@ -6,7 +6,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Public pages keep only owner-approved translations. Unknown allergens stay unknown. */
+/** Public pages keep only owner-approved translations and current origin claims. Unknown allergens stay unknown. */
 public final class DishPassport {
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -20,6 +20,13 @@ public final class DishPassport {
     } catch (RuntimeException error) {
       return documentJson;
     }
+  }
+
+  static boolean originVisible(JsonNode origin) {
+    if (origin == null || !origin.path("approved").asBoolean(false)) return false;
+    String expires = origin.path("expires").asText("");
+    if (!expires.matches("\\d{4}-\\d{2}-\\d{2}")) return false;
+    return expires.compareTo(java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString()) >= 0;
   }
 
   private static void strip(JsonNode node) {
@@ -41,6 +48,10 @@ public final class DishPassport {
             }
           }
           drop.forEach(translationObject::remove);
+        }
+        JsonNode origin = passportObject.get("origin");
+        if (origin != null && !originVisible(origin)) {
+          passportObject.remove("origin");
         }
       }
       object.properties().forEach(entry -> strip(entry.getValue()));

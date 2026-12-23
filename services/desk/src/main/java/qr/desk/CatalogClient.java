@@ -137,14 +137,23 @@ public class CatalogClient {
   }
 
   public String savePassport(
-      String slug, String itemId, String englishName, boolean approved, String gluten, String editor) {
+      String slug,
+      String itemId,
+      String englishName,
+      boolean approved,
+      String gluten,
+      String supplier,
+      String place,
+      boolean originApproved,
+      String expires,
+      String editor) {
     try {
       Warning warning =
           http.post()
               .uri("/internal/profiles/{slug}/passport", slug)
               .contentType(MediaType.APPLICATION_JSON)
               .header("X-Editor", editor == null || editor.isBlank() ? "system" : editor)
-              .body(new PassportRequest(itemId, englishName, approved, gluten))
+              .body(new PassportRequest(itemId, englishName, approved, gluten, supplier, place, originApproved, expires))
               .retrieve()
               .body(Warning.class);
       return warning == null || warning.warning() == null ? "" : warning.warning();
@@ -153,9 +162,26 @@ public class CatalogClient {
     }
   }
 
-  public record PassportItem(String id, String name, String englishName, boolean approved, String gluten) {}
+  public record PassportItem(
+      String id,
+      String name,
+      String englishName,
+      boolean approved,
+      String gluten,
+      String supplier,
+      String place,
+      boolean originApproved,
+      String expires) {}
 
-  public record PassportRequest(String itemId, String englishName, boolean approved, String gluten) {}
+  public record PassportRequest(
+      String itemId,
+      String englishName,
+      boolean approved,
+      String gluten,
+      String supplier,
+      String place,
+      boolean originApproved,
+      String expires) {}
 
   public String setAvailability(String slug, String itemId, boolean available, String editor) {
     try {
