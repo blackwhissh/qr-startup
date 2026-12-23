@@ -174,6 +174,7 @@ final class ManagePages {
               <a href="/manage/leaks?slug=%s">Leaks</a>
               <a href="/manage/waste?slug=%s">Waste</a>
               <a href="/manage/group?slug=%s">Group</a>
+              <a href="/manage/suggestions?slug=%s">Suggestions</a>
             </div>
           </section>
         </main>
@@ -183,6 +184,7 @@ final class ManagePages {
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
                 switcher.toString(),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -2391,6 +2393,33 @@ final class ManagePages {
     }
     body.append("</section></main>");
     return layout("QR placements", body.toString());
+  }
+
+  static String suggestions(Company company, MenuConsultant.Draft draft, String error) {
+    StringBuilder rows = new StringBuilder();
+    if (draft.abstain()) {
+      rows.append("<p>").append(esc(draft.reason())).append("</p>");
+    } else {
+      rows.append("<ul>");
+      for (MenuConsultant.Suggestion suggestion : draft.suggestions()) {
+        rows.append("<li><b>")
+            .append(esc(suggestion.dish()))
+            .append("</b> ")
+            .append(esc(suggestion.text()))
+            .append(" <small>")
+            .append(esc(suggestion.metric()))
+            .append("</small></li>");
+      }
+      rows.append("</ul>");
+    }
+    String body =
+        "<header class=\"bar wide\"><a class=\"brand\" href=\"/manage\"><b>"
+            + esc(company.name())
+            + "</b></a></header><main class=\"wrap\"><section class=\"card\"><p class=\"kicker\">Draft only</p><h1>Menu suggestions</h1><p class=\"lede\">These notes stay on this page. Nothing is published from here.</p>"
+            + error(error)
+            + rows
+            + "</section></main>";
+    return layout("Menu suggestions", body);
   }
 
   static String weekly(Company company, java.util.Map<String, Object> report, String error) {

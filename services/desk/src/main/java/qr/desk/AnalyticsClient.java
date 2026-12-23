@@ -98,6 +98,17 @@ public class AnalyticsClient {
     }
   }
 
+  public Map<String, Object> menuSample(String slug) {
+    try {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> body =
+          http.get().uri("/api/analytics/menu-sample?company={c}", slug).retrieve().body(Map.class);
+      return body == null ? Map.of() : body;
+    } catch (RuntimeException error) {
+      throw new BusinessService.ManageException("The menu sample could not be loaded.");
+    }
+  }
+
   public Map<String, Object> weekly(String slug) {
     try {
       @SuppressWarnings("unchecked")

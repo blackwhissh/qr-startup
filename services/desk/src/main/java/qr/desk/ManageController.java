@@ -1982,6 +1982,24 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/suggestions")
+  public ResponseEntity<String> suggestions(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      Company company = viewable(request, slug);
+      MenuConsultant.Draft draft =
+          MenuConsultant.draft(analytics.menuSample(company.slug()), profiles.publishedProfile(company.slug()));
+      return page(ManagePages.suggestions(company, draft, ""));
+    } catch (BusinessService.ManageException error) {
+      try {
+        Company company = viewable(request, slug);
+        return page(ManagePages.suggestions(company, new MenuConsultant.Draft(true, error.getMessage(), java.util.List.of()), ""));
+      } catch (RuntimeException ignored) {
+        return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+      }
+    }
+  }
+
   @GetMapping("/manage/weekly")
   public ResponseEntity<String> weeklyReport(
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
