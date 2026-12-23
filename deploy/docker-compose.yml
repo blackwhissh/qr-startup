@@ -53,6 +53,7 @@ services:
       SPRING_DATASOURCE_USERNAME: qr_analytics
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?missing}
+      CONTENT_BASE_URL: http://content:8081
       ANALYTICS_GOOGLE_ACCESS_TOKEN: ${ANALYTICS_GOOGLE_ACCESS_TOKEN:-}
     depends_on:
       postgres:

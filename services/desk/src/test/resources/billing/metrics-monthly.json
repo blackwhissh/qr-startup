@@ -1,0 +1,1 @@
+{"id":"evt_metrics_monthly","type":"checkout.completed","occurredAt":2000,"slug":"alpha-bistro","plan":"starter","interval":"monthly","currency":"EUR","subtotal":1900,"tax":361,"total":2261,"taxName":"VAT"}

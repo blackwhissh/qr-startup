@@ -1,0 +1,76 @@
+{
+  "signup.title": { "de": "Konto erstellen", "en": "Create an account", "ka": "ანგარიშის შექმნა" },
+  "signup.lede": {
+    "de": "Bestätigen Sie die E-Mail, bevor die Betriebsschritte beginnen. Die gespeicherten Schritte bleiben privat.",
+    "en": "Verify the email before the business steps. The saved steps stay private to this account.",
+    "ka": "დაადასტურეთ ელფოსტა ბიზნესის ნაბიჯებამდე. შენახული ნაბიჯები რჩება მხოლოდ ამ ანგარიშისთვის."
+  },
+  "signup.email": { "de": "E-Mail", "en": "Email", "ka": "ელფოსტა" },
+  "signup.password": { "de": "Passwort", "en": "Password", "ka": "პაროლი" },
+  "signup.submit": { "de": "Bestätigung senden", "en": "Send verification", "ka": "დადასტურების გაგზავნა" },
+  "signup.signin": { "de": "Anmelden", "en": "Sign in", "ka": "შესვლა" },
+  "signup.sent": {
+    "de": "Wenn diese Adresse verwendet werden kann, ist ein Bestätigungslink unterwegs.",
+    "en": "If that address can be used, a verification link is on its way.",
+    "ka": "თუ ეს მისამართი შეიძლება გამოყენებულ იქნას, დადასტურების ბმული იგზავნება."
+  },
+  "signup.invalid": {
+    "de": "Geben Sie eine E-Mail und ein Passwort mit mindestens 10 Zeichen ein.",
+    "en": "Use an email and a password of at least 10 characters.",
+    "ka": "შეიყვანეთ ელფოსტა და პაროლი მინიმუმ 10 სიმბოლოთი."
+  },
+  "form.expired": { "de": "Das Formular ist abgelaufen. Versuchen Sie es erneut.", "en": "The form expired. Try again.", "ka": "ფორმის ვადა ამოიწურა. სცადეთ თავიდან." },
+  "onboarding.kicker": { "de": "Private Einrichtung", "en": "Private setup", "ka": "პირადი მოწყობა" },
+  "onboarding.title": { "de": "Einrichtung", "en": "Onboarding", "ka": "დაწყება" },
+  "onboarding.lede": {
+    "de": "Schritt: %s. Nur dieses angemeldete Konto kann diese Schritte fortsetzen.",
+    "en": "Step: %s. Only this signed-in account can resume these steps.",
+    "ka": "ნაბიჯი: %s. მხოლოდ ეს შესული ანგარიში შეძლებს ამ ნაბიჯების გაგრძელებას."
+  },
+  "onboarding.type": { "de": "Betriebsart", "en": "Business type", "ka": "ბიზნესის ტიპი" },
+  "onboarding.name": { "de": "Name des Betriebs", "en": "Business name", "ka": "ბიზნესის სახელი" },
+  "onboarding.city": { "de": "Stadt", "en": "City", "ka": "ქალაქი" },
+  "onboarding.street": { "de": "Straße", "en": "Street", "ka": "ქუჩა" },
+  "onboarding.phone": { "de": "Telefon", "en": "Phone", "ka": "ტელეფონი" },
+  "onboarding.description": { "de": "Was Gäste wissen sollten", "en": "What guests should know", "ka": "რა უნდა იცოდნენ სტუმრებმა" },
+  "onboarding.menu": { "de": "Menünotiz", "en": "Menu note", "ka": "მენიუს ჩანაწერი" },
+  "onboarding.hours": { "de": "Öffnungszeiten", "en": "Hours note", "ka": "სამუშაო საათები" },
+  "onboarding.trial": {
+    "de": "Starten Sie die Testphase für diesen Betrieb. Ein zweites Absenden behält dieselbe Organisation.",
+    "en": "Start the trial for this business. A second submit keeps the same organization.",
+    "ka": "დაიწყეთ საცდელი პერიოდი ამ ბიზნესისთვის. მეორე გაგზავნა იგივე ორგანიზაციას ტოვებს."
+  },
+  "onboarding.done": { "de": "Die Einrichtung ist abgeschlossen für %s.", "en": "Onboarding is finished for %s.", "ka": "დაწყება დასრულდა: %s." },
+  "onboarding.save": { "de": "Speichern und weiter", "en": "Save and continue", "ka": "შენახვა და გაგრძელება" },
+  "onboarding.desk": { "de": "Schreibtisch öffnen", "en": "Open the desk", "ka": "სამუშაო დაფის გახსნა" },
+  "onboarding.signout": { "de": "Abmelden", "en": "Sign out", "ka": "გასვლა" },
+  "kind.cafe": { "de": "Café", "en": "Cafe", "ka": "კაფე" },
+  "kind.restaurant": { "de": "Restaurant", "en": "Restaurant", "ka": "რესტორანი" },
+  "kind.bar": { "de": "Bar", "en": "Bar", "ka": "ბარი" },
+  "kind.barbershop": { "de": "Barbershop", "en": "Barbershop", "ka": "საპარიკმახერო" },
+  "kind.other": { "de": "Sonstiges", "en": "Other", "ka": "სხვა" },
+  "mail.verify.subject": { "de": "Bestätigen Sie Ihre Karte-E-Mail", "en": "Verify your Karte email", "ka": "დაადასტურეთ თქვენი Karte ელფოსტა" },
+  "mail.verify.body": { "de": "Bestätigen Sie Ihre E-Mail: ", "en": "Verify your email: ", "ka": "დაადასტურეთ ელფოსტა: " },
+  "mail.reset.subject": { "de": "Setzen Sie Ihr Karte-Passwort zurück", "en": "Reset your Karte password", "ka": "აღადგინეთ თქვენი Karte პაროლი" },
+  "mail.reset.body": { "de": "Passwort zurücksetzen: ", "en": "Reset your password: ", "ka": "პაროლის აღდგენა: " },
+  "billing.title": { "de": "Abrechnung", "en": "Billing", "ka": "ბილინგი" },
+  "billing.empty": { "de": "Keine Rechnungen.", "en": "No invoices.", "ka": "ინვოისები არ არის." },
+  "billing.invoice": { "de": "Rechnung", "en": "Invoice", "ka": "ინვოისი" },
+  "billing.subtotal": { "de": "Zwischensumme", "en": "Subtotal", "ka": "შუალედური ჯამი" },
+  "billing.tax": { "de": "Steuer", "en": "Tax", "ka": "გადასახადი" },
+  "billing.total": { "de": "Summe", "en": "Total", "ka": "ჯამი" },
+  "billing.status": { "de": "Status", "en": "Status", "ka": "სტატუსი" },
+  "billing.paid": { "de": "Bezahlt", "en": "Paid", "ka": "გადახდილი" },
+  "billing.failed": { "de": "Fehlgeschlagen", "en": "Failed", "ka": "წარუმატებელი" },
+  "report.title": { "de": "Platzierungsaktivität", "en": "Placement activity", "ka": "განთავსების აქტივობა" },
+  "report.kicker": { "de": "Nur dieser Standort", "en": "This location only", "ka": "მხოლოდ ეს ლოკაცია" },
+  "report.lede": {
+    "de": "Öffnungen sind Seitenaufrufe. Aktionen sind Klicks. Eine Aktion ist kein Kauf und keine veröffentlichte Bewertung.",
+    "en": "Opens are page scans. Actions are clicks. An action is not a purchase or a posted review.",
+    "ka": "გახსნები არის გვერდის სკანირება. მოქმედებები არის დაწკაპუნებები. მოქმედება არ არის შესყიდვა ან გამოქვეყნებული შეფასება."
+  },
+  "report.none": { "de": "Keine Rate", "en": "No rate", "ka": "მაჩვენებელი არ არის" },
+  "report.empty": { "de": "Keine Ereignisse in diesem Filter.", "en": "No events in this filter.", "ka": "ამ ფილტრში მოვლენები არ არის." },
+  "guest.soldOut": { "de": "Ausverkauft", "en": "Sold out", "ka": "ამოწურულია" },
+  "guest.menu": { "de": "Speisekarte", "en": "Menu", "ka": "მენიუ" }
+}

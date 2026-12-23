@@ -7,7 +7,8 @@ public record Account(
     String role,
     Long companyId,
     String companySlug,
-    String companyName) {
+    String companyName,
+    int sessionVersion) {
 
   public boolean operator() {
     return "operator".equals(role);

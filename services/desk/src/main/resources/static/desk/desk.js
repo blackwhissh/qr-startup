@@ -508,9 +508,11 @@ function pageReviews(data) {
   if (!data.connected) {
     return head("Reviews") + empty("Google is not connected", data.message || "Connect a manager of the verified Google location.");
   }
-  const syncLabel = data.lastSyncAt
-    ? `Last sync ${new Date(data.lastSyncAt).toLocaleString()}`
-    : "Not synced yet";
+  const syncLabel = data.freshness === "stale" || data.stale
+    ? `Stale. Last good sync ${data.lastSyncAt ? new Date(data.lastSyncAt).toLocaleString() : "unknown"}`
+    : data.lastSyncAt
+      ? `Last sync ${new Date(data.lastSyncAt).toLocaleString()}`
+      : "Not synced yet";
   const lifetime =
     data.lifetimeAverage != null
       ? `Lifetime on Google: ${data.lifetimeAverage.toFixed(1)} stars from ${num.format(data.lifetimeCount || 0)} reviews.`
@@ -833,8 +835,8 @@ function empty(title, copy) {
 
 function emptyCompany() {
   return empty(
-    "No events yet",
-    "Open a table card or receipt for this company to record the first scan. The pages stay in place so the first event has somewhere to land."
+    "No guest activity yet",
+    "This dashboard shows only recorded scans and clicks. It does not show sample numbers. Open a table card or receipt to record the first scan."
   );
 }
 

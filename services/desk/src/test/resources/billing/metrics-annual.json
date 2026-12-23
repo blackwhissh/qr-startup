@@ -1,0 +1,1 @@
+{"id":"evt_metrics_annual","type":"checkout.completed","occurredAt":3000,"slug":"beta-bakery","plan":"pro","interval":"annual","currency":"GEL","subtotal":12000,"tax":0,"total":12000,"taxName":"VAT"}

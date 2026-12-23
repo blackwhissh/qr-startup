@@ -66,6 +66,17 @@ public class CatalogClient {
     }
   }
 
+  public BrandProfile publishedProfile(String slug) {
+    try {
+      BrandProfile profile =
+          http.get().uri("/internal/profiles/{slug}/published", slug).retrieve().body(BrandProfile.class);
+      if (profile == null) throw new BusinessService.ManageException("The page file could not be read.");
+      return profile;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
   public String saveProfile(String slug, BrandProfile profile) {
     return saveProfile(slug, profile, "system");
   }
@@ -98,6 +109,73 @@ public class CatalogClient {
       throw failure(error);
     }
   }
+
+  public java.util.List<MenuItem> liveMenu(String slug) {
+    try {
+      java.util.List<MenuItem> rows =
+          http.get()
+              .uri("/internal/profiles/{slug}/menu", slug)
+              .retrieve()
+              .body(new ParameterizedTypeReference<>() {});
+      return rows == null ? java.util.List.of() : rows;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public java.util.List<PassportItem> passport(String slug) {
+    try {
+      java.util.List<PassportItem> rows =
+          http.get()
+              .uri("/internal/profiles/{slug}/passport", slug)
+              .retrieve()
+              .body(new ParameterizedTypeReference<>() {});
+      return rows == null ? java.util.List.of() : rows;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public String savePassport(
+      String slug, String itemId, String englishName, boolean approved, String gluten, String editor) {
+    try {
+      Warning warning =
+          http.post()
+              .uri("/internal/profiles/{slug}/passport", slug)
+              .contentType(MediaType.APPLICATION_JSON)
+              .header("X-Editor", editor == null || editor.isBlank() ? "system" : editor)
+              .body(new PassportRequest(itemId, englishName, approved, gluten))
+              .retrieve()
+              .body(Warning.class);
+      return warning == null || warning.warning() == null ? "" : warning.warning();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public record PassportItem(String id, String name, String englishName, boolean approved, String gluten) {}
+
+  public record PassportRequest(String itemId, String englishName, boolean approved, String gluten) {}
+
+  public String setAvailability(String slug, String itemId, boolean available, String editor) {
+    try {
+      Warning warning =
+          http.post()
+              .uri("/internal/profiles/{slug}/availability", slug)
+              .contentType(MediaType.APPLICATION_JSON)
+              .header("X-Editor", editor == null || editor.isBlank() ? "system" : editor)
+              .body(new AvailabilityRequest(itemId, available))
+              .retrieve()
+              .body(Warning.class);
+      return warning == null || warning.warning() == null ? "" : warning.warning();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public record MenuItem(String id, String name, boolean available) {}
+
+  public record AvailabilityRequest(String itemId, boolean available) {}
 
   public String saveDraft(String slug, BrandProfile profile, String editor) {
     try {
@@ -141,6 +219,68 @@ public class CatalogClient {
     }
   }
 
+  public List<Placement> placements(String slug) {
+    try {
+      List<Placement> rows =
+          http.get()
+              .uri("/internal/placements/{slug}", slug)
+              .retrieve()
+              .body(new ParameterizedTypeReference<>() {});
+      return rows == null ? List.of() : rows;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public Placement createPlacement(String slug, String kind, String campaign, String label) {
+    try {
+      Placement created =
+          http.post()
+              .uri("/internal/placements/{slug}", slug)
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(new PlacementCreate(kind, campaign, label))
+              .retrieve()
+              .body(Placement.class);
+      if (created == null || created.id() == null) {
+        throw new BusinessService.ManageException("The code could not be saved.");
+      }
+      return created;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public Placement reassignPlacement(String slug, String id, String kind, String campaign, String label) {
+    try {
+      Placement updated =
+          http.post()
+              .uri("/internal/placements/{slug}/{id}/reassign", slug, id)
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(new PlacementCreate(kind, campaign, label))
+              .retrieve()
+              .body(Placement.class);
+      if (updated == null || updated.id() == null) {
+        throw new BusinessService.ManageException("The code could not be reassigned.");
+      }
+      return updated;
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
+  public void pausePlacement(String slug, String id, boolean paused) {
+    try {
+      http.post()
+          .uri("/internal/placements/{slug}/{id}/pause", slug, id)
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(new PlacementPause(paused))
+          .retrieve()
+          .toBodilessEntity();
+    } catch (RestClientResponseException error) {
+      throw failure(error);
+    }
+  }
+
   public void delete(String slug) {
     try {
       http.delete().uri("/internal/companies/{slug}", slug).retrieve().toBodilessEntity();
@@ -169,6 +309,20 @@ public class CatalogClient {
   public record RevertRequest(long revision, Long expectedRevision) {}
 
   public record DraftStatus(boolean draft) {}
+
+  public record Placement(
+      String id,
+      String companySlug,
+      String locationSlug,
+      String campaign,
+      String label,
+      String destination,
+      boolean paused,
+      int revision) {}
+
+  public record PlacementCreate(String kind, String campaign, String label) {}
+
+  public record PlacementPause(boolean paused) {}
 
   public record PlaceDraft(
       String name,

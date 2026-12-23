@@ -74,19 +74,29 @@ ensure_bridge_forwarding() {
     return 0
   fi
   log "bridge-nf-call-iptables=$v4 ip6=$v6 — attempting to disable for same-bridge traffic"
-  if sysctl -w net.bridge.bridge-nf-call-iptables=0 >/dev/null 2>&1 \
-    && sysctl -w net.bridge.bridge-nf-call-ip6tables=0 >/dev/null 2>&1; then
+  # sysctl can exit 0 after "permission denied … ignoring", so confirm the values.
+  sysctl -w net.bridge.bridge-nf-call-iptables=0 >/dev/null 2>&1 || true
+  sysctl -w net.bridge.bridge-nf-call-ip6tables=0 >/dev/null 2>&1 || true
+  v4="$(sysctl -n net.bridge.bridge-nf-call-iptables 2>/dev/null || echo unknown)"
+  v6="$(sysctl -n net.bridge.bridge-nf-call-ip6tables 2>/dev/null || echo unknown)"
+  if [[ "$v4" == "0" && "$v6" == "0" ]]; then
     log "disabled bridge-nf iptables filtering for this host session"
-  elif command -v sudo >/dev/null 2>&1 \
-    && sudo sysctl -w net.bridge.bridge-nf-call-iptables=0 >/dev/null 2>&1 \
-    && sudo sysctl -w net.bridge.bridge-nf-call-ip6tables=0 >/dev/null 2>&1; then
-    log "disabled bridge-nf iptables filtering via sudo"
-    # Persist for the boot so Docker restarts do not flip filtering back on mid-rehearsal.
-    if [[ -d /etc/sysctl.d ]]; then
-      printf '%s\n' \
-        'net.bridge.bridge-nf-call-iptables = 0' \
-        'net.bridge.bridge-nf-call-ip6tables = 0' \
-        | sudo tee /etc/sysctl.d/99-karte-bridge.conf >/dev/null 2>&1 || true
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo sysctl -w net.bridge.bridge-nf-call-iptables=0 >/dev/null 2>&1 || true
+    sudo sysctl -w net.bridge.bridge-nf-call-ip6tables=0 >/dev/null 2>&1 || true
+    v4="$(sysctl -n net.bridge.bridge-nf-call-iptables 2>/dev/null || echo unknown)"
+    v6="$(sysctl -n net.bridge.bridge-nf-call-ip6tables 2>/dev/null || echo unknown)"
+    if [[ "$v4" == "0" && "$v6" == "0" ]]; then
+      log "disabled bridge-nf iptables filtering via sudo"
+      # Persist for the boot so Docker restarts do not flip filtering back on mid-rehearsal.
+      if [[ -d /etc/sysctl.d ]]; then
+        printf '%s\n' \
+          'net.bridge.bridge-nf-call-iptables = 0' \
+          'net.bridge.bridge-nf-call-ip6tables = 0' \
+          | sudo tee /etc/sysctl.d/99-karte-bridge.conf >/dev/null 2>&1 || true
+      fi
+    else
+      die "inter-container networking blocked (bridge-nf-call-iptables=$v4)"
     fi
   else
     die "inter-container networking blocked (bridge-nf-call-iptables=$v4)"

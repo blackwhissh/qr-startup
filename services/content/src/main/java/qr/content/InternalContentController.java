@@ -50,6 +50,11 @@ public class InternalContentController {
     return profiles.load(slug);
   }
 
+  @GetMapping("/internal/profiles/{slug}/published")
+  public BrandProfile publishedProfile(@PathVariable String slug) {
+    return profiles.loadPublished(slug);
+  }
+
   @PutMapping("/internal/profiles/{slug}")
   public Warning save(
       @PathVariable String slug,
@@ -65,6 +70,45 @@ public class InternalContentController {
       @RequestHeader(value = "X-Editor", required = false) String editor) {
     return new Warning(profiles.saveDraft(slug, profile, editor));
   }
+
+  @GetMapping("/internal/profiles/{slug}/menu")
+  public java.util.List<ProfileStore.MenuItem> liveMenu(@PathVariable String slug) {
+    return profiles.liveMenu(slug);
+  }
+
+  @PostMapping("/internal/profiles/{slug}/availability")
+  public Warning availability(
+      @PathVariable String slug,
+      @RequestBody AvailabilityRequest body,
+      @RequestHeader(value = "X-Editor", required = false) String editor) {
+    String itemId = body == null ? "" : body.itemId();
+    boolean available = body != null && Boolean.TRUE.equals(body.available());
+    return new Warning(profiles.setAvailability(slug, itemId, available, editor));
+  }
+
+  public record AvailabilityRequest(String itemId, Boolean available) {}
+
+  @GetMapping("/internal/profiles/{slug}/passport")
+  public java.util.List<ProfileStore.PassportItem> passport(@PathVariable String slug) {
+    return profiles.passport(slug);
+  }
+
+  @PostMapping("/internal/profiles/{slug}/passport")
+  public Warning savePassport(
+      @PathVariable String slug,
+      @RequestBody PassportRequest body,
+      @RequestHeader(value = "X-Editor", required = false) String editor) {
+    return new Warning(
+        profiles.savePassport(
+            slug,
+            body == null ? "" : body.itemId(),
+            body == null ? "" : body.englishName(),
+            body != null && Boolean.TRUE.equals(body.approved()),
+            body == null ? "unknown" : body.gluten(),
+            editor));
+  }
+
+  public record PassportRequest(String itemId, String englishName, Boolean approved, String gluten) {}
 
   @GetMapping("/internal/profiles/{slug}/draft")
   public DraftStatus draft(@PathVariable String slug) {

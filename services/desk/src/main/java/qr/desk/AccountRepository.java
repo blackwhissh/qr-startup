@@ -18,17 +18,21 @@ public class AccountRepository {
   }
 
   public Optional<Account> findByEmail(String email) {
-    return one("select id, email, password_hash, role, company_slug, company_name from accounts where email = ?", email);
+    return one(
+        "select id, email, password_hash, role, company_slug, company_name, session_version from accounts where email = ?",
+        email);
   }
 
   public Optional<Account> findById(long id) {
-    return one("select id, email, password_hash, role, company_slug, company_name from accounts where id = ?", id);
+    return one(
+        "select id, email, password_hash, role, company_slug, company_name, session_version from accounts where id = ?",
+        id);
   }
 
   public Optional<Account> findOwner(String slug) {
     return one(
         """
-        select id, email, password_hash, role, company_slug, company_name
+        select id, email, password_hash, role, company_slug, company_name, session_version
         from accounts
         where company_slug = ? and role = 'owner'
         """,
@@ -42,15 +46,15 @@ public class AccountRepository {
         throw new IllegalStateException("Operator email is already used by a business owner");
       }
       jdbc.update(
-          "update accounts set password_hash = ?, role = 'operator', company_slug = null, company_name = null where id = ?",
+          "update accounts set password_hash = ?, role = 'operator', company_slug = null, company_name = null, email_verified = true where id = ?",
           passwordHash,
           existing.get().id());
       return;
     }
     jdbc.update(
         """
-        insert into accounts (email, password_hash, role, company_slug, company_name, created_at)
-        values (?, ?, 'operator', null, null, ?)
+        insert into accounts (email, password_hash, role, company_slug, company_name, created_at, session_version, email_verified)
+        values (?, ?, 'operator', null, null, ?, 0, true)
         """,
         email,
         passwordHash,
@@ -60,8 +64,8 @@ public class AccountRepository {
   public void insertOwner(String email, String passwordHash, String slug, String name) {
     jdbc.update(
         """
-        insert into accounts (email, password_hash, role, company_slug, company_name, created_at)
-        values (?, ?, 'owner', ?, ?, ?)
+        insert into accounts (email, password_hash, role, company_slug, company_name, created_at, session_version, email_verified)
+        values (?, ?, 'owner', ?, ?, ?, 0, true)
         """,
         email,
         passwordHash,
@@ -73,6 +77,62 @@ public class AccountRepository {
 
   public void updatePassword(long id, String passwordHash) {
     jdbc.update("update accounts set password_hash = ? where id = ?", passwordHash, id);
+  }
+
+  public void bumpSession(long id) {
+    jdbc.update("update accounts set session_version = session_version + 1 where id = ?", id);
+  }
+
+  public boolean closed(long id) {
+    Boolean value = jdbc.query("select closed from accounts where id = ?", rs -> rs.next() && rs.getBoolean(1), id);
+    return Boolean.TRUE.equals(value);
+  }
+
+  public void markClosed(long id) {
+    jdbc.update("update accounts set closed = true where id = ?", id);
+  }
+
+  public boolean verified(long id) {
+    Boolean value =
+        jdbc.query("select email_verified from accounts where id = ?", rs -> rs.next() && rs.getBoolean(1), id);
+    return Boolean.TRUE.equals(value);
+  }
+
+  public void markVerified(long id) {
+    jdbc.update("update accounts set email_verified = true where id = ?", id);
+  }
+
+  public void insertSignup(String email, String passwordHash) {
+    jdbc.update(
+        """
+        insert into accounts (email, password_hash, role, company_slug, company_name, created_at, session_version, email_verified)
+        values (?, ?, 'owner', null, null, ?, 0, false)
+        """,
+        email,
+        passwordHash,
+        System.currentTimeMillis());
+  }
+
+  public void attachCompany(long accountId, String slug, String name) {
+    jdbc.update(
+        "update accounts set company_slug = ?, company_name = ?, role = 'owner' where id = ?",
+        slug,
+        name,
+        accountId);
+    memberships.attachOwner(accountId, slug, name);
+  }
+
+  public void insertMember(String email, String passwordHash, String slug, String name) {
+    jdbc.update(
+        """
+        insert into accounts (email, password_hash, role, company_slug, company_name, created_at, session_version, email_verified)
+        values (?, ?, 'member', ?, ?, ?, 0, true)
+        """,
+        email,
+        passwordHash,
+        slug,
+        name,
+        System.currentTimeMillis());
   }
 
   private Optional<Account> one(String sql, Object id) {
@@ -88,6 +148,7 @@ public class AccountRepository {
         rs.getString("role"),
         null,
         rs.getString("company_slug"),
-        rs.getString("company_name"));
+        rs.getString("company_name"),
+        rs.getInt("session_version"));
   }
 }

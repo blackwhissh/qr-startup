@@ -53,6 +53,62 @@ public class AnalyticsClient {
     }
   }
 
+  public Map<String, Object> results(String slug, int days) {
+    try {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> body =
+          http.get()
+              .uri(
+                  builder ->
+                      builder.path("/api/analytics/results").queryParam("company", slug).queryParam("days", days).build())
+              .retrieve()
+              .body(Map.class);
+      return body == null ? Map.of() : body;
+    } catch (RuntimeException error) {
+      return Map.of();
+    }
+  }
+
+  public Map<String, Object> placementCompare(
+      String slug, int days, String from, String to, String campaign, String placement) {
+    try {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> body =
+          http.get()
+              .uri(
+                  builder -> {
+                    var uri =
+                        builder
+                            .path("/api/analytics/placements")
+                            .queryParam("company", slug)
+                            .queryParam("days", days);
+                    if (from != null && !from.isBlank()) uri.queryParam("from", from);
+                    if (to != null && !to.isBlank()) uri.queryParam("to", to);
+                    if (campaign != null && !campaign.isBlank()) uri.queryParam("campaign", campaign);
+                    if (placement != null && !placement.isBlank()) uri.queryParam("placement", placement);
+                    return uri.build();
+                  })
+              .retrieve()
+              .body(Map.class);
+      return body == null ? Map.of() : body;
+    } catch (RestClientResponseException error) {
+      throw new BusinessService.ManageException("The activity report could not be loaded.");
+    } catch (RuntimeException error) {
+      throw new BusinessService.ManageException("The activity report could not be loaded.");
+    }
+  }
+
+  public Map<String, Object> weekly(String slug) {
+    try {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> body =
+          http.get().uri("/api/analytics/weekly?company={c}", slug).retrieve().body(Map.class);
+      return body == null ? Map.of() : body;
+    } catch (RuntimeException error) {
+      throw new BusinessService.ManageException("The weekly report could not be loaded.");
+    }
+  }
+
   public Map<String, Object> privacyExport(String slug) {
     @SuppressWarnings("unchecked")
     Map<String, Object> body =
@@ -64,6 +120,70 @@ public class AnalyticsClient {
     @SuppressWarnings("unchecked")
     Map<String, Object> body =
         http.post().uri("/internal/privacy/purge?company={c}", slug).retrieve().body(Map.class);
+    return body == null ? Map.of() : body;
+  }
+
+  public List<Map<String, Object>> assistRequests(String slug) {
+    try {
+      List<Map<String, Object>> rows =
+          http.get()
+              .uri("/internal/assist/{slug}", slug)
+              .retrieve()
+              .body(new ParameterizedTypeReference<>() {});
+      return rows == null ? List.of() : rows;
+    } catch (RestClientResponseException error) {
+      throw new BusinessService.ManageException("Requests could not be loaded.");
+    } catch (RuntimeException error) {
+      throw new BusinessService.ManageException("Requests could not be loaded.");
+    }
+  }
+
+  public Map<String, Object> reviews(String slug) {
+    try {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> body =
+          http.get()
+              .uri(builder -> builder.path("/api/reviews").queryParam("company", slug).queryParam("days", 28).build())
+              .retrieve()
+              .body(Map.class);
+      return body == null ? Map.of() : body;
+    } catch (RuntimeException error) {
+      return Map.of();
+    }
+  }
+
+  public Map<String, Object> googleStatus(String slug) {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> body =
+        http.get().uri("/internal/google/status?company={c}", slug).retrieve().body(Map.class);
+    return body == null ? Map.of() : body;
+  }
+
+  public Map<String, Object> googleConnect(
+      String slug, String accountId, String locationId, String refreshToken, String accessToken, long expiresAt) {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> body =
+        http.post()
+            .uri(
+                builder ->
+                    builder
+                        .path("/internal/google/connect")
+                        .queryParam("company", slug)
+                        .queryParam("accountId", accountId)
+                        .queryParam("locationId", locationId)
+                        .queryParam("refreshToken", refreshToken)
+                        .queryParam("accessToken", accessToken)
+                        .queryParam("expiresAt", expiresAt)
+                        .build())
+            .retrieve()
+            .body(Map.class);
+    return body == null ? Map.of() : body;
+  }
+
+  public Map<String, Object> googleRevoke(String slug) {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> body =
+        http.post().uri("/internal/google/revoke?company={c}", slug).retrieve().body(Map.class);
     return body == null ? Map.of() : body;
   }
 

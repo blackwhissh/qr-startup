@@ -31,7 +31,9 @@ class ManageAuthGateTest {
   void demoObservationRequiresAnOperator() throws Exception {
     accounts.insertOwner("owner@example.test", "unused", "test-cafe", "Test café");
     MockHttpSession session = new MockHttpSession();
-    session.setAttribute(ManageAuth.ACCOUNT, accounts.findOwner("test-cafe").orElseThrow().id());
+    Account owner = accounts.findOwner("test-cafe").orElseThrow();
+    session.setAttribute(ManageAuth.ACCOUNT, owner.id());
+    session.setAttribute(ManageAuth.SESSION_VERSION, owner.sessionVersion());
     for (String path : new String[]{"/manage/demo-activity", "/manage/demo-activity/data"}) {
       mockMvc.perform(get(path)).andExpect(status().is3xxRedirection());
       mockMvc.perform(get(path).session(session)).andExpect(status().isForbidden());

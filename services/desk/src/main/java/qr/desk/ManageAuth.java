@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 @Order(1)
 public class ManageAuth implements ApplicationRunner {
   static final String ACCOUNT = "accountId";
+  static final String SESSION_VERSION = "sessionVersion";
   static final String CSRF = "csrf";
 
   private static final char[] PASSWORD_ALPHABET =
@@ -57,7 +58,11 @@ public class ManageAuth implements ApplicationRunner {
     if (session == null) return null;
     Object id = session.getAttribute(ACCOUNT);
     if (!(id instanceof Long accountId)) return null;
-    return accounts.findById(accountId).orElse(null);
+    Account account = accounts.findById(accountId).orElse(null);
+    if (account == null || accounts.closed(account.id())) return null;
+    Object version = session.getAttribute(SESSION_VERSION);
+    if (!(version instanceof Integer stored) || stored != account.sessionVersion()) return null;
+    return account;
   }
 
   public String csrf(HttpServletRequest request) {
@@ -132,7 +137,7 @@ public class ManageAuth implements ApplicationRunner {
     Account account = accounts.findByEmail(normalized).orElse(null);
     String hash = account == null ? dummyHash : account.passwordHash();
     boolean match = encoder.matches(password == null ? "" : password, hash);
-    if (account == null || !match) {
+    if (account == null || !match || !accounts.verified(account.id()) || accounts.closed(account.id())) {
       recordFailure(client);
       return "Email or password is wrong.";
     }
@@ -140,6 +145,7 @@ public class ManageAuth implements ApplicationRunner {
     if (previous != null) previous.invalidate();
     HttpSession session = request.getSession(true);
     session.setAttribute(ACCOUNT, account.id());
+    session.setAttribute(SESSION_VERSION, account.sessionVersion());
     session.setAttribute(CSRF, token());
     failures.remove(client);
     return "";

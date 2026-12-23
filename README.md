@@ -70,7 +70,7 @@ Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered
 | Analytics DB | H2 file `./data/analytics` | Postgres DB `analytics` |
 | Desk DB | H2 file `./data/desk` | Postgres DB `desk` |
 
-Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **5**, desk **2**, analytics **1**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
+Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **7**, desk **23**, analytics **6**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
 
 **Tables (summary):**
 
@@ -93,7 +93,7 @@ Set `hero.src` and `highlights[].src` to photos under `img/` or HTTPS URLs. Prov
 | CSRF + origin | manage HTML forms / desk mutations | Session CSRF token; login rotates the session id; `Origin`/`Referer` must match the desk host on POST/PUT/PATCH/DELETE |
 | Login lockout | desk | 8 failures / 15 minutes per client |
 | Roles | `accounts.role` | Operator: all businesses, create, password reset, review sync. Owner: own company only |
-| `X-Internal-Token` | content `/internal/**`; analytics everything except `POST /api/events` and `/actuator/**` | Shared `INTERNAL_TOKEN` |
+| `X-Internal-Token` | content `/internal/**`; analytics everything except `POST /api/events`, `POST /api/assist`, and `/actuator/**` | Shared `INTERNAL_TOKEN` |
 | Public | guest pages, places, `/business`, `POST /api/events` | Events rate-limited per visitor |
 
 ### APIs (via gateway on `:8080`)
@@ -101,6 +101,7 @@ Set `hero.src` and `highlights[].src` to photos under `img/` or HTTPS URLs. Prov
 **Public**
 
 - `POST /api/events` → analytics (guest scan/click ingest)
+- `POST /api/assist` → analytics (table bill, help, and private issue)
 - `GET /`, `/places/...`, `/business/...`, static under `page/` → content
 
 **Signed-in browser (desk session)**
@@ -167,6 +168,7 @@ Set values in your shell or a local env file that is **not** committed. Names on
 | `ANALYTICS_EVENT_RETENTION_DAYS` | analytics | Guest event retention (default **90**, QR-26 draft) |
 | `ANALYTICS_DEMO_RETENTION_DAYS` | analytics | Demo observation retention (default **30**, QR-26 draft) |
 | `KARTE_PUBLIC_CONTACT` | content | Public operator contact on `/contact` (falls back to `hello@karte.local`) |
+| `KARTE_PUBLIC_ORIGIN` | desk | Optional public origin printed on placement cards. Empty uses the desk request host |
 | `SPRING_DATASOURCE_URL` | each service | JDBC URL (H2 default if unset) |
 | `SPRING_DATASOURCE_USERNAME` | each service | DB user |
 | `SPRING_DATASOURCE_PASSWORD` | each service | DB password |
@@ -184,6 +186,80 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 | **Operator** | Seeded on desk startup from `MANAGE_EMAIL` + `MANAGE_PASSWORD` (required). Can manage all businesses, including Linden (`cafe`). Only the operator may open demo activity logs or trigger review sync. |
 | **Linden owner** | **Not seeded.** Linden is the demo brand in content/analytics only. There is no `cafe` owner row in desk unless you create one outside this repo’s seed path. |
 | **Owner (any new business)** | Operator creates a business under `/manage` → one-time owner email/password is shown on the created page. Do **not** create slug `cafe` (reserved for Linden). |
+
+**Email recovery (QR-34):** `/manage/recover` always answers the same way. Reset and verify links are single-use, and a successful reset ends existing sessions. Mail stays in the test adapter. See [`docs/pilot-qr-34.md`](docs/pilot-qr-34.md).
+
+**Placement codes (QR-35):** `/manage/placements` creates one opaque `/q/{id}` per table or bill. A paused code shows a paused page. Older `/?brand=…&entry=menu|review` links still open the guest card. See [`docs/pilot-qr-35.md`](docs/pilot-qr-35.md).
+
+**Historical attribution (QR-36):** a scan stores the placement label, campaign, destination, and revision from that moment. Reassigning the code later leaves earlier events unchanged. A repeated request id counts once. A missing or foreign placement id is stored as unknown. See [`docs/pilot-qr-36.md`](docs/pilot-qr-36.md).
+
+**Printable placement cards (QR-37):** `/manage/placements/print` renders this location's table and bill cards. SVG and PNG downloads decode to `/q/{id}`, and the link is also printed as text. See [`docs/pilot-qr-37.md`](docs/pilot-qr-37.md).
+
+**Placement activity (QR-38):** `/manage/placements/report` compares opens, actions, and the action rate by location, campaign, placement, and period. Zero opens shows no rate. A click is not a purchase or a posted review. See [`docs/pilot-qr-38.md`](docs/pilot-qr-38.md).
+
+**Sold out (QR-39):** `/manage/availability` lets staff mark one item sold out. The guest card and the public page update on publish, and another location stays unchanged. See [`docs/pilot-qr-39.md`](docs/pilot-qr-39.md).
+
+**Market settings (QR-40):** A public page uses the location market for language, currency, address format, and timezone. German pages stay in euro. Georgian fixtures use lari. An unknown market does not assume euro or Berlin time. See [`docs/pilot-qr-40.md`](docs/pilot-qr-40.md).
+
+**Service menus (QR-41):** Breakfast, lunch, dinner, a dated special, and a seasonal group are chosen by local time. The guest card and the public page use the same overlap rules. See [`docs/pilot-qr-41.md`](docs/pilot-qr-41.md).
+
+**Safe photos (QR-42):** Content accepts a JPEG or PNG up to 2 MB, checks the real file type, and stores a rewritten JPEG under the owning business. Oversized, active, mislabeled, and foreign files are rejected. See [`docs/pilot-qr-42.md`](docs/pilot-qr-42.md).
+
+**Dish passport (QR-43):** An unapproved English name stays private. Allergen lines distinguish contains, confirmed absence, and not confirmed. The guest card and the public page show the approved details. See [`docs/pilot-qr-43.md`](docs/pilot-qr-43.md).
+
+**Table requests (QR-44):** A staffed table code can ask for the bill, help, or a private issue. Repeated taps keep one request. Closed service offers a fallback. Every rating keeps the same Google review link. See [`docs/pilot-qr-44.md`](docs/pilot-qr-44.md).
+
+**Staff inbox (QR-45):** `/manage/assist` shows only this location’s requests. Staff can claim, acknowledge, and retry a notice. See [`docs/pilot-qr-45.md`](docs/pilot-qr-45.md).
+
+**Request receipts (QR-46):** A request has a three-minute deadline. Overdue work escalates once. Resolve stops notice retries. The receipt link shows status only for that token. See [`docs/pilot-qr-46.md`](docs/pilot-qr-46.md).
+
+**Shift notes (QR-48):** `/manage/handover` lets staff save a short location note with a category and who is responsible. An open request can be linked. Notes stay inside that location and each save is audited. See [`docs/pilot-qr-48.md`](docs/pilot-qr-48.md).
+
+**Carry-forward notes (QR-49):** An unresolved handover note stays open for the next shift. One tap acknowledges it, and a second tap leaves that acknowledgement. Resolving the note stops the carryover. See [`docs/pilot-qr-49.md`](docs/pilot-qr-49.md).
+
+**Daily operations (QR-50):** `/manage/radar` ranks overdue requests, open requests, open handover notes, and sold-out items for one location. Each alert links to its source. An empty location shows no alerts. See [`docs/pilot-qr-50.md`](docs/pilot-qr-50.md).
+
+**Plan limits (QR-53):** The desk enforces trial expiry, plan downgrades, and location limits on the server. Limits live in desk configuration. Prices are not shown in the desk. See [`docs/pilot-qr-53.md`](docs/pilot-qr-53.md).
+
+**Subscription events (QR-54):** `/api/billing/webhook` accepts signed sandbox events for checkout, renewal, plan change, failed renewal, and cancellation. Forged, duplicate, and older events do not grant access. Cancellation and a failed renewal keep access only through the configured grace period. See [`docs/pilot-qr-54.md`](docs/pilot-qr-54.md).
+
+**Billing history (QR-55):** `/manage/billing` shows this organization's invoices, tax, and payment status. Failed payments stay marked Failed. Staff and another organization cannot open the page. See [`docs/pilot-qr-55.md`](docs/pilot-qr-55.md).
+
+**Commercial metrics (QR-56):** `/manage/metrics` shows paying accounts, renewals, revenue, MRR, and ARR by currency. Demo businesses are excluded. A missing acquisition cost stays unknown. See [`docs/pilot-qr-56.md`](docs/pilot-qr-56.md).
+
+**Onboarding progress (QR-57):** `/manage/signup` creates a verified account. Business type, profile, menu, hours, and trial steps resume only for that account. A repeated trial submit keeps one organization. See [`docs/pilot-qr-57.md`](docs/pilot-qr-57.md).
+
+**First publication (QR-58):** A signed-in owner can preview the saved page, add an https booking link, download QR cards, publish, and open a dashboard that stays empty until a real scan. A failed publish can be retried. See [`docs/pilot-qr-58.md`](docs/pilot-qr-58.md).
+
+**Account close (QR-59):** `/manage/account` exports only the signed-in location. Ownership can move to another verified member. The last owner cannot close the account, and a legal hold blocks deletion. A repeated close keeps one closure. See [`docs/pilot-qr-59.md`](docs/pilot-qr-59.md).
+
+**Locale journey (QR-60):** Signup and onboarding follow `?lang=de`, `?lang=en`, or `?lang=ka`. Invoice amounts follow the company locale. Owner menu names stay unchanged. See [`docs/pilot-qr-60.md`](docs/pilot-qr-60.md).
+
+**Location compare (QR-61):** `/manage/locations` compares only the locations this sign-in can open. A one-site manager cannot fetch another site. Paid totals stay separate by currency. See [`docs/pilot-qr-61.md`](docs/pilot-qr-61.md).
+
+**Google connection (QR-63):** `/manage/google` stores an encrypted refresh token per location. An expired mock access token refreshes once. Revoking the connection stops sync. See [`docs/pilot-qr-63.md`](docs/pilot-qr-63.md).
+
+**Review sync (QR-64):** Repeated review pages keep one row per provider id. A failed sync keeps the last good reviews and marks the list stale. Fixtures do not fill a gap. See [`docs/pilot-qr-64.md`](docs/pilot-qr-64.md).
+
+**Reputation radar (QR-65):** `/manage/reputation` shows one alert per new review, a limited-sample label when fewer than five reviews are present, and a private reply draft. See [`docs/pilot-qr-65.md`](docs/pilot-qr-65.md).
+
+**Weekly menu report (QR-66):** `/manage/weekly` shows item opens, qualified actions, and placement health for the last seven days, with PDF and spreadsheet export. A quiet code is marked inspect. See [`docs/pilot-qr-66.md`](docs/pilot-qr-66.md).
+
+**Staff knowledge cards (QR-68):** `/manage/knowledge` keeps owner-approved answers with a source and expiry. Drafts and expired answers stay hidden from staff. See [`docs/pilot-qr-68.md`](docs/pilot-qr-68.md).
+
+**Shift checklists (QR-69):** `/manage/checklist` opens one opening or closing list for the local shift. A retry keeps the same tasks. An unfinished task carries to the next shift once. See [`docs/pilot-qr-69.md`](docs/pilot-qr-69.md).
+
+**Equipment guardian (QR-70):** A public scan of `/equipment/{token}` shows no records. A signed-in staff report creates one incident with a due date for that location. See [`docs/pilot-qr-70.md`](docs/pilot-qr-70.md).
+
+**Continuity procedures (QR-71):** `/manage/continuity` shows the approved procedure for the signed-in role, a fallback contact, and an acknowledgement. A simulated outage still shows that approved version. See [`docs/pilot-qr-71.md`](docs/pilot-qr-71.md).
+
+**Waiting queue (QR-72):** `/queue/{slug}` issues an anonymous token. A guest sees only their position and estimated window. Cancelling advances the queue. Serving a token expires it. See [`docs/pilot-qr-72.md`](docs/pilot-qr-72.md).
+
+**Supplier prices (QR-73):** `/manage/suppliers` imports a reviewed invoice sample. Equivalent units compare on the same base. Ambiguous lines stay out until confirmed. A duplicate import has no effect. See [`docs/pilot-qr-73.md`](docs/pilot-qr-73.md).
+
+**Recipe margins (QR-74):** `/manage/margins` links approved ingredient quantities to confirmed supplier costs and the published menu price. A missing cost hides the margin. Each estimate is labeled and dated. See [`docs/pilot-qr-74.md`](docs/pilot-qr-74.md).
+
+**Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
 
@@ -252,11 +328,11 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 5** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts); **desk is at version 3** (`create_requests`, location memberships); analytics remains at **1**.
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 23** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval, onboarding progress, account closure, reputation alerts and private review drafts, staff knowledge cards, shift checklists, equipment labels and incidents, continuity procedures, waiting queue, supplier invoice lines, recipe lines); analytics is at **6** (placement snapshot, request id, table requests, encrypted Google connections, and review sync freshness).
 
 | Starting state | Behaviour |
 | --- | --- |
-| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **5** includes `brand_documents`, `request_key`, the menu ledger, and drafts; desk **2** includes `create_requests`; analytics also creates `events`). |
+| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **7** includes placements and their revision; desk **23** includes memberships, invitations, recovery, and later desk tables; analytics **6** stores placement snapshots, request ids, and review sync state). |
 | Legacy (tables present, no `schema_meta` row) | Migrator adopts the current version (content creates `brand_documents`, `request_key`, the revision ledger, then drafts on the way to **5**; desk adds `create_requests` on the way to **2**). Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
 | Content already at **1** | Upgrade to **2** adds `brand_documents`; upgrade to **3** adds nullable unique `request_key`; upgrade to **4** adds `brand_revisions` and `brand_price_ledger`. |
 | Content already at **2** | Upgrade to **3** adds `request_key`; upgrade to **4** adds the menu ledger. |

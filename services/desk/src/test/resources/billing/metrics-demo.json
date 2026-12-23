@@ -1,0 +1,1 @@
+{"id":"evt_metrics_demo","type":"checkout.completed","occurredAt":5000,"slug":"cafe","plan":"starter","interval":"monthly","currency":"EUR","subtotal":9900,"tax":0,"total":9900,"taxName":"VAT"}

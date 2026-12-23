@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 1;
+  public static final int CURRENT_VERSION = 6;
 
   private static final Logger log = LoggerFactory.getLogger(SchemaMigrator.class);
 
@@ -63,6 +63,11 @@ public class SchemaMigrator implements ApplicationRunner {
     }
     if (version != null && version == CURRENT_VERSION) {
       ensureCurrentEventsTable();
+      ensurePlacementIdColumn();
+      ensureAttributionColumns();
+      ensureAssistTable();
+      ensureGoogleConnections();
+      ensureReviewSyncState();
       return;
     }
 
@@ -76,6 +81,41 @@ public class SchemaMigrator implements ApplicationRunner {
   private void applyUpgrade(int targetVersion) {
     if (targetVersion == 1) {
       upgradeToV1();
+      return;
+    }
+    if (targetVersion == 2) {
+      ensureCurrentEventsTable();
+      ensurePlacementIdColumn();
+      return;
+    }
+    if (targetVersion == 3) {
+      ensureCurrentEventsTable();
+      ensurePlacementIdColumn();
+      ensureAttributionColumns();
+      return;
+    }
+    if (targetVersion == 4) {
+      ensureCurrentEventsTable();
+      ensurePlacementIdColumn();
+      ensureAttributionColumns();
+      ensureAssistTable();
+      return;
+    }
+    if (targetVersion == 5) {
+      ensureCurrentEventsTable();
+      ensurePlacementIdColumn();
+      ensureAttributionColumns();
+      ensureAssistTable();
+      ensureGoogleConnections();
+      return;
+    }
+    if (targetVersion == 6) {
+      ensureCurrentEventsTable();
+      ensurePlacementIdColumn();
+      ensureAttributionColumns();
+      ensureAssistTable();
+      ensureGoogleConnections();
+      ensureReviewSyncState();
       return;
     }
     throw new IllegalStateException("No analytics upgrade path to version " + targetVersion);
@@ -153,8 +193,8 @@ public class SchemaMigrator implements ApplicationRunner {
       copied +=
           jdbc.update(
               """
-              insert into events (occurred_at, company_id, name, actor, placement, target, device, language)
-              select occurred_at, ?, kind, visitor, entry_point, target, device, lang
+              insert into events (occurred_at, company_id, name, actor, placement, target, device, language, placement_id)
+              select occurred_at, ?, kind, visitor, entry_point, target, device, lang, ''
               from events_legacy
               where brand = ?
               """,
@@ -200,10 +240,85 @@ public class SchemaMigrator implements ApplicationRunner {
           placement varchar(16) not null,
           target varchar(40) not null,
           device varchar(16) not null,
-          language varchar(8) not null
+          language varchar(8) not null,
+          placement_id varchar(32) not null default '',
+          placement_revision int not null default 0,
+          placement_label varchar(80) not null default '',
+          placement_campaign varchar(40) not null default '',
+          destination varchar(200) not null default '',
+          placement_state varchar(16) not null default 'legacy',
+          request_id varchar(64)
         )
         """);
     ensureEventsIndex();
+  }
+
+  private void ensureAttributionColumns() {
+    if (!tableExists("EVENTS") || !columnExists("EVENTS", "COMPANY_ID")) return;
+    addColumn("PLACEMENT_REVISION", "alter table events add column placement_revision int not null default 0");
+    addColumn("PLACEMENT_LABEL", "alter table events add column placement_label varchar(80) not null default ''");
+    addColumn("PLACEMENT_CAMPAIGN", "alter table events add column placement_campaign varchar(40) not null default ''");
+    addColumn("DESTINATION", "alter table events add column destination varchar(200) not null default ''");
+    addColumn("PLACEMENT_STATE", "alter table events add column placement_state varchar(16) not null default 'legacy'");
+    addColumn("REQUEST_ID", "alter table events add column request_id varchar(64)");
+    jdbc.execute("create unique index if not exists events_company_request on events (company_id, request_id)");
+  }
+
+  private void addColumn(String column, String sql) {
+    if (!columnExists("EVENTS", column)) jdbc.execute(sql);
+  }
+
+  private void ensurePlacementIdColumn() {
+    if (!tableExists("EVENTS") || !columnExists("EVENTS", "COMPANY_ID")) return;
+    if (columnExists("EVENTS", "PLACEMENT_ID")) return;
+    jdbc.execute("alter table events add column placement_id varchar(32) not null default ''");
+  }
+
+  private void ensureReviewSyncState() {
+    jdbc.execute(
+        """
+        create table if not exists review_sync_state (
+          company_id bigint primary key,
+          stale boolean not null default false,
+          last_attempt_at bigint not null
+        )
+        """);
+  }
+
+  private void ensureGoogleConnections() {
+    jdbc.execute(
+        """
+        create table if not exists google_connections (
+          company_id bigint primary key,
+          account_id varchar(128) not null,
+          location_id varchar(128) not null,
+          refresh_cipher text not null,
+          access_cipher text not null,
+          access_expires_at bigint not null,
+          refresh_count int not null default 0,
+          revoked boolean not null default false
+        )
+        """);
+  }
+
+  private void ensureAssistTable() {
+    jdbc.execute(
+        """
+        create table if not exists assist_requests (
+          id varchar(32) primary key,
+          company_id bigint not null,
+          company_slug varchar(40) not null,
+          placement_id varchar(16) not null,
+          kind varchar(16) not null,
+          status varchar(16) not null,
+          request_id varchar(64) not null,
+          created_at bigint not null
+        )
+        """);
+    jdbc.execute(
+        "create unique index if not exists assist_company_request on assist_requests (company_id, request_id)");
+    jdbc.execute(
+        "create index if not exists assist_open_kind on assist_requests (company_id, placement_id, kind, status)");
   }
 
   private void ensureEventsIndex() {

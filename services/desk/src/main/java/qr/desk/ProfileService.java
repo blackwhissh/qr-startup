@@ -23,6 +23,10 @@ public class ProfileService {
     return catalog.profile(slug);
   }
 
+  public BrandProfile publishedProfile(String slug) {
+    return catalog.publishedProfile(slug);
+  }
+
   public String save(Company company, BrandProfile profile) {
     return save(company, profile, "system");
   }
@@ -118,6 +122,17 @@ public class ProfileService {
     List<BrandProfile.MenuGroup> groups = groups(request, strict);
     List<String> facts = facts(request, strict);
     List<BrandProfile.Link> links = links(request, strict);
+    String booking = clip(request.getParameter("booking"), 400);
+    if (!booking.isBlank()) {
+      if (strict) booking = https(booking, "The booking link has to start with https://.");
+      List<BrandProfile.Link> merged = new ArrayList<>();
+      merged.add(new BrandProfile.Link("Booking", booking));
+      for (BrandProfile.Link link : links) {
+        if (!"Booking".equals(link.label())) merged.add(link);
+      }
+      if (strict && merged.size() > 8) throw new BusinessService.ManageException("Too many links.");
+      links = List.copyOf(merged);
+    }
     Long revision = revision(request);
     return new BrandProfile(
         name, description, about, street, postal, city, place, phone, hours, menus, groups, facts, links, revision);

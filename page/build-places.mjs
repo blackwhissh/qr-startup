@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { formatMarketAddress, resolveMarket } from "./market.mjs";
 
 const defaultRoot = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -46,6 +47,25 @@ const COPY = {
     reach: (name) => `Wie erreiche ich ${name}?`,
     serve: (name) => `Was bietet ${name}?`,
     facilities: (name) => `Welche Ausstattung hat ${name}?`,
+  },
+  ka: {
+    skip: "შინაარსზე გადასვლა",
+    menu: "მენიუ",
+    hours: "სამუშაო საათები",
+    visit: "ვიზიტი",
+    faq: "კითხვები",
+    about: "ჩვენ შესახებ",
+    offers: "შეთავაზებები",
+    cuisine: "სამზარეულო",
+    table: "მაგიდის ბარათი",
+    privacy: "კონფიდენციალურობა",
+    contact: "კონტაქტი",
+    directions: "მიმართულება",
+    where: (name) => `სად მდებარეობს ${name}?`,
+    when: (name) => `როდის არის ღია ${name}?`,
+    reach: (name) => `როგორ დავუკავშირდე ${name}-ს?`,
+    serve: (name) => `რას გთავაზობთ ${name}?`,
+    facilities: (name) => `რა აქვს ${name}-ს?`,
   },
   en: {
     skip: "Skip to content",
@@ -102,7 +122,7 @@ if (!skipPlaces) {
   for (const source of brands) {
     const langs = availableLangs(source);
     for (const lang of langs) {
-      const brand = localize(source, lang);
+      const brand = applyApprovedTranslations(localize(source, lang), lang);
       const file = writePage(source, brand, lang, langs);
       pages.push(file);
     }
@@ -151,6 +171,53 @@ function availableLangs(brand) {
   return [base, ...extra.filter((code) => code !== base)];
 }
 
+function applyApprovedTranslations(brand, lang) {
+  return {
+    ...brand,
+    menuGroups: (brand.menuGroups || []).map((group) => ({
+      ...group,
+      items: (group.items || []).map((item) => approvedPassport(item, lang)),
+    })),
+  };
+}
+
+function approvedPassport(item, lang) {
+  const translation = item.passport && item.passport.translations && item.passport.translations[lang];
+  if (!translation || translation.approved !== true) return item;
+  return {
+    ...item,
+    name: translation.name || item.name,
+    detail: translation.detail ?? item.detail,
+  };
+}
+
+function passportLine(item, lang) {
+  const passport = item.passport;
+  if (!passport) return "";
+  const en = lang === "en";
+  const labels = { gluten: en ? "Gluten" : "Gluten", milk: en ? "Milk" : "Milch", nuts: en ? "Nuts" : "Nüsse", vegan: "Vegan" };
+  const rows = [];
+  const allergens = passport.allergens || {};
+  const keys = Object.keys(allergens);
+  if (!keys.length) rows.push(en ? "Allergens: not confirmed" : "Allergene: nicht bestätigt");
+  for (const key of keys) {
+    const state = allergens[key];
+    const label = labels[key] || key;
+    if (state === "contains") rows.push(en ? `Contains ${label.toLowerCase()}` : `Enthält ${label}`);
+    else if (state === "absent") rows.push(en ? `${label}: confirmed absent` : `${label}: bestätigt nicht enthalten`);
+    else rows.push(en ? `${label}: not confirmed` : `${label}: nicht bestätigt`);
+  }
+  const diet = passport.diet || {};
+  for (const key of Object.keys(diet)) {
+    const state = diet[key];
+    const label = labels[key] || key;
+    if (state === "yes") rows.push(label);
+    else if (state === "no") rows.push(en ? `${label}: confirmed no` : `${label}: bestätigt nein`);
+    else rows.push(en ? `${label}: not confirmed` : `${label}: nicht bestätigt`);
+  }
+  return rows.join(" · ");
+}
+
 function localize(brand, lang) {
   const base = (brand.ui && brand.ui.lang) || "de";
   const locale = lang === base ? null : brand.locales && brand.locales[lang];
@@ -181,7 +248,7 @@ function localize(brand, lang) {
             (item.id && copy.items && copy.items.find((row) => row && row.id === item.id)) ||
             (copy.items && copy.items[itemIndex]) ||
             {};
-          return { ...item, name: itemCopy.name || item.name, detail: itemCopy.detail ?? item.detail };
+          return approvedPassport({ ...item, name: itemCopy.name || item.name, detail: itemCopy.detail ?? item.detail }, lang);
         }),
       };
     });
@@ -244,18 +311,21 @@ function placeType(brand) {
 function photoPath(src) {
   if (typeof src !== "string") return "";
   if (/^https:\/\//i.test(src)) return src;
-  return /^\/?img\/[\w./-]+$/i.test(src) && !src.includes("..") ? "/" + src.replace(/^\//, "") : "";
+  if (/^\/?img\/[\w./-]+$/i.test(src) && !src.includes("..")) return "/" + src.replace(/^\//, "");
+  return /^\/media\/[a-z0-9-]+\/[a-f0-9]{16}$/.test(src) ? src : "";
 }
 
-function writePage(source, brand, lang, langs) {
+function writePage(source, incoming, lang, langs) {
+  const market = resolveMarket(incoming);
+  const brand = { ...incoming, address: formatMarketAddress(incoming, market) || incoming.address };
   const type = placeType(brand);
   const en = lang === "en";
   const services = type === "barbershop" || type === "other";
-  const copy = { ...(COPY[lang] || COPY.de), all: en ? "All" : "Alle" };
+  const copy = { ...(COPY[lang] || (market.fallback ? COPY.en : COPY.de)), all: en ? "All" : lang === "ka" ? "ყველა" : "Alle" };
   if (services) {
-    copy.menu = en ? "Services" : "Leistungen";
-    copy.table = en ? "Digital card" : "Digitale Karte";
-    copy.serve = name => en ? `What services does ${name} offer?` : `Welche Leistungen bietet ${name} an?`;
+    copy.menu = en ? "Services" : lang === "ka" ? "მომსახურება" : "Leistungen";
+    copy.table = en ? "Digital card" : lang === "ka" ? "ციფრული ბარათი" : "Digitale Karte";
+    copy.serve = name => en ? `What services does ${name} offer?` : lang === "ka" ? `${name} რა მომსახურებას გთავაზობთ?` : `Welche Leistungen bietet ${name} an?`;
   }
   const base = (source.ui && source.ui.lang) || "de";
   const locale = lang === base ? null : source.locales && source.locales[lang];
@@ -283,14 +353,14 @@ function writePage(source, brand, lang, langs) {
   const review = action(brand, "review");
   const directions = directionsUrl(brand);
   const phone = (call && call.hint) || profile.telephone || "";
-  const menu = menuSection(brand, copy);
+  const menu = menuSection(brand, copy, lang !== base);
   const photos = [
     { ...brand.hero, alt: locale?.heroAlt || brand.hero?.alt },
     ...(brand.highlights || []).map((photo, i) => ({ ...photo, alt: locale?.highlights?.[i]?.alt || photo.alt })),
   ].filter(photo => photoPath(photo.src));
   const booking = reserve && safeHref(reserve.href) ? reserve : call;
   const book = booking ? button(booking.href, booking.label, false) : "";
-  const menuLink = menu ? `<a class="btn" href="#menu">${esc(services ? copy.menu : en ? "Explore menu" : "Zur Speisekarte")} <span aria-hidden="true">↓</span></a>` : "";
+  const menuLink = menu ? `<a class="btn" href="#menu">${esc(services ? copy.menu : en ? "Explore menu" : lang === "ka" ? "მენიუს ნახვა" : "Zur Speisekarte")} <span aria-hidden="true">↓</span></a>` : "";
   const nav = [
     publicAbout ? ["#about", copy.about] : null,
     (brand.menuGroups || []).length || (brand.menus || []).length ? ["#menu", copy.menu] : null,
@@ -301,7 +371,7 @@ function writePage(source, brand, lang, langs) {
   ].filter(Boolean);
 
   const html = `<!DOCTYPE html>
-<html lang="${esc(lang)}" class="${dark ? "is-dark" : ""}">
+<html lang="${esc(lang)}" class="${dark ? "is-dark" : ""}" data-currency="${esc(market.currency)}" data-timezone="${esc(market.timezone)}" data-market="${esc(market.code)}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -314,10 +384,11 @@ function writePage(source, brand, lang, langs) {
   <meta property="og:title" content="${esc(title)}" />
   <meta property="og:description" content="${esc(description)}" />
   <meta property="og:type" content="website" />
-  <meta property="og:locale" content="${lang === "de" ? "de_DE" : "en_GB"}" />
+  <meta property="og:locale" content="${lang === "de" ? "de_DE" : lang === "ka" ? "ka_GE" : "en_GB"}" />
   ${absolute ? `<meta property="og:url" content="${esc(absolute)}" />` : ""}
-  <link rel="stylesheet" href="/css/place.css?v=5" />
-  <script defer src="/js/place.js"></script>
+  <link rel="stylesheet" href="/css/place.css?v=6" />
+  <script src="/js/menu-schedule.js?v=1"></script>
+  <script defer src="/js/place.js?v=2"></script>
   <script type="application/ld+json">${jsonLd(businessGraph(brand, name, description, absolute, questions))}</script>
 </head>
 <body data-type="${type}" style="${vars(colors)}">
@@ -342,9 +413,9 @@ function writePage(source, brand, lang, langs) {
     <div class="base">
       <span>${directions ? `<a href="${esc(directions)}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> ${esc(brand.address || copy.directions)}</a>` : esc(brand.address || "")}</span>
       ${photos.length > 1 ? `<div class="gallery" hidden>
-        <button aria-label="${en ? "Previous photo" : "Vorheriges Foto"}">←</button>
+        <button aria-label="${en ? "Previous photo" : lang === "ka" ? "წინა ფოტო" : "Vorheriges Foto"}">←</button>
         <output>01 / ${String(photos.length).padStart(2,"0")}</output>
-        <button aria-label="${en ? "Next photo" : "Nächstes Foto"}">→</button>
+        <button aria-label="${en ? "Next photo" : lang === "ka" ? "შემდეგი ფოტო" : "Nächstes Foto"}">→</button>
       </div>` : ""}
     </div>
     </section>
@@ -362,11 +433,17 @@ function writePage(source, brand, lang, langs) {
     <p class="foot">
       ${brand.sampleNote ? `${esc(brand.sampleNote)} ` : ""}
       <a href="/?brand=${esc(brand.id)}&amp;entry=menu${lang === base ? "" : `&amp;lang=${esc(lang)}`}">${esc(copy.table)}</a>
-      · <a href="${lang === "en" ? "/privacy?lang=en" : "/privacy"}">${lang === "en" ? "Privacy" : "Datenschutz"}</a>
-      · <a href="/contact">${lang === "en" ? "Contact" : "Kontakt"}</a>
+      · <a href="${lang === "en" ? "/privacy?lang=en" : "/privacy"}">${lang === "en" ? "Privacy" : lang === "ka" ? copy.privacy : "Datenschutz"}</a>
+      · <a href="/contact">${lang === "en" ? "Contact" : lang === "ka" ? copy.contact : "Kontakt"}</a>
     </p>
     </div>
   </main>
+  ${source.menuSchedule ? `<script type="application/json" id="menu-schedule">${jsonLd({
+    timezone: source.timezone || resolveMarket(source).timezone,
+    allowTimePreview: Boolean(source.allowTimePreview),
+    menuGroups: source.menuGroups || [],
+    menuSchedule: source.menuSchedule,
+  })}</script>` : ""}
 </body>
 </html>
 `;
@@ -416,10 +493,12 @@ function postalAddress(profile, brand) {
   const address = (profile && profile.address) || {};
   const street = address.streetAddress || brand.address;
   if (!street) return null;
-  const node = { "@type": "PostalAddress", streetAddress: street };
+  const market = resolveMarket(brand);
+  const node = { "@type": "PostalAddress", streetAddress: formatMarketAddress(brand, market) || street };
   if (address.addressLocality) node.addressLocality = address.addressLocality;
-  if (address.postalCode) node.postalCode = address.postalCode;
+  if (address.postalCode && market.addressFormat !== "ge") node.postalCode = address.postalCode;
   if (address.addressCountry) node.addressCountry = address.addressCountry;
+  else if (!market.fallback) node.addressCountry = market.code;
   return node;
 }
 
@@ -455,7 +534,8 @@ function menuNode(brand) {
           const node = { "@type": "MenuItem", name: item.name };
           if (item.detail) node.description = item.detail;
           const price = euro(item.price);
-          if (price) node.offers = { "@type": "Offer", price, priceCurrency: "EUR" };
+          const currency = resolveMarket(brand).currency;
+          if (price && currency) node.offers = { "@type": "Offer", price, priceCurrency: currency };
           return node;
         }),
       })),
@@ -488,7 +568,7 @@ function faqs(brand, copy, name) {
   return list;
 }
 
-function menuSection(brand, copy) {
+function menuSection(brand, copy, en) {
   const groups = brand.menuGroups || [];
   const menus = brand.menus || [];
   if (!groups.length && !menus.length) return "";
@@ -502,9 +582,10 @@ function menuSection(brand, copy) {
             .map(
               (item) => {
                 const image = photoPath(item.src || brand.highlights?.find(photo => photo.group === group.id && photo.title === item.name)?.src);
-                return `<div class="dish"${item.id ? ` data-item-id="${esc(item.id)}"` : ""}>${image ? `<img loading="lazy" src="${esc(image)}" alt="">` : ""}<div><strong>${esc(item.name || "")}</strong>${
+                const sold = item.available === false;
+                return `<div class="dish${sold ? " sold-out" : ""}"${item.id ? ` data-item-id="${esc(item.id)}"` : ""}>${image ? `<img loading="lazy" src="${esc(image)}" alt="">` : ""}<div><strong>${esc(item.name || "")}</strong>${
                 item.detail ? `<small>${esc(item.detail)}</small>` : ""
-              }</div>${item.price ? `<b>${esc(item.price)}</b>` : ""}</div>`;
+              }${sold ? `<small class="sold-out-label">${en ? "Sold out" : "Ausverkauft"}</small>` : ""}${passportLine(item, en ? "en" : "de") ? `<small class="passport">${esc(passportLine(item, en ? "en" : "de"))}</small>` : ""}</div>${item.price ? `<b>${esc(item.price)}</b>` : ""}</div>`;
               }
             )
             .join("")}
@@ -587,7 +668,7 @@ function factList(facts) {
 function cuisineLine(profile, copy) {
   const cuisine = profile.servesCuisine || [];
   if (!cuisine.length) return "";
-  const price = profile.priceRange && /^[€$£]{1,4}$/.test(profile.priceRange) ? ` · ${profile.priceRange}` : "";
+  const price = profile.priceRange && /^[€₾$£]{1,4}$/.test(profile.priceRange) ? ` · ${profile.priceRange}` : "";
   return `<p class="meta-line">${esc(copy.cuisine)}: ${esc(cuisine.join(", "))}${esc(price)}</p>`;
 }
 

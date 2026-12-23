@@ -196,9 +196,9 @@ manifest = {
         "desk": int("$DESK_VER" or 0),
     },
     "expected_app_schema": {
-        "content": 3,
-        "analytics": 1,
-        "desk": 2,
+        "content": 7,
+        "analytics": 6,
+        "desk": 23,
     },
     "row_counts": {
         "content.companies": int("$COMPANIES" or 0),

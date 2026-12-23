@@ -345,6 +345,8 @@ summary:focus-visible {
 .dish-row strong { display: block; }
 .dish-row small { color: var(--muted); }
 .dish-row b { white-space: nowrap; }
+.dish-row.sold-out strong { text-decoration: line-through; }
+.sold-out-label { color: var(--accent, #804127); font-weight: 650; }
 
 .facts {
   display: flex;
@@ -430,6 +432,19 @@ summary:focus-visible {
   font-size: 0.85rem;
 }
 .privacy-links a { color: var(--muted); }
+.assist, .rating-choice {
+  margin: 16px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+}
+.assist h2, .rating-choice h2 { margin: 0; font-size: 1.1rem; }
+.assist button, .rating-choice button, .rating-choice a, .assist a { min-height: 44px; }
+.rating-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.rating-row button[aria-pressed="true"] { outline: 2px solid var(--accent-strong); }
+
 #tracking-banner {
   position: static;
   width: 100%;

@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -16,15 +17,22 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class ManageFilter extends OncePerRequestFilter {
   private final ManageAuth auth;
   private final AccessPolicy access;
+  private final EntitlementService entitlements;
 
-  public ManageFilter(ManageAuth auth, AccessPolicy access) {
+  public ManageFilter(ManageAuth auth, AccessPolicy access, EntitlementService entitlements) {
     this.auth = auth;
     this.access = access;
+    this.entitlements = entitlements;
   }
 
   @Override
   protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
+    // Read the body as UTF-8 before any scope check. This filter runs first, and
+    // parsing form fields earlier would lock in the servlet default (ISO-8859-1).
+    if (request.getCharacterEncoding() == null) {
+      request.setCharacterEncoding(StandardCharsets.UTF_8.name());
+    }
     String path = path(request);
     if (mutation(request) && deskSurface(path) && !auth.sameOrigin(request)) {
       denyForeignOrigin(response, path);
@@ -39,22 +47,43 @@ public class ManageFilter extends OncePerRequestFilter {
       deny(request, response, path);
       return;
     }
+    if (!account.operator()
+        && (path.startsWith("/manage/onboarding") || path.equals("/manage/logout"))) {
+      chain.doFilter(request, response);
+      return;
+    }
     if (!account.operator() && forbidden(request, path, account)) {
       response.sendError(HttpServletResponse.SC_FORBIDDEN);
+      return;
+    }
+    if (!account.operator() && mutation(request) && trialLocked(request, path, account)) {
+      response.sendError(HttpServletResponse.SC_FORBIDDEN, "The trial has ended.");
       return;
     }
     chain.doFilter(request, response);
   }
 
   private static boolean protectedPath(String path) {
-    if (path.equals("/manage/login")) return false;
+    if (path.equals("/manage/login")
+        || path.equals("/manage/invite")
+        || path.equals("/manage/recover")
+        || path.equals("/manage/reset")
+        || path.equals("/manage/verify")
+        || path.equals("/manage/receipt")
+        || path.equals("/api/billing/webhook")
+        || path.equals("/manage/signup")) {
+      return false;
+    }
     if (path.equals("/manage") || path.startsWith("/manage/")) return true;
     if (path.equals("/analytics") || path.startsWith("/desk")) return true;
     if (path.equals("/api/companies")
         || path.startsWith("/api/analytics")
         || path.startsWith("/api/reviews")
         || path.startsWith("/api/privacy")
-        || path.startsWith("/api/billing")) {
+        || path.startsWith("/api/billing")
+        || path.startsWith("/api/account")
+        || path.equals("/api/locations")
+        || path.startsWith("/api/locations/")) {
       return true;
     }
     return false;
@@ -98,15 +127,38 @@ public class ManageFilter extends OncePerRequestFilter {
   }
 
   private static AccessPolicy.Capability capability(HttpServletRequest request, String path) {
-    if (path.startsWith("/manage/billing") || path.startsWith("/api/billing")) {
+    if (path.startsWith("/manage/billing")
+        || path.startsWith("/api/billing")
+        || path.equals("/api/locations")) {
       return AccessPolicy.Capability.BILLING;
     }
-    if (path.startsWith("/api/privacy") || path.equals("/api/analytics/export") || path.startsWith("/api/analytics/export")) {
+    if (path.startsWith("/api/privacy")
+        || path.startsWith("/api/account")
+        || path.startsWith("/manage/account")
+        || path.equals("/api/analytics/export")
+        || path.startsWith("/api/analytics/export")
+        || path.startsWith("/api/analytics/weekly/export")) {
       return AccessPolicy.Capability.EXPORT;
+    }
+    if (path.equals("/manage/placements/report")) {
+      return AccessPolicy.Capability.VIEW;
+    }
+    if (path.startsWith("/manage/availability")) {
+      return AccessPolicy.Capability.AVAILABILITY;
+    }
+    if (path.startsWith("/manage/handover")) {
+      return AccessPolicy.Capability.HANDOVER;
+    }
+    if (path.startsWith("/manage/google") || path.startsWith("/api/google")) {
+      return AccessPolicy.Capability.EDIT;
     }
     if (path.startsWith("/manage/edit")
         || path.startsWith("/manage/prices")
         || path.startsWith("/manage/setup")
+        || path.startsWith("/manage/placements")
+        || path.startsWith("/manage/passport")
+        || path.startsWith("/manage/suppliers")
+        || path.startsWith("/manage/margins")
         || path.equals("/manage/revert")) {
       return AccessPolicy.Capability.EDIT;
     }
@@ -118,6 +170,7 @@ public class ManageFilter extends OncePerRequestFilter {
     if (path.startsWith("/api/analytics")) return true;
     if (path.equals("/api/reviews") || path.startsWith("/api/reviews/")) return true;
     if (path.startsWith("/api/privacy")) return true;
+    if (path.startsWith("/api/account")) return true;
     return false;
   }
 
@@ -153,6 +206,15 @@ public class ManageFilter extends OncePerRequestFilter {
     response.sendError(HttpServletResponse.SC_FORBIDDEN);
   }
 
+  private boolean trialLocked(HttpServletRequest request, String path, Account account) {
+    if (path.startsWith("/api/billing") || path.startsWith("/manage/billing")) return false;
+    if (path.equals("/manage/login") || path.equals("/manage/logout")) return false;
+    String slug = request.getParameter("slug");
+    if (slug == null || slug.isBlank()) slug = request.getParameter("company");
+    if (slug == null || slug.isBlank()) slug = access.primarySlug(account);
+    return slug != null && !slug.isBlank() && entitlements.expired(slug);
+  }
+
   private static boolean mutation(HttpServletRequest request) {
     String method = request.getMethod();
     return "POST".equalsIgnoreCase(method)
@@ -168,7 +230,10 @@ public class ManageFilter extends OncePerRequestFilter {
         || path.startsWith("/api/analytics")
         || path.startsWith("/api/reviews")
         || path.startsWith("/api/privacy")
-        || path.startsWith("/api/billing")) {
+        || path.startsWith("/api/billing")
+        || path.startsWith("/api/account")
+        || path.equals("/api/locations")
+        || path.startsWith("/api/locations/")) {
       return true;
     }
     return false;

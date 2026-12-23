@@ -150,6 +150,7 @@ public class BrandPublisher {
 
   /** Guest card and print read brands/{slug}.js. Keep that file beside the live place HTML. */
   public void writeLiveBrand(String slug, String documentJson) throws IOException {
+    documentJson = DishPassport.publicDocument(documentJson);
     if (!safeSlug(slug)) throw new IOException("Unknown business");
     Path root = liveBrandsRoot();
     Files.createDirectories(root);
@@ -183,6 +184,7 @@ public class BrandPublisher {
     if (!safeSlug(slug)) return failure;
     Path stageRoot = null;
     try {
+      documentJson = DishPassport.publicDocument(documentJson);
       Files.createDirectories(ensureTmp());
       stageRoot = Files.createTempDirectory(publishDir.resolve("stage"), slug + "-");
       Path brands = stageRoot.resolve("brands");

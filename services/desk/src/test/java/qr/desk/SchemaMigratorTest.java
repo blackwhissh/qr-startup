@@ -93,6 +93,338 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v22UpgradeAddsRecipeLines() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 22 where singleton = 1");
+    jdbc.execute("drop table recipe_lines");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from recipe_lines", Integer.class));
+  }
+
+  @Test
+  void v21UpgradeAddsSupplierLines() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 21 where singleton = 1");
+    jdbc.execute("drop table supplier_lines");
+    jdbc.execute("drop table supplier_imports");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from supplier_lines", Integer.class));
+  }
+
+  @Test
+  void v20UpgradeAddsWaitingQueue() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 20 where singleton = 1");
+    jdbc.execute("drop table queue_tokens");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from queue_tokens", Integer.class));
+  }
+
+  @Test
+  void v19UpgradeAddsContinuityTables() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 19 where singleton = 1");
+    jdbc.execute("drop table continuity_acks");
+    jdbc.execute("drop table continuity_procedures");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from continuity_procedures", Integer.class));
+  }
+
+  @Test
+  void v18UpgradeAddsEquipmentTables() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 18 where singleton = 1");
+    jdbc.execute("drop table equipment_incidents");
+    jdbc.execute("drop table equipment_labels");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from equipment_labels", Integer.class));
+  }
+
+  @Test
+  void v17UpgradeAddsShiftChecklists() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 17 where singleton = 1");
+    jdbc.execute("drop table shift_tasks");
+    jdbc.execute("drop table shift_checklists");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from shift_checklists", Integer.class));
+  }
+
+  @Test
+  void v16UpgradeAddsKnowledgeCards() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 16 where singleton = 1");
+    jdbc.execute("drop table knowledge_cards");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from knowledge_cards", Integer.class));
+  }
+
+  @Test
+  void v15UpgradeAddsReputationTables() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 15 where singleton = 1");
+    jdbc.execute("drop table reputation_alerts");
+    jdbc.execute("drop table review_drafts");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from reputation_alerts", Integer.class));
+    assertEquals(0, jdbc.queryForObject("select count(*) from review_drafts", Integer.class));
+  }
+
+  @Test
+  void v14UpgradeAddsAccountClosure() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 14 where singleton = 1");
+    jdbc.execute("drop table account_closures");
+    jdbc.execute("drop table organization_holds");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from account_closures", Integer.class));
+    migrator.upgradeSchema();
+    assertEquals(0, jdbc.queryForObject("select count(*) from organization_holds", Integer.class));
+  }
+
+  @Test
+  void v13UpgradeKeepsTheInvoiceAndAddsOnboarding() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 13 where singleton = 1");
+    jdbc.execute("drop table onboarding_progress");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from onboarding_progress", Integer.class));
+    migrator.upgradeSchema();
+    assertEquals(0, jdbc.queryForObject("select count(*) from onboarding_progress", Integer.class));
+  }
+
+  @Test
+  void v12UpgradeKeepsTheInvoiceAndAddsInterval() {
+    migrator.upgradeSchema();
+    jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
+    jdbc.update(
+        """
+        insert into invoices
+          (id, organization_id, currency, subtotal, tax, total, tax_name, status, issued_at)
+        select 'inv_keep', id, 'EUR', 1900, 361, 2261, 'VAT', 'paid', 2 from organizations where slug = 'cafe'
+        """);
+    jdbc.update("update schema_meta set version = 12 where singleton = 1");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        "monthly",
+        jdbc.queryForObject("select billing_interval from invoices where id = 'inv_keep'", String.class));
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from invoices", Integer.class));
+  }
+
+  @Test
+  void v11UpgradeKeepsTheSubscriptionEventAndAddsInvoices() {
+    migrator.upgradeSchema();
+    jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
+    jdbc.update(
+        """
+        insert into subscription_events (event_id, organization_id, kind, occurred_at, applied)
+        select 'evt_keep', id, 'checkout.completed', 2, true from organizations where slug = 'cafe'
+        """);
+    jdbc.update("update schema_meta set version = 11 where singleton = 1");
+    jdbc.execute("drop table invoices");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(1, jdbc.queryForObject("select count(*) from subscription_events", Integer.class));
+    assertEquals(0, jdbc.queryForObject("select count(*) from invoices", Integer.class));
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from subscription_events", Integer.class));
+  }
+
+  @Test
+  void v10UpgradeKeepsThePlanAndAddsSubscriptionEvents() {
+    migrator.upgradeSchema();
+    jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
+    jdbc.update("delete from organization_plans");
+    jdbc.update(
+        """
+        insert into organization_plans (organization_id, plan, trial_ends_at, updated_at)
+        select id, 'pilot', null, 1 from organizations where slug = 'cafe'
+        """);
+    jdbc.update("update schema_meta set version = 10 where singleton = 1");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        "pilot",
+        jdbc.queryForObject(
+            "select plan from organization_plans p join organizations o on o.id = p.organization_id where o.slug = 'cafe'",
+            String.class));
+    assertEquals(
+        "active",
+        jdbc.queryForObject(
+            "select status from organization_plans p join organizations o on o.id = p.organization_id where o.slug = 'cafe'",
+            String.class));
+    jdbc.update(
+        """
+        insert into subscription_events (event_id, organization_id, kind, occurred_at, applied)
+        select 'evt_keep', id, 'checkout.completed', 2, true from organizations where slug = 'cafe'
+        """);
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from subscription_events", Integer.class));
+  }
+
+  @Test
+  void v9UpgradeKeepsTheOrganizationAndAddsAPilotPlan() {
+    migrator.upgradeSchema();
+    jdbc.update("insert into organizations (slug, name) values ('cafe', 'Linden')");
+    jdbc.update("delete from organization_plans");
+    jdbc.update("update schema_meta set version = 9 where singleton = 1");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        "pilot",
+        jdbc.queryForObject(
+            "select plan from organization_plans p join organizations o on o.id = p.organization_id where o.slug = 'cafe'",
+            String.class));
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from organization_plans", Integer.class));
+  }
+
+  @Test
+  void v8UpgradeKeepsTheHandoverNoteAndAddsCarryColumns() {
+    ensureMeta(8);
+    jdbc.execute(
+        """
+        create table handover_notes (
+          id bigint generated by default as identity primary key,
+          location_slug varchar(40) not null,
+          category varchar(16) not null,
+          responsibility varchar(80) not null,
+          body varchar(280) not null,
+          request_id varchar(32),
+          author_email varchar(200) not null,
+          created_at bigint not null
+        )
+        """);
+    jdbc.update(
+        """
+        insert into handover_notes
+          (location_slug, category, responsibility, body, request_id, author_email, created_at)
+        values ('cafe', 'stock', 'Next shift', 'Milk is low', null, 'staff@example.test', 1000)
+        """);
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        "Milk is low",
+        jdbc.queryForObject("select body from handover_notes where location_slug = 'cafe'", String.class));
+    assertEquals(
+        Boolean.FALSE,
+        jdbc.queryForObject("select resolved from handover_notes where location_slug = 'cafe'", Boolean.class));
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from handover_notes", Integer.class));
+  }
+
+  @Test
+  void v7UpgradeAddsHandoverNotesAndKeepsTheInboxRow() {
+    ensureMeta(7);
+    jdbc.execute(
+        """
+        create table assist_inbox (
+          request_id varchar(32) primary key,
+          location_slug varchar(40) not null,
+          placement_id varchar(16) not null,
+          kind varchar(16) not null,
+          assignee varchar(200),
+          acknowledged boolean not null default false,
+          notify_state varchar(16) not null,
+          notify_attempts int not null default 0,
+          created_at bigint not null,
+          due_at bigint default 0 not null,
+          escalated_at bigint,
+          resolved boolean default false not null,
+          receipt_hash varchar(64),
+          receipt_token varchar(64)
+        )
+        """);
+    jdbc.update(
+        """
+        insert into assist_inbox
+          (request_id, location_slug, placement_id, kind, assignee, acknowledged, notify_state, notify_attempts, created_at, due_at, receipt_token)
+        values ('reqkeep00000007', 'cafe', 'cccccccccccc', 'help', null, false, 'delivered', 1, 1000, 181000, 'abc')
+        """);
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertTrue(tableExists("HANDOVER_NOTES"));
+    assertEquals(
+        "help",
+        jdbc.queryForObject("select kind from assist_inbox where request_id = 'reqkeep00000007'", String.class));
+    migrator.upgradeSchema();
+    assertEquals(1, jdbc.queryForObject("select count(*) from assist_inbox", Integer.class));
+  }
+
+  @Test
+  void v6InboxKeepsTheRequestAndGainsADeadline() {
+    ensureMeta(6);
+    jdbc.execute(
+        """
+        create table assist_inbox (
+          request_id varchar(32) primary key,
+          location_slug varchar(40) not null,
+          placement_id varchar(16) not null,
+          kind varchar(16) not null,
+          assignee varchar(200),
+          acknowledged boolean not null default false,
+          notify_state varchar(16) not null,
+          notify_attempts int not null default 0,
+          created_at bigint not null
+        )
+        """);
+    jdbc.update(
+        """
+        insert into assist_inbox
+          (request_id, location_slug, placement_id, kind, assignee, acknowledged, notify_state, notify_attempts, created_at)
+        values ('reqkeep00000001', 'cafe', 'cccccccccccc', 'help', null, false, 'delivered', 1, 1000)
+        """);
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(
+        1000L + InboxStore.DEADLINE_MS,
+        jdbc.queryForObject("select due_at from assist_inbox where request_id = 'reqkeep00000001'", Long.class));
+    String token =
+        jdbc.queryForObject(
+            "select receipt_token from assist_inbox where request_id = 'reqkeep00000001'", String.class);
+    assertTrue(token != null && token.length() == 32);
+    assertEquals(
+        "help",
+        jdbc.queryForObject("select kind from assist_inbox where request_id = 'reqkeep00000001'", String.class));
+
+    migrator.upgradeSchema();
+    assertEquals(
+        token,
+        jdbc.queryForObject(
+            "select receipt_token from assist_inbox where request_id = 'reqkeep00000001'", String.class));
+    assertEquals(1, jdbc.queryForObject("select count(*) from assist_inbox", Integer.class));
+  }
+
+  @Test
   void v1ToV2AddsCreateRequestsWithoutLosingAccounts() {
     ensureMeta(1);
     jdbc.execute(
