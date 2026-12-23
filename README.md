@@ -261,6 +261,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **POS sandbox (QR-75):** `/manage/pos` imports a read-only till sample. A replay stores each receipt once. Unsupported rows stay visible for review. See [`docs/pilot-qr-75.md`](docs/pilot-qr-75.md).
 
+**Bill discrepancies (QR-76):** `/manage/discrepancies` flags a sale whose charge differs from the published menu price. An authorized discount is left out. The page does not change a price. See [`docs/pilot-qr-76.md`](docs/pilot-qr-76.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
