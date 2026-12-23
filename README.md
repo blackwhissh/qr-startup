@@ -70,7 +70,7 @@ Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered
 | Analytics DB | H2 file `./data/analytics` | Postgres DB `analytics` |
 | Desk DB | H2 file `./data/desk` | Postgres DB `desk` |
 
-Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **7**, desk **23**, analytics **6**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
+Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **7**, desk **27**, analytics **6**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
 
 **Tables (summary):**
 
@@ -277,6 +277,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Local search checks (QR-83):** `node page/search-check.mjs` checks localized canonicals, robots flags, sitemap membership, and structured data. A failed fixture names the route. The check does not promise a ranking or an AI placement. See [`docs/pilot-qr-83.md`](docs/pilot-qr-83.md).
 
+**Scheduled promotion (QR-84):** `/manage/promotion` saves one time-limited offer. `/promo/{slug}` shows it while active and redirects to the fallback after expiry. Actions and verified redemptions are counted separately. See [`docs/pilot-qr-84.md`](docs/pilot-qr-84.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
@@ -346,11 +348,11 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 26** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval, onboarding progress, account closure, reputation alerts and private review drafts, staff knowledge cards, shift checklists, equipment labels and incidents, continuity procedures, waiting queue, supplier invoice lines, recipe lines, POS sandbox receipts, waste entries, group shortlists); analytics is at **6** (placement snapshot, request id, table requests, encrypted Google connections, and review sync freshness).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 27** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval, onboarding progress, account closure, reputation alerts and private review drafts, staff knowledge cards, shift checklists, equipment labels and incidents, continuity procedures, waiting queue, supplier invoice lines, recipe lines, POS sandbox receipts, waste entries, group shortlists, scheduled promotions); analytics is at **6** (placement snapshot, request id, table requests, encrypted Google connections, and review sync freshness).
 
 | Starting state | Behaviour |
 | --- | --- |
-| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **7** includes placements and their revision; desk **23** includes memberships, invitations, recovery, and later desk tables; analytics **6** stores placement snapshots, request ids, and review sync state). |
+| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **7** includes placements and their revision; desk **27** includes memberships, invitations, recovery, and later desk tables; analytics **6** stores placement snapshots, request ids, and review sync state). |
 | Legacy (tables present, no `schema_meta` row) | Migrator adopts the current version (content creates `brand_documents`, `request_key`, the revision ledger, then drafts on the way to **5**; desk adds `create_requests` on the way to **2**). Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
 | Content already at **1** | Upgrade to **2** adds `brand_documents`; upgrade to **3** adds nullable unique `request_key`; upgrade to **4** adds `brand_revisions` and `brand_price_ledger`. |
 | Content already at **2** | Upgrade to **3** adds `request_key`; upgrade to **4** adds the menu ledger. |

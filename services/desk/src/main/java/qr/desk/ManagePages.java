@@ -175,6 +175,7 @@ final class ManagePages {
               <a href="/manage/waste?slug=%s">Waste</a>
               <a href="/manage/group?slug=%s">Group</a>
               <a href="/manage/suggestions?slug=%s">Suggestions</a>
+              <a href="/manage/promotion?slug=%s">Promotion</a>
             </div>
           </section>
         </main>
@@ -184,6 +185,7 @@ final class ManagePages {
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
                 switcher.toString(),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -356,6 +358,75 @@ final class ManagePages {
         </main>
         """
             .formatted(message, esc(csrf), esc(slug), compared, waiting, esc(slug)));
+  }
+
+  static String promotionDesk(
+      String csrf, String slug, PromotionStore.Campaign campaign, PromotionStore.Counts counts) {
+    String current =
+        campaign == null
+            ? "<p>No campaign is saved.</p>"
+            : "<p>"
+                + esc(campaign.title())
+                + " · "
+                + esc(campaign.offer())
+                + " · ends "
+                + esc(java.time.Instant.ofEpochMilli(campaign.endsAt()).toString())
+                + "</p>";
+    return layout(
+        "Promotion",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Scheduled promotion</p>
+            <h1>One time-limited offer</h1>
+            <p class="lede">After the end time, the promotion route returns to the fallback page. Actions and verified redemptions stay separate.</p>
+            %s
+            <p>Actions: %s. Verified redemptions: %s.</p>
+            <form method="post" action="/manage/promotion">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Title <input name="title" required></label>
+              <label>Offer <input name="offer" required></label>
+              <label>Ends <input name="ends" placeholder="2026-12-31T18:00:00Z" required></label>
+              <label>Fallback <input name="fallback" value="/?brand=%s&amp;entry=menu"></label>
+              <label>Campaign <input name="campaign"></label>
+              <button type="submit">Save campaign</button>
+            </form>
+            <form method="post" action="/manage/promotion/redeem">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Guest code <input name="code" required></label>
+              <button type="submit">Verify redemption</button>
+            </form>
+            <p><a href="/promo/%s">Open promotion</a> · <a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(
+                current,
+                counts.actions(),
+                counts.redemptions(),
+                esc(csrf),
+                esc(slug),
+                esc(slug),
+                esc(csrf),
+                esc(slug),
+                esc(slug),
+                esc(slug)));
+  }
+
+  static String promotionGuest(PromotionStore.Campaign campaign, String code) {
+    return layout(
+        campaign.title(),
+        "<main class=\"wrap\"><section class=\"card\"><p class=\"kicker\">"
+            + esc(campaign.campaign())
+            + "</p><h1>"
+            + esc(campaign.title())
+            + "</h1><p>"
+            + esc(campaign.offer())
+            + "</p><p>Show this code to staff: <b>"
+            + esc(code)
+            + "</b></p></section></main>");
   }
 
   static String groupDesk(String csrf, String slug, String link) {
