@@ -415,7 +415,11 @@ public class ManageController {
       @RequestParam(defaultValue = "") String itemId,
       @RequestParam(defaultValue = "") String englishName,
       @RequestParam(defaultValue = "false") boolean approved,
-      @RequestParam(defaultValue = "unknown") String gluten) {
+      @RequestParam(defaultValue = "unknown") String gluten,
+      @RequestParam(defaultValue = "") String supplier,
+      @RequestParam(defaultValue = "") String place,
+      @RequestParam(defaultValue = "false") boolean originApproved,
+      @RequestParam(defaultValue = "") String expires) {
     if (!auth.csrfOk(request)) {
       return page(ManagePages.note("The form expired. Try again.", auth.csrf(request)));
     }
@@ -423,7 +427,8 @@ public class ManageController {
       Company company = editable(request, slug);
       Account account = auth.current(request);
       String editor = account == null ? "system" : account.email();
-      companies.savePassport(company.slug(), itemId, englishName, approved, gluten, editor);
+      companies.savePassport(
+          company.slug(), itemId, englishName, approved, gluten, supplier, place, originApproved, expires, editor);
       return ResponseEntity.status(303)
           .header("Location", "/manage/passport?slug=" + company.slug() + "&saved=1")
           .cacheControl(CacheControl.noStore())

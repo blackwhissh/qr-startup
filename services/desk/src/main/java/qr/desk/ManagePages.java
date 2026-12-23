@@ -2573,7 +2573,15 @@ final class ManagePages {
           .append(option("unknown", "Not confirmed", item.gluten()))
           .append(option("contains", "Contains", item.gluten()))
           .append(option("absent", "Confirmed absent", item.gluten()))
-          .append("</select></label><button type=\"submit\">Save</button></form></li>");
+          .append("</select></label><label>Supplier <input name=\"supplier\" value=\"")
+          .append(esc(item.supplier() == null ? "" : item.supplier()))
+          .append("\"></label><label>Place <input name=\"place\" value=\"")
+          .append(esc(item.place() == null ? "" : item.place()))
+          .append("\"></label><label>Expires <input name=\"expires\" value=\"")
+          .append(esc(item.expires() == null ? "" : item.expires()))
+          .append("\"></label><label><input type=\"checkbox\" name=\"originApproved\" value=\"true\"")
+          .append(item.originApproved() ? " checked" : "")
+          .append("> Origin approved</label><button type=\"submit\">Save</button></form></li>");
     }
     if (rows.isEmpty()) rows.append("<li>No menu items yet.</li>");
     String body =

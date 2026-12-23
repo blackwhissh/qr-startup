@@ -140,6 +140,20 @@ public class ProfileStore {
 
   public String savePassport(
       String slug, String itemId, String englishName, boolean approved, String gluten, String editor) {
+    return savePassport(slug, itemId, englishName, approved, gluten, "", "", false, "", editor);
+  }
+
+  public String savePassport(
+      String slug,
+      String itemId,
+      String englishName,
+      boolean approved,
+      String gluten,
+      String supplier,
+      String place,
+      boolean originApproved,
+      String expires,
+      String editor) {
     Company company =
         companies.findBySlug(slug).orElseThrow(() -> new BusinessService.ManageException("Unknown business."));
     BrandDocument current =
@@ -154,12 +168,43 @@ public class ProfileStore {
     if (!state.equals("contains") && !state.equals("absent") && !state.equals("unknown")) {
       throw new BusinessService.ManageException("Choose contains, confirmed absent, or not confirmed.");
     }
+    String originSupplier = cleanClaim(supplier);
+    String originPlace = cleanClaim(place);
+    String originExpires = expires == null ? "" : expires.trim();
+    if (!originSupplier.isEmpty() || !originPlace.isEmpty() || originApproved || !originExpires.isEmpty()) {
+      if (originSupplier.isEmpty() && originPlace.isEmpty()) {
+        throw new BusinessService.ManageException("Add a supplier or a place for the origin claim.");
+      }
+      if (!originExpires.matches("\\d{4}-\\d{2}-\\d{2}")) {
+        throw new BusinessService.ManageException("Use an expiry date as YYYY-MM-DD.");
+      }
+    }
     try {
-      String nextJson = writePassport(MenuIds.ensure(current.documentJson()), chosen, englishName, approved, state);
+      String nextJson =
+          writePassport(
+              MenuIds.ensure(current.documentJson()),
+              chosen,
+              englishName,
+              approved,
+              state,
+              originSupplier,
+              originPlace,
+              originApproved,
+              originExpires);
       return commit(company, current, nextJson, editor, company.name(), "Saved the dish details, but the public page was not rebuilt.");
+    } catch (BusinessService.ManageException error) {
+      throw error;
     } catch (IOException | RuntimeException error) {
       throw new BusinessService.ManageException("The dish details could not be saved.");
     }
+  }
+
+  private static String cleanClaim(String value) {
+    String text = value == null ? "" : value.trim();
+    if (text.length() > 80) {
+      throw new BusinessService.ManageException("Keep the supplier and place under 80 characters.");
+    }
+    return text;
   }
 
   /** Sold-out changes publish immediately and do not publish an unpublished price draft. */
@@ -266,6 +311,10 @@ public class ProfileStore {
         String english = "";
         boolean approved = false;
         String gluten = "unknown";
+        String supplier = "";
+        String place = "";
+        boolean originApproved = false;
+        String expires = "";
         if (item.get("passport") instanceof Map<?, ?> passport) {
           if (passport.get("translations") instanceof Map<?, ?> translations
               && translations.get("en") instanceof Map<?, ?> en) {
@@ -275,14 +324,29 @@ public class ProfileStore {
           if (passport.get("allergens") instanceof Map<?, ?> allergens && allergens.get("gluten") != null) {
             gluten = String.valueOf(allergens.get("gluten"));
           }
+          if (passport.get("origin") instanceof Map<?, ?> origin) {
+            supplier = origin.get("supplier") == null ? "" : String.valueOf(origin.get("supplier"));
+            place = origin.get("place") == null ? "" : String.valueOf(origin.get("place"));
+            originApproved = Boolean.TRUE.equals(origin.get("approved"));
+            expires = origin.get("expires") == null ? "" : String.valueOf(origin.get("expires"));
+          }
         }
-        items.add(new PassportItem(id, name, english, approved, gluten));
+        items.add(new PassportItem(id, name, english, approved, gluten, supplier, place, originApproved, expires));
       }
     }
     return items;
   }
 
-  private String writePassport(String json, String itemId, String englishName, boolean approved, String gluten)
+  private String writePassport(
+      String json,
+      String itemId,
+      String englishName,
+      boolean approved,
+      String gluten,
+      String supplier,
+      String place,
+      boolean originApproved,
+      String expires)
       throws IOException {
     @SuppressWarnings("unchecked")
     Map<String, Object> brand = mapper.readValue(json, Map.class);
@@ -311,8 +375,21 @@ public class ProfileStore {
           translations.put("en", english);
           passport.put("translations", translations);
           Map<String, Object> allergens = new java.util.LinkedHashMap<>();
+          if (passport.get("allergens") instanceof Map<?, ?> existingAllergens) {
+            existingAllergens.forEach((key, value) -> allergens.put(String.valueOf(key), value));
+          }
           allergens.put("gluten", gluten);
           passport.put("allergens", allergens);
+          if (supplier.isEmpty() && place.isEmpty()) {
+            passport.remove("origin");
+          } else {
+            Map<String, Object> origin = new java.util.LinkedHashMap<>();
+            origin.put("supplier", supplier);
+            origin.put("place", place);
+            origin.put("approved", originApproved);
+            origin.put("expires", expires);
+            passport.put("origin", origin);
+          }
           item.put("passport", passport);
         }
       }
@@ -321,7 +398,16 @@ public class ProfileStore {
     return mapper.writeValueAsString(brand);
   }
 
-  public record PassportItem(String id, String name, String englishName, boolean approved, String gluten) {}
+  public record PassportItem(
+      String id,
+      String name,
+      String englishName,
+      boolean approved,
+      String gluten,
+      String supplier,
+      String place,
+      boolean originApproved,
+      String expires) {}
 
   private boolean hasItem(String json, String itemId) throws IOException {
     return readMenu(json).stream().anyMatch(item -> itemId.equals(item.id()));

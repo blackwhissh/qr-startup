@@ -105,10 +105,22 @@ public class InternalContentController {
             body == null ? "" : body.englishName(),
             body != null && Boolean.TRUE.equals(body.approved()),
             body == null ? "unknown" : body.gluten(),
+            body == null ? "" : body.supplier(),
+            body == null ? "" : body.place(),
+            body != null && Boolean.TRUE.equals(body.originApproved()),
+            body == null ? "" : body.expires(),
             editor));
   }
 
-  public record PassportRequest(String itemId, String englishName, Boolean approved, String gluten) {}
+  public record PassportRequest(
+      String itemId,
+      String englishName,
+      Boolean approved,
+      String gluten,
+      String supplier,
+      String place,
+      Boolean originApproved,
+      String expires) {}
 
   @GetMapping("/internal/profiles/{slug}/draft")
   public DraftStatus draft(@PathVariable String slug) {
