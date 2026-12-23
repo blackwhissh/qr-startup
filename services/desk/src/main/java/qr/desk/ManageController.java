@@ -1117,6 +1117,31 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/discrepancies")
+  public ResponseEntity<String> discrepanciesPage(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      java.util.Map<String, String> prices = new java.util.LinkedHashMap<>();
+      try {
+        BrandProfile profile = profiles.publishedProfile(chosen);
+        if (profile.groups() != null) {
+          for (BrandProfile.MenuGroup group : profile.groups()) {
+            if (group.items() == null) continue;
+            for (BrandProfile.Dish dish : group.items()) prices.put(dish.id(), dish.price());
+          }
+        }
+      } catch (RuntimeException error) {
+        return page(ManagePages.note("Published menu is unavailable.", auth.csrf(request)));
+      }
+      return page(ManagePages.discrepancies(chosen, DiscrepancyCheck.compare(receipts.mapped(chosen), prices)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
   @GetMapping("/manage/pos")
   public ResponseEntity<String> posPage(
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {

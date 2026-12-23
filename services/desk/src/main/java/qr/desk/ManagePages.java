@@ -170,6 +170,7 @@ final class ManagePages {
               <a href="/manage/suppliers?slug=%s">Suppliers</a>
               <a href="/manage/margins?slug=%s">Margins</a>
               <a href="/manage/pos?slug=%s">Till</a>
+              <a href="/manage/discrepancies?slug=%s">Bills</a>
             </div>
           </section>
         </main>
@@ -179,6 +180,7 @@ final class ManagePages {
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
                 switcher.toString(),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -346,6 +348,38 @@ final class ManagePages {
         </main>
         """
             .formatted(message, esc(csrf), esc(slug), compared, waiting, esc(slug)));
+  }
+
+  static String discrepancies(String slug, List<DiscrepancyCheck.Flag> flags) {
+    StringBuilder rows = new StringBuilder();
+    for (DiscrepancyCheck.Flag flag : flags) {
+      rows.append("<li>")
+          .append(esc(flag.receiptId()))
+          .append(" · ")
+          .append(esc(flag.itemId()))
+          .append(" · charged ")
+          .append(esc(flag.charged()))
+          .append(" · published ")
+          .append(esc(flag.expected()))
+          .append(" · ")
+          .append(esc(flag.reason()))
+          .append("</li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No known price mismatches.</li>");
+    return layout(
+        "Bills",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Menu and bills</p>
+            <h1>Review price mismatches</h1>
+            <p class="lede">A sale is compared with the published menu price. An authorized discount is left out. This page does not change a price and does not name a person.</p>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(rows, esc(slug)));
   }
 
   static String pos(
