@@ -53,6 +53,7 @@ public class ManageController {
   private final WasteStore waste;
   private final GroupStore groups;
   private final PromotionStore promotions;
+  private final ReviewReplyWriter replies;
   private final String publicOrigin;
 
   public ManageController(
@@ -84,6 +85,7 @@ public class ManageController {
       WasteStore waste,
       GroupStore groups,
       PromotionStore promotions,
+      ReviewReplyWriter replies,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -113,6 +115,7 @@ public class ManageController {
     this.waste = waste;
     this.groups = groups;
     this.promotions = promotions;
+    this.replies = replies;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -776,6 +779,44 @@ public class ManageController {
         .header("Location", "/manage/reputation?slug=" + slug)
         .cacheControl(CacheControl.noStore())
         .build();
+  }
+
+  @PostMapping("/manage/reputation/approve")
+  public ResponseEntity<String> reputationApprove(
+      HttpServletRequest request, @RequestParam String slug, @RequestParam String reviewId) {
+    if (!canPostReply(request, slug)) return ResponseEntity.status(403).build();
+    if (auth.csrfOk(request)) reputation.approve(slug, reviewId);
+    return ResponseEntity.status(303)
+        .header("Location", "/manage/reputation?slug=" + slug)
+        .cacheControl(CacheControl.noStore())
+        .build();
+  }
+
+  @PostMapping("/manage/reputation/send")
+  public ResponseEntity<String> reputationSend(
+      HttpServletRequest request, @RequestParam String slug, @RequestParam String reviewId) {
+    if (!canPostReply(request, slug)) return ResponseEntity.status(403).build();
+    if (auth.csrfOk(request)) {
+      String draft = reputation.draft(slug, reviewId);
+      String approved = reputation.approvedBody(slug, reviewId);
+      if (!draft.isBlank() && draft.equals(approved) && !reputation.alreadyPosted(slug, reviewId, draft)) {
+        replies.write(slug, reviewId, draft);
+        reputation.markPosted(slug, reviewId, draft);
+      }
+    }
+    return ResponseEntity.status(303)
+        .header("Location", "/manage/reputation?slug=" + slug)
+        .cacheControl(CacheControl.noStore())
+        .build();
+  }
+
+  private boolean canPostReply(HttpServletRequest request, String slug) {
+    Account account = auth.current(request);
+    if (account == null) return false;
+    if (account.operator()) return true;
+    if (!access.allows(account, slug, AccessPolicy.Capability.EDIT)) return false;
+    String role = memberships.role(account.id(), slug).orElse("");
+    return "owner".equals(role) || "admin".equals(role);
   }
 
   private String reputationHtml(HttpServletRequest request, String slug) {

@@ -1055,7 +1055,21 @@ final class ManagePages {
           .append(esc(review.get("id")))
           .append("\"><label>Private draft <textarea name=\"body\" maxlength=\"2000\">")
           .append(esc(review.get("draft")))
-          .append("</textarea></label><button type=\"submit\">Save draft</button></form></li>");
+          .append("</textarea></label><button type=\"submit\">Save draft</button></form>")
+          .append("<form method=\"post\" action=\"/manage/reputation/approve\"><input type=\"hidden\" name=\"csrf\" value=\"")
+          .append(esc(csrf))
+          .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+          .append(esc(slug))
+          .append("\"><input type=\"hidden\" name=\"reviewId\" value=\"")
+          .append(esc(review.get("id")))
+          .append("\"><button type=\"submit\">Approve exact draft</button></form>")
+          .append("<form method=\"post\" action=\"/manage/reputation/send\"><input type=\"hidden\" name=\"csrf\" value=\"")
+          .append(esc(csrf))
+          .append("\"><input type=\"hidden\" name=\"slug\" value=\"")
+          .append(esc(slug))
+          .append("\"><input type=\"hidden\" name=\"reviewId\" value=\"")
+          .append(esc(review.get("id")))
+          .append("\"><button type=\"submit\">Send approved reply</button></form></li>");
     }
     if (rows.isEmpty()) rows.append("<li>No reviews yet.</li>");
     StringBuilder alertRows = new StringBuilder();
