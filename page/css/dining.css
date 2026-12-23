@@ -504,6 +504,11 @@ body.is-dining {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+.dish .favorite-toggle {
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .dish.sold-out strong { text-decoration: line-through; }
 .sold-out-label { color: var(--accent, #804127); font-weight: 650; }
 

@@ -458,12 +458,35 @@ final class ManagePages {
             .formatted(shown, esc(csrf), esc(slug), esc(csrf), esc(slug), esc(slug)));
   }
 
-  static String groupGuest(String token, List<GroupStore.Vote> votes) {
+  static String groupGuest(String token, List<GroupStore.Vote> votes, List<BrandProfile.Dish> dishes) {
+    java.util.Map<String, String> names = new java.util.LinkedHashMap<>();
+    if (dishes != null) {
+      for (BrandProfile.Dish dish : dishes) {
+        if (dish.id() != null && dish.name() != null && !dish.name().isBlank()) names.put(dish.id(), dish.name());
+      }
+    }
     StringBuilder rows = new StringBuilder();
     for (GroupStore.Vote vote : votes) {
-      rows.append("<li>").append(esc(vote.dishId())).append(" · ").append(vote.votes()).append("</li>");
+      String label = names.getOrDefault(vote.dishId(), vote.dishId());
+      rows.append("<li>").append(esc(label)).append(" · ").append(vote.votes()).append("</li>");
     }
     if (rows.isEmpty()) rows.append("<li>No votes yet.</li>");
+    StringBuilder choices = new StringBuilder();
+    if (dishes != null) {
+      for (BrandProfile.Dish dish : dishes) {
+        if (dish.id() == null || dish.id().isBlank()) continue;
+        choices
+            .append("<option value=\"")
+            .append(esc(dish.id()))
+            .append("\">")
+            .append(esc(dish.name() == null || dish.name().isBlank() ? dish.id() : dish.name()))
+            .append("</option>");
+      }
+    }
+    String picker =
+        choices.isEmpty()
+            ? "<label>Dish id <input name=\"dish\" required></label>"
+            : "<label>Dish <select name=\"dish\" required>" + choices + "</select></label>";
     return layout(
         "Group vote",
         """
@@ -474,25 +497,15 @@ final class ManagePages {
             <p class="lede">Your vote is anonymous. A second vote replaces the first. Dietary notes stay on this device and are not sent.</p>
             <form method="post" action="/group/%s" id="group-vote">
               <input type="hidden" name="voter" id="group-voter">
-              <label>Dish id <input name="dish" required></label>
+              %s
               <button type="submit">Join and vote</button>
             </form>
             <ul>%s</ul>
           </section>
         </main>
-        <script>
-          (function () {
-            var key = "qr-group-voter";
-            var voter = localStorage.getItem(key);
-            if (!voter) {
-              voter = Math.random().toString(16).slice(2) + Date.now().toString(16);
-              localStorage.setItem(key, voter);
-            }
-            document.getElementById("group-voter").value = voter;
-          })();
-        </script>
         """
-            .formatted(esc(token), rows));
+            .formatted(esc(token), picker, rows),
+        "<script src=\"/js/group-vote.js?v=1\"></script>");
   }
 
   static String waste(String csrf, String slug, List<WasteStore.Entry> entries, String notice) {

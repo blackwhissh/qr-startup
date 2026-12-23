@@ -477,6 +477,12 @@ summary:focus-visible {
   min-height: 44px;
   font: inherit;
 }
+.favorite-toggle {
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  padding: 0 10px;
+}
 
 @media (min-width: 520px) {
   body { padding: 32px 16px 48px; }

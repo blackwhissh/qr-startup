@@ -1306,7 +1306,18 @@ public class ManageController {
   public ResponseEntity<String> groupGuest(@PathVariable String token) {
     GroupStore.Board board = groups.board(token);
     if (board == null) return ResponseEntity.status(404).body("This group link is no longer available.");
-    return page(ManagePages.groupGuest(token, groups.tally(token)));
+    java.util.List<BrandProfile.Dish> dishes = new java.util.ArrayList<>();
+    try {
+      BrandProfile published = profiles.publishedProfile(board.slug());
+      if (published.groups() != null) {
+        for (BrandProfile.MenuGroup group : published.groups()) {
+          if (group.items() != null) dishes.addAll(group.items());
+        }
+      }
+    } catch (RuntimeException ignored) {
+      dishes = java.util.List.of();
+    }
+    return page(ManagePages.groupGuest(token, groups.tally(token), dishes));
   }
 
   @PostMapping("/group/{token}")
@@ -1314,8 +1325,11 @@ public class ManageController {
       @PathVariable String token,
       @RequestParam(defaultValue = "") String voter,
       @RequestParam(defaultValue = "") String dish) {
-    if (!groups.vote(token, voter, dish)) {
+    if (groups.board(token) == null) {
       return ResponseEntity.status(404).body("This group link is no longer available.");
+    }
+    if (!groups.vote(token, voter, dish)) {
+      return ResponseEntity.status(400).body("Choose a dish and try the vote again.");
     }
     return ResponseEntity.status(303)
         .header("Location", "/group/" + token)
