@@ -169,6 +169,7 @@ final class ManagePages {
               <a href="/manage/queue?slug=%s">Queue</a>
               <a href="/manage/suppliers?slug=%s">Suppliers</a>
               <a href="/manage/margins?slug=%s">Margins</a>
+              <a href="/manage/pos?slug=%s">Till</a>
             </div>
           </section>
         </main>
@@ -178,6 +179,7 @@ final class ManagePages {
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
                 switcher.toString(),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -344,6 +346,59 @@ final class ManagePages {
         </main>
         """
             .formatted(message, esc(csrf), esc(slug), compared, waiting, esc(slug)));
+  }
+
+  static String pos(
+      String csrf, String slug, List<PosStore.Receipt> mapped, List<PosStore.Receipt> unsupported, String notice) {
+    StringBuilder rows = new StringBuilder();
+    for (PosStore.Receipt receipt : mapped) {
+      rows.append("<li>")
+          .append(esc(receipt.receiptId()))
+          .append(" · ")
+          .append(esc(receipt.itemId()))
+          .append(" · ")
+          .append(esc(receipt.kind()))
+          .append(" · ")
+          .append(esc(receipt.amount()))
+          .append(" · discount ")
+          .append(esc(receipt.discount()))
+          .append(" · refund ")
+          .append(esc(receipt.refund()))
+          .append(" · ")
+          .append(esc(receipt.occurredAt()))
+          .append("</li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No mapped receipts yet.</li>");
+    StringBuilder review = new StringBuilder();
+    for (PosStore.Receipt receipt : unsupported) {
+      review.append("<li>").append(esc(receipt.raw())).append(" · needs review</li>");
+    }
+    if (review.isEmpty()) review.append("<li>No unsupported rows.</li>");
+    String message = notice == null || notice.isBlank() ? "" : "<p class=\"lede\">" + esc(notice) + "</p>";
+    return layout(
+        "Till",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">POS sandbox</p>
+            <h1>Import till receipts</h1>
+            <p class="lede">Each line is receipt, time, item, quantity, amount, kind, discount, and refund. A replay stores each receipt once. This page does not change the menu.</p>
+            %s
+            <form method="post" action="/manage/pos/import">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Sample <textarea name="sample" rows="6" placeholder="R-100,2026-12-22T12:00:00Z,espresso,1,2.60,sale,0,0"></textarea></label>
+              <button type="submit">Import receipts</button>
+            </form>
+            <h2>Mapped receipts</h2>
+            <ul>%s</ul>
+            <h2>Needs review</h2>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(message, esc(csrf), esc(slug), rows, review, esc(slug)));
   }
 
   private static String sourceLink(String source) {
