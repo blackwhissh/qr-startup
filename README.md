@@ -273,6 +273,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Dish origin (QR-81):** `/manage/passport` can store a dated supplier and place. Guests see that origin only while it is approved and unexpired. Unverified and expired claims stay hidden, and allergen warnings stay on the dish. See [`docs/pilot-qr-81.md`](docs/pilot-qr-81.md).
 
+**Menu suggestions (QR-82):** `/manage/suggestions` drafts notes from the weekly sample. A sample below 20 qualified actions or 20 item opens abstains. Each suggestion cites an item-open metric. The page does not publish the menu. See [`docs/pilot-qr-82.md`](docs/pilot-qr-82.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).

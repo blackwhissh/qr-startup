@@ -28,6 +28,11 @@ public class AnalyticsController {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(weekly.report(company));
   }
 
+  @GetMapping("/api/analytics/menu-sample")
+  public ResponseEntity<?> menuSample(@RequestParam String company) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(MenuSample.fromWeekly(weekly.report(company)));
+  }
+
   @GetMapping("/api/analytics/weekly/export")
   public ResponseEntity<byte[]> weeklyExport(
       @RequestParam String company, @RequestParam(defaultValue = "pdf") String format) {
