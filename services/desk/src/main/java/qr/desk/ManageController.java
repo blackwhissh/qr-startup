@@ -49,6 +49,7 @@ public class ManageController {
   private final QueueStore queue;
   private final SupplierStore suppliers;
   private final RecipeStore recipes;
+  private final PosStore receipts;
   private final String publicOrigin;
 
   public ManageController(
@@ -76,6 +77,7 @@ public class ManageController {
       QueueStore queue,
       SupplierStore suppliers,
       RecipeStore recipes,
+      PosStore receipts,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -101,6 +103,7 @@ public class ManageController {
     this.queue = queue;
     this.suppliers = suppliers;
     this.recipes = recipes;
+    this.receipts = receipts;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -1105,6 +1108,52 @@ public class ManageController {
       if (auth.csrfOk(request)) suppliers.confirm(chosen, id, unit);
       return ResponseEntity.status(303)
           .header("Location", "/manage/suppliers?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/manage/pos")
+  public ResponseEntity<String> posPage(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      HttpSession session = request.getSession(false);
+      String notice = "";
+      if (session != null && session.getAttribute("posNotice") instanceof String stored) {
+        notice = stored;
+        session.removeAttribute("posNotice");
+      }
+      return page(
+          ManagePages.pos(auth.csrf(request), chosen, receipts.mapped(chosen), receipts.unsupported(chosen), notice));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/pos/import")
+  public ResponseEntity<String> posImport(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String sample) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) {
+        PosStore.ImportResult result = receipts.importSample(chosen, sample);
+        String notice =
+            result.stored() == 0 && result.unsupported() == 0 && result.replayed() > 0
+                ? "Replay stored no new receipts."
+                : "Imported " + result.stored() + " receipts. Unsupported rows: " + result.unsupported() + ".";
+        request.getSession(true).setAttribute("posNotice", notice);
+      }
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/pos?slug=" + chosen)
           .cacheControl(CacheControl.noStore())
           .build();
     } catch (ResponseStatusException error) {
