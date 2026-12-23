@@ -34,6 +34,11 @@ function boot() {
 }
 
 function render(source, mode) {
+  const openGroups = [...document.querySelectorAll(".group-toggle[aria-expanded='true']")]
+    .map((button) => button.closest(".group"))
+    .filter(Boolean)
+    .map((group) => group.dataset.groupId)
+    .filter(Boolean);
   const lang = resolveLang(source);
   const brand = applyApprovedTranslations(localize(source, lang), lang);
   const ui = brand.ui || {};
@@ -69,6 +74,7 @@ function render(source, mode) {
   if (brand.layout === "dining") {
     renderDining(brand, ui, mode, openBlock, upcomingOpen, now, lang, availableLangs(source), noticeState);
     watchPage(brand, mode, lang);
+    restoreOpenGroups(openGroups);
     return;
   }
 
@@ -1157,6 +1163,14 @@ function setDrawer(root, open) {
   }
 }
 
+function restoreOpenGroups(ids) {
+  for (const id of ids || []) {
+    const group = document.querySelector(`.group[data-group-id="${CSS.escape(id)}"]`);
+    const button = group && group.querySelector(".group-toggle");
+    if (button) toggleGroup(button, true);
+  }
+}
+
 function toggleGroup(button, forceOpen) {
   const open = forceOpen === true ? true : button.getAttribute("aria-expanded") !== "true" && forceOpen !== false;
   button.setAttribute("aria-expanded", open ? "true" : "false");
@@ -1231,8 +1245,12 @@ function mountFavorites(brand, lang) {
     panel.append(clear);
     document.querySelectorAll("[data-item-id]").forEach((row) => {
       const id = row.getAttribute("data-item-id");
-      const button = el("button", "favorite-toggle", state.items.includes(id) ? (english ? "Saved" : "Gemerkt") : english ? "Save" : "Merken");
+      const saved = state.items.includes(id);
+      const dishName = row.querySelector("strong") ? row.querySelector("strong").textContent : id;
+      const button = el("button", "favorite-toggle", saved ? (english ? "Saved" : "Gemerkt") : english ? "Save" : "Merken");
       button.type = "button";
+      button.setAttribute("aria-pressed", saved ? "true" : "false");
+      button.setAttribute("aria-label", (saved ? (english ? "Saved: " : "Gemerkt: ") : english ? "Save " : "Merken ") + dishName);
       button.addEventListener("click", () => {
         window.KarteFavorites.toggle(brand.id, id);
         render(window.BRAND, entry);

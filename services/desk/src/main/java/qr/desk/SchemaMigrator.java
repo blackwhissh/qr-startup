@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 27;
+  public static final int CURRENT_VERSION = 28;
 
   private final JdbcTemplate jdbc;
 
@@ -76,6 +76,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureWasteTable();
       ensureGroupTables();
       ensurePromotionTables();
+      ensureReplyState();
       return;
     }
 
@@ -606,7 +607,54 @@ public class SchemaMigrator implements ApplicationRunner {
       ensurePromotionTables();
       return;
     }
+    if (targetVersion == 28) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      ensureInvoiceTable();
+      ensureInvoiceInterval();
+      ensureOnboardingTable();
+      ensureAccountCloseTables();
+      ensureReputationTables();
+      ensureKnowledgeTable();
+      ensureChecklistTables();
+      ensureEquipmentTables();
+      ensureContinuityTables();
+      ensureQueueTable();
+      ensureSupplierTables();
+      ensureRecipeTable();
+      ensurePosTable();
+      ensureWasteTable();
+      ensureGroupTables();
+      ensurePromotionTables();
+      ensureReplyState();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureReplyState() {
+    jdbc.execute(
+        """
+        create table if not exists review_reply_state (
+          slug varchar(40) not null,
+          review_id varchar(128) not null,
+          approved_body varchar(2000) not null,
+          posted_body varchar(2000) not null,
+          primary key (slug, review_id)
+        )
+        """);
   }
 
   private void ensurePromotionTables() {
