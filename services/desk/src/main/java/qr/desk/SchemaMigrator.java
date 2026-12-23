@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 25;
+  public static final int CURRENT_VERSION = 26;
 
   private final JdbcTemplate jdbc;
 
@@ -74,6 +74,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureRecipeTable();
       ensurePosTable();
       ensureWasteTable();
+      ensureGroupTables();
       return;
     }
 
@@ -539,7 +540,60 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureWasteTable();
       return;
     }
+    if (targetVersion == 26) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      ensureInvoiceTable();
+      ensureInvoiceInterval();
+      ensureOnboardingTable();
+      ensureAccountCloseTables();
+      ensureReputationTables();
+      ensureKnowledgeTable();
+      ensureChecklistTables();
+      ensureEquipmentTables();
+      ensureContinuityTables();
+      ensureQueueTable();
+      ensureSupplierTables();
+      ensureRecipeTable();
+      ensurePosTable();
+      ensureWasteTable();
+      ensureGroupTables();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureGroupTables() {
+    jdbc.execute(
+        """
+        create table if not exists group_boards (
+          token varchar(32) primary key,
+          slug varchar(40) not null,
+          status varchar(16) not null,
+          expires_at bigint not null
+        )
+        """);
+    jdbc.execute(
+        """
+        create table if not exists group_votes (
+          token varchar(32) not null,
+          voter varchar(64) not null,
+          dish_id varchar(40) not null,
+          primary key (token, voter)
+        )
+        """);
   }
 
   private void ensureWasteTable() {

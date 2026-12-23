@@ -51,6 +51,7 @@ public class ManageController {
   private final RecipeStore recipes;
   private final PosStore receipts;
   private final WasteStore waste;
+  private final GroupStore groups;
   private final String publicOrigin;
 
   public ManageController(
@@ -80,6 +81,7 @@ public class ManageController {
       RecipeStore recipes,
       PosStore receipts,
       WasteStore waste,
+      GroupStore groups,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
     this.businesses = businesses;
@@ -107,6 +109,7 @@ public class ManageController {
     this.recipes = recipes;
     this.receipts = receipts;
     this.waste = waste;
+    this.groups = groups;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
 
@@ -1118,6 +1121,83 @@ public class ManageController {
     } catch (BusinessService.ManageException error) {
       return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
     }
+  }
+
+  @GetMapping("/manage/group")
+  public ResponseEntity<String> groupDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      HttpSession session = request.getSession(false);
+      String link = "";
+      if (session != null && session.getAttribute("groupLink") instanceof String stored) {
+        link = stored;
+        session.removeAttribute("groupLink");
+      }
+      return page(ManagePages.groupDesk(auth.csrf(request), chosen, link));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/group")
+  public ResponseEntity<String> groupOpen(HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) {
+        request.getSession(true).setAttribute("groupLink", "/group/" + groups.open(chosen));
+      }
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/group?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/group/revoke")
+  public ResponseEntity<String> groupRevoke(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String token) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) groups.revoke(chosen, token);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/group?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/group/{token}")
+  public ResponseEntity<String> groupGuest(@PathVariable String token) {
+    GroupStore.Board board = groups.board(token);
+    if (board == null) return ResponseEntity.status(404).body("This group link is no longer available.");
+    return page(ManagePages.groupGuest(token, groups.tally(token)));
+  }
+
+  @PostMapping("/group/{token}")
+  public ResponseEntity<String> groupVote(
+      @PathVariable String token,
+      @RequestParam(defaultValue = "") String voter,
+      @RequestParam(defaultValue = "") String dish) {
+    if (!groups.vote(token, voter, dish)) {
+      return ResponseEntity.status(404).body("This group link is no longer available.");
+    }
+    return ResponseEntity.status(303)
+        .header("Location", "/group/" + token)
+        .cacheControl(CacheControl.noStore())
+        .build();
   }
 
   @GetMapping("/manage/waste")

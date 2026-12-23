@@ -173,6 +173,7 @@ final class ManagePages {
               <a href="/manage/discrepancies?slug=%s">Bills</a>
               <a href="/manage/leaks?slug=%s">Leaks</a>
               <a href="/manage/waste?slug=%s">Waste</a>
+              <a href="/manage/group?slug=%s">Group</a>
             </div>
           </section>
         </main>
@@ -182,6 +183,7 @@ final class ManagePages {
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
                 switcher.toString(),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -352,6 +354,72 @@ final class ManagePages {
         </main>
         """
             .formatted(message, esc(csrf), esc(slug), compared, waiting, esc(slug)));
+  }
+
+  static String groupDesk(String csrf, String slug, String link) {
+    String shown = link == null || link.isBlank() ? "" : "<p>Share <a href=\"" + esc(link) + "\">" + esc(link) + "</a></p>";
+    return layout(
+        "Group",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Group shortlist</p>
+            <h1>Open a shared vote</h1>
+            <p class="lede">The link expires after 4 hours. Guests vote for one dish. Dietary notes stay on their device.</p>
+            %s
+            <form method="post" action="/manage/group">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Open link</button>
+            </form>
+            <form method="post" action="/manage/group/revoke">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Token <input name="token" required></label>
+              <button type="submit">Revoke link</button>
+            </form>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(shown, esc(csrf), esc(slug), esc(csrf), esc(slug), esc(slug)));
+  }
+
+  static String groupGuest(String token, List<GroupStore.Vote> votes) {
+    StringBuilder rows = new StringBuilder();
+    for (GroupStore.Vote vote : votes) {
+      rows.append("<li>").append(esc(vote.dishId())).append(" · ").append(vote.votes()).append("</li>");
+    }
+    if (rows.isEmpty()) rows.append("<li>No votes yet.</li>");
+    return layout(
+        "Group vote",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Group shortlist</p>
+            <h1>Vote for one dish</h1>
+            <p class="lede">Your vote is anonymous. A second vote replaces the first. Dietary notes stay on this device and are not sent.</p>
+            <form method="post" action="/group/%s" id="group-vote">
+              <input type="hidden" name="voter" id="group-voter">
+              <label>Dish id <input name="dish" required></label>
+              <button type="submit">Join and vote</button>
+            </form>
+            <ul>%s</ul>
+          </section>
+        </main>
+        <script>
+          (function () {
+            var key = "qr-group-voter";
+            var voter = localStorage.getItem(key);
+            if (!voter) {
+              voter = Math.random().toString(16).slice(2) + Date.now().toString(16);
+              localStorage.setItem(key, voter);
+            }
+            document.getElementById("group-voter").value = voter;
+          })();
+        </script>
+        """
+            .formatted(esc(token), rows));
   }
 
   static String waste(String csrf, String slug, List<WasteStore.Entry> entries, String notice) {

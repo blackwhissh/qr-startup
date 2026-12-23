@@ -93,6 +93,18 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v25UpgradeAddsGroupBoards() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 25 where singleton = 1");
+    jdbc.execute("drop table group_votes");
+    jdbc.execute("drop table group_boards");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from group_boards", Integer.class));
+  }
+
+  @Test
   void v24UpgradeAddsWasteEntries() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 24 where singleton = 1");
