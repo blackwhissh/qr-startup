@@ -267,6 +267,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Waste log (QR-78):** `/manage/waste` records surplus, disposal, and recovery. Recovery cannot exceed surplus. Estimated savings stay separate from paid revenue. See [`docs/pilot-qr-78.md`](docs/pilot-qr-78.md).
 
+**Local favorites (QR-79):** The guest card can save dishes on the device after an opt-in. Declining leaves the menu usable. Clearing removes the saved dishes. See [`docs/pilot-qr-79.md`](docs/pilot-qr-79.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
