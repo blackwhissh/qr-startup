@@ -35,6 +35,9 @@ jobs:
       - name: Verify
         run: mvn -B -pl services/content,services/analytics,services/desk -am verify
 
+      - name: Local search checks
+        run: node page/search-check.mjs && node page/search-check.test.mjs
+
       - name: Internal boundary checks
         run: bash scripts/check-internal-boundary.sh
 

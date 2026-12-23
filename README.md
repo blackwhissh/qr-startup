@@ -275,6 +275,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Menu suggestions (QR-82):** `/manage/suggestions` drafts notes from the weekly sample. A sample below 20 qualified actions or 20 item opens abstains. Each suggestion cites an item-open metric. The page does not publish the menu. See [`docs/pilot-qr-82.md`](docs/pilot-qr-82.md).
 
+**Local search checks (QR-83):** `node page/search-check.mjs` checks localized canonicals, robots flags, sitemap membership, and structured data. A failed fixture names the route. The check does not promise a ranking or an AI placement. See [`docs/pilot-qr-83.md`](docs/pilot-qr-83.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
