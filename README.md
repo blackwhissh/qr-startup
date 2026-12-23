@@ -263,6 +263,8 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Bill discrepancies (QR-76):** `/manage/discrepancies` flags a sale whose charge differs from the published menu price. An authorized discount is left out. The page does not change a price. See [`docs/pilot-qr-76.md`](docs/pilot-qr-76.md).
 
+**Profit exceptions (QR-77):** `/manage/leaks` lists refunds, unexplained discounts, and negative margins. Each row links to the receipt or the margin record. Missing data hides the alert. See [`docs/pilot-qr-77.md`](docs/pilot-qr-77.md).
+
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
 **Location memberships (QR-32):** Legacy owners keep their business. Owner and admin may view, edit, export, and open billing for assigned locations. Managers may view and edit. Staff may view analytics only. Review sync stays with the operator. See [`docs/pilot-qr-32.md`](docs/pilot-qr-32.md).
