@@ -1188,6 +1188,49 @@ function textLink(action, className) {
   return link;
 }
 
+function mountFavorites(brand, lang) {
+  if (!window.KarteFavorites || params.get("print") === "cards") return;
+  const english = lang === "en";
+  const panel = el("section", "favorites");
+  panel.id = "favorites";
+  const state = window.KarteFavorites.read();
+  if (!state || state.brandId !== brand.id) {
+    panel.append(el("p", "", english ? "Save dishes on this device?" : "Gerichte auf diesem Gerät merken?"));
+    const yes = el("button", "", english ? "Save dishes" : "Gerichte merken");
+    yes.type = "button";
+    yes.addEventListener("click", () => {
+      window.KarteFavorites.optIn(brand.id);
+      render(window.BRAND, entry);
+    });
+    const no = el("button", "", english ? "Not now" : "Nicht jetzt");
+    no.type = "button";
+    no.addEventListener("click", () => panel.remove());
+    panel.append(yes, no);
+  } else {
+    panel.append(
+      el("p", "", english ? "Saved on this device: " + state.items.length : "Auf diesem Gerät gemerkt: " + state.items.length)
+    );
+    const clear = el("button", "", english ? "Clear saved dishes" : "Gemerkte Gerichte löschen");
+    clear.type = "button";
+    clear.addEventListener("click", () => {
+      window.KarteFavorites.clear();
+      render(window.BRAND, entry);
+    });
+    panel.append(clear);
+    document.querySelectorAll("[data-item-id]").forEach((row) => {
+      const id = row.getAttribute("data-item-id");
+      const button = el("button", "favorite-toggle", state.items.includes(id) ? (english ? "Saved" : "Gemerkt") : english ? "Save" : "Merken");
+      button.type = "button";
+      button.addEventListener("click", () => {
+        window.KarteFavorites.toggle(brand.id, id);
+        render(window.BRAND, entry);
+      });
+      row.append(button);
+    });
+  }
+  app.append(panel);
+}
+
 function trackingChoice() {
   try {
     return localStorage.getItem("qr-tracking");
@@ -1260,6 +1303,7 @@ function mountPrivacyChrome(lang) {
 
 function watchPage(brand, mode, lang) {
   if (document.body.hasAttribute("data-demo")) return;
+  mountFavorites(brand, lang);
   mountPrivacyChrome(lang);
   if (trackingAllowed()) recordEvent(brand, mode, lang, "scan", "");
   document.addEventListener("click", (event) => {
