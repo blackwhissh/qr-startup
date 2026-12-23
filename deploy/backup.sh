@@ -198,7 +198,7 @@ manifest = {
     "expected_app_schema": {
         "content": 7,
         "analytics": 6,
-        "desk": 24,
+        "desk": 25,
     },
     "row_counts": {
         "content.companies": int("$COMPANIES" or 0),
