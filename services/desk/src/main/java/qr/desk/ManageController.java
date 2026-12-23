@@ -1117,6 +1117,38 @@ public class ManageController {
     }
   }
 
+  @GetMapping("/manage/leaks")
+  public ResponseEntity<String> leaksPage(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      java.util.Map<String, String> prices = new java.util.LinkedHashMap<>();
+      try {
+        BrandProfile profile = profiles.publishedProfile(chosen);
+        if (profile.groups() != null) {
+          for (BrandProfile.MenuGroup group : profile.groups()) {
+            if (group.items() == null) continue;
+            for (BrandProfile.Dish dish : group.items()) prices.put(dish.id(), dish.price());
+          }
+        }
+      } catch (RuntimeException ignored) {
+        prices.clear();
+      }
+      return page(
+          ManagePages.leaks(
+              chosen,
+              ProfitLeak.scan(
+                  chosen,
+                  receipts.mapped(chosen),
+                  prices,
+                  recipes.estimates(chosen, prices, suppliers.confirmed(chosen)))));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
   @GetMapping("/manage/discrepancies")
   public ResponseEntity<String> discrepanciesPage(
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {

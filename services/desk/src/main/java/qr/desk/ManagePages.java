@@ -171,6 +171,7 @@ final class ManagePages {
               <a href="/manage/margins?slug=%s">Margins</a>
               <a href="/manage/pos?slug=%s">Till</a>
               <a href="/manage/discrepancies?slug=%s">Bills</a>
+              <a href="/manage/leaks?slug=%s">Leaks</a>
             </div>
           </section>
         </main>
@@ -180,6 +181,7 @@ final class ManagePages {
                 signOut(csrf),
                 esc(account.companyName() == null ? "Your business" : account.companyName()),
                 switcher.toString(),
+                esc(slug),
                 esc(slug),
                 esc(slug),
                 esc(slug),
@@ -348,6 +350,36 @@ final class ManagePages {
         </main>
         """
             .formatted(message, esc(csrf), esc(slug), compared, waiting, esc(slug)));
+  }
+
+  static String leaks(String slug, List<ProfitLeak.ExceptionRow> rows) {
+    StringBuilder list = new StringBuilder();
+    for (ProfitLeak.ExceptionRow row : rows) {
+      list.append("<li>")
+          .append(esc(row.kind()))
+          .append(" · <a href=\"")
+          .append(esc(row.href()))
+          .append("\">")
+          .append(esc(row.record()))
+          .append("</a> · ")
+          .append(esc(row.detail()))
+          .append("</li>");
+    }
+    if (list.isEmpty()) list.append("<li>No profit exceptions.</li>");
+    return layout(
+        "Leaks",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Profit exceptions</p>
+            <h1>Review linked exceptions</h1>
+            <p class="lede">Each row links to a receipt or a margin record. Missing data hides the alert. This page does not score staff.</p>
+            <ul>%s</ul>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(list, esc(slug)));
   }
 
   static String discrepancies(String slug, List<DiscrepancyCheck.Flag> flags) {
