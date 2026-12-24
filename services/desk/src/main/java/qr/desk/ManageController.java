@@ -53,6 +53,7 @@ public class ManageController {
   private final WasteStore waste;
   private final GroupStore groups;
   private final PromotionStore promotions;
+  private final RosterStore roster;
   private final ReviewReplyWriter replies;
   private final String publicOrigin;
 
@@ -85,6 +86,7 @@ public class ManageController {
       WasteStore waste,
       GroupStore groups,
       PromotionStore promotions,
+      RosterStore roster,
       ReviewReplyWriter replies,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
@@ -115,6 +117,7 @@ public class ManageController {
     this.waste = waste;
     this.groups = groups;
     this.promotions = promotions;
+    this.roster = roster;
     this.replies = replies;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
@@ -1244,6 +1247,77 @@ public class ManageController {
     }
     String code = promotions.open(slug, placement);
     return page(ManagePages.promotionGuest(campaign, code));
+  }
+
+  @GetMapping("/manage/roster")
+  public ResponseEntity<String> rosterDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      return page(ManagePages.rosterDesk(auth.csrf(request), chosen, roster.shifts(chosen), roster.swaps(chosen)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/roster/sample")
+  public ResponseEntity<String> rosterSample(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) roster.loadSample(chosen);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/roster?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/roster/swap")
+  public ResponseEntity<String> rosterSwap(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String shift,
+      @RequestParam(defaultValue = "") String replacement) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) {
+        roster.requestSwap(chosen, Long.parseLong(shift.trim()), replacement);
+      }
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/roster?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (RuntimeException error) {
+      return page(ManagePages.note("Choose a shift number from this location.", auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/roster/approve")
+  public ResponseEntity<String> rosterApprove(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String swap) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) roster.approve(chosen, Long.parseLong(swap.trim()));
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/roster?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (RuntimeException error) {
+      return page(ManagePages.note("Choose an open swap from this location.", auth.csrf(request)));
+    }
   }
 
   @GetMapping("/manage/group")

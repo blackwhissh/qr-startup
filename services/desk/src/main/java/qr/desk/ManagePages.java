@@ -176,6 +176,7 @@ final class ManagePages {
               <a href="/manage/group?slug=%s">Group</a>
               <a href="/manage/suggestions?slug=%s">Suggestions</a>
               <a href="/manage/promotion?slug=%s">Promotion</a>
+              <a href="/manage/roster?slug=%s">Roster</a>
             </div>
           </section>
         </main>
@@ -212,6 +213,82 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
+                esc(slug),
+                esc(slug)));
+  }
+
+  static String rosterDesk(
+      String csrf, String slug, java.util.List<RosterStore.Shift> shifts, java.util.List<RosterStore.Swap> swaps) {
+    StringBuilder rows = new StringBuilder();
+    if (shifts.isEmpty()) rows.append("<p>No shifts are saved.</p>");
+    for (RosterStore.Shift shift : shifts) {
+      rows.append("<p>")
+          .append(esc(shift.day()))
+          .append(" ")
+          .append(shift.startHour())
+          .append(":00–")
+          .append(shift.endHour())
+          .append(":00 · ")
+          .append(esc(shift.staff()))
+          .append(shift.sample() ? " · demonstration sample" : "")
+          .append(" · #")
+          .append(shift.id())
+          .append("</p>");
+    }
+    StringBuilder swapRows = new StringBuilder();
+    for (RosterStore.Swap swap : swaps) {
+      swapRows
+          .append("<p>Swap #")
+          .append(swap.id())
+          .append(" for shift #")
+          .append(swap.shiftId())
+          .append(" to ")
+          .append(esc(swap.replacement()))
+          .append(" · ")
+          .append(esc(swap.status()))
+          .append("</p>");
+    }
+    return layout(
+        "Roster",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Staff scheduling demonstration</p>
+            <h1>Shifts and swaps</h1>
+            <p class="lede">This page is a demonstration. Sample shifts are not pilot evidence. Payroll and HR stay outside.</p>
+            <form method="post" action="/manage/roster/sample">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Load demonstration sample</button>
+            </form>
+            %s
+            <form method="post" action="/manage/roster/swap">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Shift number <input name="shift" required></label>
+              <label>Replacement <input name="replacement" required></label>
+              <button type="submit">Request swap</button>
+            </form>
+            %s
+            <form method="post" action="/manage/roster/approve">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Swap number <input name="swap" required></label>
+              <button type="submit">Approve swap</button>
+            </form>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(
+                esc(csrf),
+                esc(slug),
+                rows,
+                esc(csrf),
+                esc(slug),
+                swapRows,
+                esc(csrf),
                 esc(slug),
                 esc(slug)));
   }
