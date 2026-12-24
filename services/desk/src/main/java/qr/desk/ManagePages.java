@@ -180,6 +180,7 @@ final class ManagePages {
               <a href="/manage/rush?slug=%s">Rush</a>
               <a href="/manage/offer?slug=%s">Offer</a>
               <a href="/manage/network?slug=%s">Discover</a>
+              <a href="/manage/bill-check?slug=%s">Bill check</a>
             </div>
           </section>
         </main>
@@ -221,7 +222,123 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String billDesk(
+      String csrf,
+      String slug,
+      boolean exposed,
+      java.util.List<BillCheckStore.Receipt> receipts,
+      java.util.List<BillCheckStore.Dispute> disputes,
+      BillCheckStore.Rate rate) {
+    StringBuilder rows = new StringBuilder();
+    for (BillCheckStore.Receipt receipt : receipts) {
+      rows.append("<p>")
+          .append(esc(receipt.code()))
+          .append(" · ")
+          .append(esc(receipt.item()))
+          .append(" · charged ")
+          .append(receipt.chargedCents())
+          .append(" · published ")
+          .append(receipt.publishedCents())
+          .append(receipt.flagged() ? " · flagged" : " · match")
+          .append(receipt.corrected() ? " · corrected" : "")
+          .append(receipt.sample() ? " · demonstration sample" : "")
+          .append("</p>");
+    }
+    StringBuilder disputeRows = new StringBuilder();
+    for (BillCheckStore.Dispute dispute : disputes) {
+      disputeRows
+          .append("<p>")
+          .append(esc(dispute.code()))
+          .append(" · ")
+          .append(esc(dispute.note()))
+          .append(" · ")
+          .append(esc(dispute.status()))
+          .append("</p>");
+    }
+    String rateText =
+        !rate.known()
+            ? "False-positive rate is unknown until a receipt is flagged."
+            : "False-positive rate: "
+                + String.format(java.util.Locale.ROOT, "%.0f", rate.rate() * 100)
+                + "%. Demonstration limit: 10%."
+                + (rate.rate() > BillCheckStore.MAX_FALSE_POSITIVE
+                    ? " Stop exposing comparisons."
+                    : "");
+    return layout(
+        "Bill check",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Guest bill check demonstration</p>
+            <h1>Receipt comparison</h1>
+            <p class="lede">Comparison stays hidden until you enable it. Sample receipts are not live till data. A corrected flag counts as a false positive.</p>
+            <p>Comparison is %s.</p>
+            <p>%s</p>
+            <form method="post" action="/manage/bill-check/sample">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Load demonstration sample</button>
+            </form>
+            <form method="post" action="/manage/bill-check/expose">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit" name="exposed" value="1">Enable comparison</button>
+              <button type="submit" name="exposed" value="0">Hide comparison</button>
+            </form>
+            %s
+            %s
+            <form method="post" action="/manage/bill-check/correct">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Receipt code <input name="code" required></label>
+              <button type="submit">Mark corrected</button>
+            </form>
+            <p><a href="/bill/%s">Open guest check</a> · <a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(
+                exposed ? "enabled" : "hidden",
+                esc(rateText),
+                esc(csrf),
+                esc(slug),
+                esc(csrf),
+                esc(slug),
+                rows,
+                disputeRows,
+                esc(csrf),
+                esc(slug),
+                esc(slug),
+                esc(slug)));
+  }
+
+  static String billGuest(String slug, BillCheckStore.Receipt receipt, String message) {
+    String result = message == null || message.isBlank() ? "" : "<p>" + esc(message) + "</p>";
+    if (receipt != null) {
+      result +=
+          "<p>"
+              + esc(receipt.item())
+              + ": charged "
+              + receipt.chargedCents()
+              + " cents, published "
+              + receipt.publishedCents()
+              + " cents.</p>";
+    }
+    return layout(
+        "Bill check",
+        "<main class=\"wrap\"><section class=\"card\"><p class=\"kicker\">Demonstration check</p><h1>Check a receipt</h1>"
+            + result
+            + "<form method=\"post\" action=\"/bill/"
+            + esc(slug)
+            + "\"><label>Receipt code <input name=\"code\" required></label><button type=\"submit\">Compare</button></form>"
+            + "<form method=\"post\" action=\"/bill/"
+            + esc(slug)
+            + "/dispute\"><label>Receipt code <input name=\"code\" required></label><label>What looks wrong <input name=\"note\" required></label><button type=\"submit\">Ask for a correction</button></form>"
+            + "</section></main>");
   }
 
   static String networkDesk(String csrf, String slug, NetworkStore.Listing listing) {

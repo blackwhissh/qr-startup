@@ -57,6 +57,7 @@ public class ManageController {
   private final RushStore rush;
   private final OfferStore offers;
   private final NetworkStore network;
+  private final BillCheckStore bills;
   private final ReviewReplyWriter replies;
   private final String publicOrigin;
 
@@ -93,6 +94,7 @@ public class ManageController {
       RushStore rush,
       OfferStore offers,
       NetworkStore network,
+      BillCheckStore bills,
       ReviewReplyWriter replies,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
@@ -127,6 +129,7 @@ public class ManageController {
     this.rush = rush;
     this.offers = offers;
     this.network = network;
+    this.bills = bills;
     this.replies = replies;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
@@ -1256,6 +1259,95 @@ public class ManageController {
     }
     String code = promotions.open(slug, placement);
     return page(ManagePages.promotionGuest(campaign, code));
+  }
+
+  @GetMapping("/manage/bill-check")
+  public ResponseEntity<String> billDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      return page(
+          ManagePages.billDesk(
+              auth.csrf(request),
+              chosen,
+              bills.exposed(chosen),
+              bills.receipts(chosen),
+              bills.disputes(chosen),
+              bills.rate(chosen)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/bill-check/sample")
+  public ResponseEntity<String> billSample(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    return billRedirect(request, slug, bills::loadSample);
+  }
+
+  @PostMapping("/manage/bill-check/expose")
+  public ResponseEntity<String> billExpose(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "0") String exposed) {
+    return billRedirect(request, slug, chosen -> bills.expose(chosen, "1".equals(exposed)));
+  }
+
+  @PostMapping("/manage/bill-check/correct")
+  public ResponseEntity<String> billCorrect(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String code) {
+    return billRedirect(request, slug, chosen -> bills.correct(chosen, code));
+  }
+
+  private ResponseEntity<String> billRedirect(
+      HttpServletRequest request, String slug, java.util.function.Consumer<String> action) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) action.accept(chosen);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/bill-check?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/bill/{slug}")
+  public ResponseEntity<String> billGuest(@PathVariable String slug) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    String message = bills.exposed(slug) ? "" : "Comparison is hidden for this location.";
+    return page(ManagePages.billGuest(slug, null, message));
+  }
+
+  @PostMapping("/bill/{slug}")
+  public ResponseEntity<String> billCompare(
+      @PathVariable String slug, @RequestParam(defaultValue = "") String code) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    if (!bills.exposed(slug)) {
+      return page(ManagePages.billGuest(slug, null, "Comparison is hidden for this location."));
+    }
+    BillCheckStore.Receipt receipt = bills.find(slug, code);
+    if (receipt == null) return page(ManagePages.billGuest(slug, null, "That receipt was not found."));
+    return page(ManagePages.billGuest(slug, receipt, ""));
+  }
+
+  @PostMapping("/bill/{slug}/dispute")
+  public ResponseEntity<String> billDispute(
+      @PathVariable String slug,
+      @RequestParam(defaultValue = "") String code,
+      @RequestParam(defaultValue = "") String note) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    boolean saved = bills.dispute(slug, code, note);
+    return page(
+        ManagePages.billGuest(
+            slug, null, saved ? "Correction request saved." : "Comparison is hidden or the receipt was not found."));
   }
 
   @GetMapping("/manage/network")
