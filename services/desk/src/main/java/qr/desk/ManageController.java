@@ -56,6 +56,7 @@ public class ManageController {
   private final RosterStore roster;
   private final RushStore rush;
   private final OfferStore offers;
+  private final NetworkStore network;
   private final ReviewReplyWriter replies;
   private final String publicOrigin;
 
@@ -91,6 +92,7 @@ public class ManageController {
       RosterStore roster,
       RushStore rush,
       OfferStore offers,
+      NetworkStore network,
       ReviewReplyWriter replies,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
@@ -124,6 +126,7 @@ public class ManageController {
     this.roster = roster;
     this.rush = rush;
     this.offers = offers;
+    this.network = network;
     this.replies = replies;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
@@ -1253,6 +1256,61 @@ public class ManageController {
     }
     String code = promotions.open(slug, placement);
     return page(ManagePages.promotionGuest(campaign, code));
+  }
+
+  @GetMapping("/manage/network")
+  public ResponseEntity<String> networkDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      return page(ManagePages.networkDesk(auth.csrf(request), chosen, network.current(chosen)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/network/sample")
+  public ResponseEntity<String> networkSample(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) network.loadSample(chosen, chosen);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/network?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/network")
+  public ResponseEntity<String> networkSave(
+      HttpServletRequest request,
+      @RequestParam(defaultValue = "") String slug,
+      @RequestParam(defaultValue = "") String name,
+      @RequestParam(defaultValue = "") String opt) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) network.save(chosen, name, "in".equals(opt), false);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/network?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/discover")
+  public ResponseEntity<String> discoverGuest() {
+    return page(ManagePages.discoverGuest(network.discover()));
   }
 
   @GetMapping("/manage/offer")
