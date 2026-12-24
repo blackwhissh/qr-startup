@@ -291,7 +291,7 @@ final class ManagePages {
           <section class="card">
             <p class="kicker">Retention demonstration</p>
             <h1>Renewal window sample</h1>
-            <p class="lede">These rows are demonstration venues stored in the database. They are not paid-renewal evidence. Targets are 85% handover acknowledgement, three paid renewals, and under 30 minutes of monthly support.</p>
+            <p class="lede">These rows are demonstration venues stored in the database. They are not paid-renewal evidence. Targets are 85 percent handover acknowledgement, three paid renewals, and under 30 minutes of monthly support.</p>
             %s
             <p><a href="/manage?slug=%s">Back</a></p>
           </section>
