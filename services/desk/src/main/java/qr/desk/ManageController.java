@@ -55,6 +55,7 @@ public class ManageController {
   private final PromotionStore promotions;
   private final RosterStore roster;
   private final RushStore rush;
+  private final OfferStore offers;
   private final ReviewReplyWriter replies;
   private final String publicOrigin;
 
@@ -89,6 +90,7 @@ public class ManageController {
       PromotionStore promotions,
       RosterStore roster,
       RushStore rush,
+      OfferStore offers,
       ReviewReplyWriter replies,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
@@ -121,6 +123,7 @@ public class ManageController {
     this.promotions = promotions;
     this.roster = roster;
     this.rush = rush;
+    this.offers = offers;
     this.replies = replies;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
@@ -1250,6 +1253,78 @@ public class ManageController {
     }
     String code = promotions.open(slug, placement);
     return page(ManagePages.promotionGuest(campaign, code));
+  }
+
+  @GetMapping("/manage/offer")
+  public ResponseEntity<String> offerDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      OfferStore.Offer offer = offers.current(chosen);
+      return page(ManagePages.offerDesk(auth.csrf(request), chosen, offer, offers.marginCents(offer)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/offer/sample")
+  public ResponseEntity<String> offerSample(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    return offerRedirect(request, slug, offers::loadSample);
+  }
+
+  @PostMapping("/manage/offer/review")
+  public ResponseEntity<String> offerReview(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    return offerRedirect(request, slug, offers::reviewSafety);
+  }
+
+  @PostMapping("/manage/offer/cancel-claim")
+  public ResponseEntity<String> offerCancelClaim(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    return offerRedirect(request, slug, chosen -> offers.cancelClaim(chosen));
+  }
+
+  @PostMapping("/manage/offer/cancel")
+  public ResponseEntity<String> offerCancel(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    return offerRedirect(request, slug, offers::cancelOffer);
+  }
+
+  private ResponseEntity<String> offerRedirect(
+      HttpServletRequest request, String slug, java.util.function.Consumer<String> action) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) action.accept(chosen);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/offer?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/offer/{slug}")
+  public ResponseEntity<String> offerGuest(@PathVariable String slug) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    OfferStore.Offer offer = offers.current(slug);
+    if (!offers.visible(offer)) return page(ManagePages.offerGuest(slug, null));
+    return page(ManagePages.offerGuest(slug, offer));
+  }
+
+  @PostMapping("/offer/{slug}/claim")
+  public ResponseEntity<String> offerClaim(@PathVariable String slug) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    offers.claim(slug);
+    return ResponseEntity.status(303)
+        .header("Location", "/offer/" + slug)
+        .cacheControl(CacheControl.noStore())
+        .build();
   }
 
   @GetMapping("/manage/rush")
