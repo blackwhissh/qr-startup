@@ -179,6 +179,7 @@ final class ManagePages {
               <a href="/manage/roster?slug=%s">Roster</a>
               <a href="/manage/rush?slug=%s">Rush</a>
               <a href="/manage/offer?slug=%s">Offer</a>
+              <a href="/manage/network?slug=%s">Discover</a>
             </div>
           </section>
         </main>
@@ -219,7 +220,64 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String networkDesk(String csrf, String slug, NetworkStore.Listing listing) {
+    String state =
+        listing == null
+            ? "<p>This location is not listed.</p>"
+            : "<p>"
+                + esc(listing.publicName())
+                + (listing.optedIn() ? " is listed." : " is not listed.")
+                + (listing.sample() ? " Demonstration sample." : "")
+                + "</p>";
+    return layout(
+        "Discover",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Local discovery demonstration</p>
+            <h1>Opt in to the public list</h1>
+            <p class="lede">A venue appears only after it opts in. The list shows a public name and the place page. No shared visitor id is stored, and tracking is not pooled across venues.</p>
+            %s
+            <form method="post" action="/manage/network/sample">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Load demonstration sample</button>
+            </form>
+            <form method="post" action="/manage/network">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <label>Public name <input name="name" required></label>
+              <button type="submit" name="opt" value="in">Opt in</button>
+              <button type="submit" name="opt" value="out">Opt out</button>
+            </form>
+            <p><a href="/discover">Open discovery</a> · <a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(state, esc(csrf), esc(slug), esc(csrf), esc(slug), esc(slug)));
+  }
+
+  static String discoverGuest(java.util.List<NetworkStore.Listing> listings) {
+    StringBuilder rows = new StringBuilder();
+    if (listings.isEmpty()) rows.append("<p>No venue has opted in.</p>");
+    for (NetworkStore.Listing listing : listings) {
+      rows.append("<p><a href=\"/places/")
+          .append(esc(listing.slug()))
+          .append("/\">")
+          .append(esc(listing.publicName()))
+          .append("</a>");
+      if (listing.sample()) rows.append(" · demonstration sample");
+      rows.append("</p>");
+    }
+    return layout(
+        "Discover",
+        "<main class=\"wrap\"><section class=\"card\"><p class=\"kicker\">Demonstration list</p><h1>Opted-in places</h1><p>This list uses public names only. It does not follow a visitor across venues.</p>"
+            + rows
+            + "</section></main>");
   }
 
   static String offerDesk(String csrf, String slug, OfferStore.Offer offer, Integer marginCents) {

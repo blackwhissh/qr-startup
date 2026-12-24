@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 31;
+  public static final int CURRENT_VERSION = 32;
 
   private final JdbcTemplate jdbc;
 
@@ -80,6 +80,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureRosterTables();
       ensureRushTable();
       ensureOfferTable();
+      ensureNetworkTable();
       return;
     }
 
@@ -752,7 +753,57 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureOfferTable();
       return;
     }
+    if (targetVersion == 32) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      ensureInvoiceTable();
+      ensureInvoiceInterval();
+      ensureOnboardingTable();
+      ensureAccountCloseTables();
+      ensureReputationTables();
+      ensureKnowledgeTable();
+      ensureChecklistTables();
+      ensureEquipmentTables();
+      ensureContinuityTables();
+      ensureQueueTable();
+      ensureSupplierTables();
+      ensureRecipeTable();
+      ensurePosTable();
+      ensureWasteTable();
+      ensureGroupTables();
+      ensurePromotionTables();
+      ensureReplyState();
+      ensureRosterTables();
+      ensureRushTable();
+      ensureOfferTable();
+      ensureNetworkTable();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureNetworkTable() {
+    jdbc.execute(
+        """
+        create table if not exists network_listings (
+          slug varchar(40) primary key,
+          public_name varchar(120) not null,
+          opted_in boolean not null,
+          sample boolean not null
+        )
+        """);
   }
 
   private void ensureOfferTable() {
