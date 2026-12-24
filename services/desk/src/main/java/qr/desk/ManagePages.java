@@ -182,6 +182,9 @@ final class ManagePages {
               <a href="/manage/network?slug=%s">Discover</a>
               <a href="/manage/bill-check?slug=%s">Bill check</a>
               <a href="/manage/loyalty?slug=%s">Loyalty</a>
+              <a href="/manage/response?slug=%s">Response</a>
+              <a href="/manage/retention?slug=%s">Retention</a>
+              <a href="/manage/review-check?slug=%s">Review check</a>
             </div>
           </section>
         </main>
@@ -225,7 +228,107 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
+                esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String responseDesk(String csrf, String slug, SampleMetricStore.Response sample) {
+    String body =
+        sample.inconclusive()
+            ? "<p>" + esc(sample.note()) + "</p>"
+            : "<p>Requests "
+                + sample.requests()
+                + " · acknowledged within three minutes "
+                + sample.onTime()
+                + " · missed "
+                + sample.missed()
+                + " · "
+                + (sample.meets() ? "meets the 80% bar" : "below the 80% bar")
+                + "</p><p>"
+                + esc(sample.note())
+                + "</p>";
+    return layout(
+        "Response",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Staffed response demonstration</p>
+            <h1>Acknowledgement sample</h1>
+            <p class="lede">These rows are a demonstration sample stored in the database. They are not live shift evidence. Missed requests stay in the denominator. Zero traffic is inconclusive.</p>
+            %s
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(body, esc(slug)));
+  }
+
+  static String retentionDesk(String csrf, String slug, java.util.List<SampleMetricStore.Retention> samples) {
+    StringBuilder rows = new StringBuilder();
+    for (SampleMetricStore.Retention sample : samples) {
+      rows.append("<p>")
+          .append(esc(sample.venue()))
+          .append(" · handovers ")
+          .append(sample.handovers())
+          .append(" · acknowledged ")
+          .append(sample.acknowledged())
+          .append(" (")
+          .append(sample.ackPercent())
+          .append("%) · renewals ")
+          .append(sample.renewals())
+          .append(" · support ")
+          .append(sample.supportMinutes())
+          .append(" minutes · ")
+          .append(sample.meets() ? "meets the targets" : "misses the targets")
+          .append(" · demonstration sample</p>");
+    }
+    return layout(
+        "Retention",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Retention demonstration</p>
+            <h1>Renewal window sample</h1>
+            <p class="lede">These rows are demonstration venues stored in the database. They are not paid-renewal evidence. Targets are 85 percent handover acknowledgement, three paid renewals, and under 30 minutes of monthly support.</p>
+            %s
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(rows, esc(slug)));
+  }
+
+  static String reviewCheckDesk(String csrf, String slug, SampleMetricStore.ReviewRead sample) {
+    String body =
+        sample == null
+            ? "<p>No demonstration review read is stored.</p>"
+            : "<p>Listing "
+                + esc(sample.listingId())
+                + " · sync "
+                + esc(sample.syncId())
+                + " · "
+                + (sample.matched() ? "provider ids match" : "provider ids differ")
+                + " · freshness "
+                + esc(sample.freshness())
+                + " · "
+                + (sample.revokedStopped() ? "revoked sync stayed stopped" : "revoked sync did not stop")
+                + " · demonstration sample</p>";
+    return layout(
+        "Review check",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Review read demonstration</p>
+            <h1>Provider id sample</h1>
+            <p class="lede">This row is a demonstration sample stored in the database. It keeps provider ids and freshness only. It is not a live Google read.</p>
+            %s
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(body, esc(slug)));
   }
 
   static String loyaltyDesk(String csrf, String slug, java.util.List<LoyaltyStore.BreakEven> samples) {

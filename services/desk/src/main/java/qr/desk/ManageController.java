@@ -59,6 +59,7 @@ public class ManageController {
   private final NetworkStore network;
   private final BillCheckStore bills;
   private final LoyaltyStore loyalty;
+  private final SampleMetricStore samples;
   private final ReviewReplyWriter replies;
   private final String publicOrigin;
 
@@ -97,6 +98,7 @@ public class ManageController {
       NetworkStore network,
       BillCheckStore bills,
       LoyaltyStore loyalty,
+      SampleMetricStore samples,
       ReviewReplyWriter replies,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
@@ -133,6 +135,7 @@ public class ManageController {
     this.network = network;
     this.bills = bills;
     this.loyalty = loyalty;
+    this.samples = samples;
     this.replies = replies;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
@@ -1264,11 +1267,54 @@ public class ManageController {
     return page(ManagePages.promotionGuest(campaign, code));
   }
 
+  @GetMapping("/manage/response")
+  public ResponseEntity<String> responseDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      samples.loadResponse(chosen);
+      return page(ManagePages.responseDesk(auth.csrf(request), chosen, samples.response(chosen)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/manage/retention")
+  public ResponseEntity<String> retentionDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      samples.loadRetention(chosen);
+      return page(ManagePages.retentionDesk(auth.csrf(request), chosen, samples.retention(chosen)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/manage/review-check")
+  public ResponseEntity<String> reviewCheckDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      samples.loadReview(chosen);
+      return page(ManagePages.reviewCheckDesk(auth.csrf(request), chosen, samples.review(chosen)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
   @GetMapping("/manage/loyalty")
   public ResponseEntity<String> loyaltyDesk(
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
     try {
       String chosen = supplierSlug(request, slug);
+      loyalty.loadSample(chosen);
       return page(ManagePages.loyaltyDesk(auth.csrf(request), chosen, loyalty.samples(chosen)));
     } catch (ResponseStatusException error) {
       throw error;
@@ -1333,6 +1379,7 @@ public class ManageController {
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
     try {
       String chosen = supplierSlug(request, slug);
+      bills.loadSample(chosen);
       return page(
           ManagePages.billDesk(
               auth.csrf(request),
@@ -1422,6 +1469,7 @@ public class ManageController {
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
     try {
       String chosen = supplierSlug(request, slug);
+      network.loadSample(chosen, chosen);
       return page(ManagePages.networkDesk(auth.csrf(request), chosen, network.current(chosen)));
     } catch (ResponseStatusException error) {
       throw error;
@@ -1477,6 +1525,7 @@ public class ManageController {
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
     try {
       String chosen = supplierSlug(request, slug);
+      offers.loadSample(chosen);
       OfferStore.Offer offer = offers.current(chosen);
       return page(ManagePages.offerDesk(auth.csrf(request), chosen, offer, offers.marginCents(offer)));
     } catch (ResponseStatusException error) {
@@ -1549,6 +1598,7 @@ public class ManageController {
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
     try {
       String chosen = supplierSlug(request, slug);
+      rush.loadSample(chosen);
       return page(
           ManagePages.rushDesk(auth.csrf(request), chosen, rush.evaluate(chosen), rush.rows(chosen).size()));
     } catch (ResponseStatusException error) {
@@ -1580,6 +1630,7 @@ public class ManageController {
       HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
     try {
       String chosen = supplierSlug(request, slug);
+      roster.loadSample(chosen);
       return page(ManagePages.rosterDesk(auth.csrf(request), chosen, roster.shifts(chosen), roster.swaps(chosen)));
     } catch (ResponseStatusException error) {
       throw error;

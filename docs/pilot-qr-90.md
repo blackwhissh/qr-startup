@@ -13,5 +13,5 @@
 
 ## Behavior
 
-- `/manage/bill-check` loads the sample, enables or hides comparison, and records corrections.
+- `/manage/bill-check` stores the sample receipts in the desk database on first open, enables or hides comparison, and records corrections.
 - `/bill/{slug}` accepts a receipt code and shows the charged and published amounts only while comparison is enabled.

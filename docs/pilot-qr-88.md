@@ -12,6 +12,6 @@
 
 ## Behavior
 
-- `/manage/offer` can load the sample, record the safety review, and cancel the offer.
+- `/manage/offer` stores the sample in the desk database on first open, then records the safety review or cancels the offer.
 - `/offer/{slug}` shows the offer only while it is reviewed and not cancelled.
 - The page does not list offers from other venues.
