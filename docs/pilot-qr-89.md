@@ -12,6 +12,6 @@
 
 ## Behavior
 
-- `/manage/network` can load a labeled sample listing, opt in, or opt out.
+- `/manage/network` stores a labeled sample listing in the desk database on first open. The owner can opt out.
 - Opting out removes the venue from `/discover`.
 - A venue that never opted in stays absent.

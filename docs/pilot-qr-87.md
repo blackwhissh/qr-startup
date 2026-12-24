@@ -12,6 +12,6 @@
 
 ## Behavior
 
-- `/manage/rush` can load the sample once.
+- `/manage/rush` stores the labeled sample in the desk database on first open.
 - The page records both holdout errors.
 - Another location does not see this sample.

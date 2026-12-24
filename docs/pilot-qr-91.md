@@ -14,4 +14,4 @@
 ## Behavior
 
 - `/wallet/{slug}` lets a guest opt in, record a visit, and redeem the reward.
-- `/manage/loyalty` loads the demonstration break-even table.
+- `/manage/loyalty` stores the demonstration break-even rows in the desk database on first open.

@@ -70,7 +70,7 @@ Java packages are flat: `qr.content`, `qr.analytics`, `qr.desk` (no deep layered
 | Analytics DB | H2 file `./data/analytics` | Postgres DB `analytics` |
 | Desk DB | H2 file `./data/desk` | Postgres DB `desk` |
 
-Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **7**, desk **34**, analytics **6**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
+Schemas load with `spring.sql.init.mode=always` from each service’s `src/main/resources/schema.sql`. Each service also runs a versioned `SchemaMigrator` that records `schema_meta.version` (content **7**, desk **35**, analytics **6**). Analytics seeds the Linden company row for the guest demo brand and upgrades legacy brand-scoped events when every row maps to a known company. Sample visit history and Google fixture IDs / reviews stay off unless `ANALYTICS_DEMO_FIXTURES=true` (QR-23).
 
 **Tables (summary):**
 
@@ -281,17 +281,19 @@ Compose also sets per-service Postgres URLs and users (`qr_content` / `qr_analyt
 
 **Review reply approval (QR-85):** An owner approves the exact private draft before the mocked provider write. Editing the draft cancels that approval. A duplicate send writes once. Staff cannot post. See [`docs/pilot-qr-85.md`](docs/pilot-qr-85.md).
 
-**Staff roster demonstration (QR-86):** `/manage/roster` can load a labeled sample week. An approved swap changes only that shift. Payroll and HR stay outside. The sample is not pilot evidence. See [`docs/pilot-qr-86.md`](docs/pilot-qr-86.md).
+**Staff roster demonstration (QR-86):** `/manage/roster` stores a labeled sample week in the desk database. An approved swap changes only that shift. Payroll and HR stay outside. The sample is not pilot evidence. See [`docs/pilot-qr-86.md`](docs/pilot-qr-86.md).
 
-**Rush holdout demonstration (QR-87):** `/manage/rush` backtests a labeled sample against a weekday baseline. If the baseline wins, the page abstains and shows no forecast. See [`docs/pilot-qr-87.md`](docs/pilot-qr-87.md).
+**Rush holdout demonstration (QR-87):** `/manage/rush` stores a labeled sample in the desk database and backtests it against a weekday baseline. If the baseline wins, the page abstains and shows no forecast. See [`docs/pilot-qr-87.md`](docs/pilot-qr-87.md).
 
-**Surplus offer demonstration (QR-88):** `/manage/offer` keeps one location's sample offer hidden until a food-safety review. `/offer/{slug}` shows that offer only while it stays open. Margin is an estimate. This is not a marketplace. See [`docs/pilot-qr-88.md`](docs/pilot-qr-88.md).
+**Surplus offer demonstration (QR-88):** `/manage/offer` stores one location's sample offer in the desk database and keeps it hidden until a food-safety review. `/offer/{slug}` shows that offer only while it stays open. Margin is an estimate. This is not a marketplace. See [`docs/pilot-qr-88.md`](docs/pilot-qr-88.md).
 
-**Local discovery demonstration (QR-89):** `/discover` lists only venues that opted in, with a public name and place link. Opting out removes the venue. No shared visitor id is stored. See [`docs/pilot-qr-89.md`](docs/pilot-qr-89.md).
+**Local discovery demonstration (QR-89):** `/manage/network` stores a labeled sample listing in the desk database. `/discover` lists only venues that opted in, with a public name and place link. Opting out removes the venue. No shared visitor id is stored. See [`docs/pilot-qr-89.md`](docs/pilot-qr-89.md).
 
-**Bill check demonstration (QR-90):** `/manage/bill-check` keeps guest comparison hidden until the owner enables it. A corrected flag counts as a false positive. Sample receipts are not live till data. See [`docs/pilot-qr-90.md`](docs/pilot-qr-90.md).
+**Bill check demonstration (QR-90):** `/manage/bill-check` stores sample receipts in the desk database and keeps guest comparison hidden until the owner enables it. A corrected flag counts as a false positive. Sample receipts are not live till data. See [`docs/pilot-qr-90.md`](docs/pilot-qr-90.md).
 
-**Loyalty demonstration (QR-91):** `/wallet/{slug}` counts an opted-in visit once per day. The reward unlocks after 5 visits and redeems once. `/manage/loyalty` shows break-even visits for three demonstration venues, not owner interviews. See [`docs/pilot-qr-91.md`](docs/pilot-qr-91.md).
+**Loyalty demonstration (QR-91):** `/wallet/{slug}` counts an opted-in visit once per day. The reward unlocks after 5 visits and redeems once. `/manage/loyalty` stores break-even visits for three demonstration venues in the desk database. Those rows are not owner interviews. See [`docs/pilot-qr-91.md`](docs/pilot-qr-91.md).
+
+**Sample measurements (QR-47, QR-51, QR-67):** Opening `/manage/response`, `/manage/retention`, or `/manage/review-check` stores a labeled demonstration sample in the desk database and reads the counts back from those rows. The samples are not pilot evidence. See [`docs/pilot-qr-47.md`](docs/pilot-qr-47.md), [`docs/pilot-qr-51.md`](docs/pilot-qr-51.md), and [`docs/pilot-qr-67.md`](docs/pilot-qr-67.md).
 
 **Staff invitations (QR-33):** Owners and admins create a single-use invitation link from `/manage/team`. The link expires after 48 hours. Removing someone ends their current session. The last owner cannot be removed. See [`docs/pilot-qr-33.md`](docs/pilot-qr-33.md).
 
@@ -362,11 +364,11 @@ Covers analytics event ingest, desk auth gates, content root/business routing (Q
 
 ### Migrate / schema
 
-No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 34** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval, onboarding progress, account closure, reputation alerts and private review drafts, staff knowledge cards, shift checklists, equipment labels and incidents, continuity procedures, waiting queue, supplier invoice lines, recipe lines, POS sandbox receipts, waste entries, group shortlists, scheduled promotions, review reply approvals, demonstration roster, rush holdout sample, surplus offer, discovery opt-in, bill check, loyalty wallet); analytics is at **6** (placement snapshot, request id, table requests, encrypted Google connections, and review sync freshness).
+No Flyway/Liquibase. On startup each service runs `schema.sql`, then a versioned `SchemaMigrator` (`schema_meta.version`). **Content is at version 7** (`brand_documents`, `companies.request_key`, menu revision ledger, unpublished drafts, placement codes and revisions); **desk is at version 35** (`create_requests`, location memberships, invitations, recovery tokens, staff inbox, request receipts, handover notes, note acknowledgement, organization plans, subscription events, invoices, invoice interval, onboarding progress, account closure, reputation alerts and private review drafts, staff knowledge cards, shift checklists, equipment labels and incidents, continuity procedures, waiting queue, supplier invoice lines, recipe lines, POS sandbox receipts, waste entries, group shortlists, scheduled promotions, review reply approvals, demonstration roster, rush holdout sample, surplus offer, discovery opt-in, bill check, loyalty wallet, demonstration sample measurements); analytics is at **6** (placement snapshot, request id, table requests, encrypted Google connections, and review sync freshness).
 
 | Starting state | Behaviour |
 | --- | --- |
-| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **7** includes placements and their revision; desk **34** includes memberships, invitations, recovery, and later desk tables; analytics **6** stores placement snapshots, request ids, and review sync state). |
+| Empty DB | `schema.sql` creates baseline tables; migrator stamps the service’s current version (content **7** includes placements and their revision; desk **35** includes memberships, invitations, recovery, and later desk tables; analytics **6** stores placement snapshots, request ids, and review sync state). |
 | Legacy (tables present, no `schema_meta` row) | Migrator adopts the current version (content creates `brand_documents`, `request_key`, the revision ledger, then drafts on the way to **5**; desk adds `create_requests` on the way to **2**). Analytics copies brand-scoped `events` onto `company_id` only when every row maps to a known company slug; unmapped rows abort before rename/drop. |
 | Content already at **1** | Upgrade to **2** adds `brand_documents`; upgrade to **3** adds nullable unique `request_key`; upgrade to **4** adds `brand_revisions` and `brand_price_ledger`. |
 | Content already at **2** | Upgrade to **3** adds `request_key`; upgrade to **4** adds the menu ledger. |

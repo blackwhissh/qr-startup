@@ -93,6 +93,19 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v34UpgradeAddsSampleMetrics() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 34 where singleton = 1");
+    jdbc.execute("drop table sample_review_reads");
+    jdbc.execute("drop table sample_retention");
+    jdbc.execute("drop table sample_response_events");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from sample_response_events", Integer.class));
+  }
+
+  @Test
   void v33UpgradeAddsLoyalty() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 33 where singleton = 1");
