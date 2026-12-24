@@ -63,7 +63,7 @@ Prefer restoring into a **fresh** volume over hand-editing `schema_meta` downwar
 
 ### Version checks
 
-Restore refuses a backup whose `schema_meta.version` is **newer** than the app baselines (content **7**, analytics **6**, desk **29**) unless `KARTE_RESTORE_ALLOW_NEWER=1`. Older backups are allowed; migrators upgrade on app start. Artifact `HASHES` must match or restore aborts before `pg_restore`.
+Restore refuses a backup whose `schema_meta.version` is **newer** than the app baselines (content **7**, analytics **6**, desk **30**) unless `KARTE_RESTORE_ALLOW_NEWER=1`. Older backups are allowed; migrators upgrade on app start. Artifact `HASHES` must match or restore aborts before `pg_restore`.
 
 ## Isolated rehearsal (no production)
 

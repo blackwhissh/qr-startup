@@ -54,6 +54,7 @@ public class ManageController {
   private final GroupStore groups;
   private final PromotionStore promotions;
   private final RosterStore roster;
+  private final RushStore rush;
   private final ReviewReplyWriter replies;
   private final String publicOrigin;
 
@@ -87,6 +88,7 @@ public class ManageController {
       GroupStore groups,
       PromotionStore promotions,
       RosterStore roster,
+      RushStore rush,
       ReviewReplyWriter replies,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
@@ -118,6 +120,7 @@ public class ManageController {
     this.groups = groups;
     this.promotions = promotions;
     this.roster = roster;
+    this.rush = rush;
     this.replies = replies;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
@@ -1247,6 +1250,37 @@ public class ManageController {
     }
     String code = promotions.open(slug, placement);
     return page(ManagePages.promotionGuest(campaign, code));
+  }
+
+  @GetMapping("/manage/rush")
+  public ResponseEntity<String> rushDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      return page(
+          ManagePages.rushDesk(auth.csrf(request), chosen, rush.evaluate(chosen), rush.rows(chosen).size()));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/rush/sample")
+  public ResponseEntity<String> rushSample(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) rush.loadSample(chosen);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/rush?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
   }
 
   @GetMapping("/manage/roster")

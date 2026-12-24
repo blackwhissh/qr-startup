@@ -177,6 +177,7 @@ final class ManagePages {
               <a href="/manage/suggestions?slug=%s">Suggestions</a>
               <a href="/manage/promotion?slug=%s">Promotion</a>
               <a href="/manage/roster?slug=%s">Roster</a>
+              <a href="/manage/rush?slug=%s">Rush</a>
             </div>
           </section>
         </main>
@@ -215,7 +216,40 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String rushDesk(String csrf, String slug, RushStore.Result result, int rows) {
+    String errors =
+        result.ready()
+            ? "<p>Weekday baseline holdout error: "
+                + String.format(java.util.Locale.ROOT, "%.2f", result.baselineError())
+                + ". Hour-model holdout error: "
+                + String.format(java.util.Locale.ROOT, "%.2f", result.modelError())
+                + ".</p>"
+            : "";
+    return layout(
+        "Rush",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Rush predictor demonstration</p>
+            <h1>Holdout check</h1>
+            <p class="lede">This page uses a labeled demonstration sample, not a live till. If the weekday baseline wins, no forecast is shown.</p>
+            <form method="post" action="/manage/rush/sample">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Load demonstration sample</button>
+            </form>
+            <p>Sample rows: %s.</p>
+            %s
+            <p>%s</p>
+            <p><a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(esc(csrf), esc(slug), rows, errors, esc(result.note()), esc(slug)));
   }
 
   static String rosterDesk(
