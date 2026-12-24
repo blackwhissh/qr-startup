@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 33;
+  public static final int CURRENT_VERSION = 34;
 
   private final JdbcTemplate jdbc;
 
@@ -82,6 +82,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureOfferTable();
       ensureNetworkTable();
       ensureBillCheckTables();
+      ensureLoyaltyTables();
       return;
     }
 
@@ -831,7 +832,77 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureBillCheckTables();
       return;
     }
+    if (targetVersion == 34) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      ensureInvoiceTable();
+      ensureInvoiceInterval();
+      ensureOnboardingTable();
+      ensureAccountCloseTables();
+      ensureReputationTables();
+      ensureKnowledgeTable();
+      ensureChecklistTables();
+      ensureEquipmentTables();
+      ensureContinuityTables();
+      ensureQueueTable();
+      ensureSupplierTables();
+      ensureRecipeTable();
+      ensurePosTable();
+      ensureWasteTable();
+      ensureGroupTables();
+      ensurePromotionTables();
+      ensureReplyState();
+      ensureRosterTables();
+      ensureRushTable();
+      ensureOfferTable();
+      ensureNetworkTable();
+      ensureBillCheckTables();
+      ensureLoyaltyTables();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureLoyaltyTables() {
+    jdbc.execute(
+        """
+        create table if not exists loyalty_wallets (
+          token varchar(32) primary key,
+          slug varchar(40) not null,
+          visits int not null,
+          redeemed boolean not null
+        )
+        """);
+    jdbc.execute(
+        """
+        create table if not exists loyalty_days (
+          token varchar(32) not null,
+          visit_day varchar(16) not null,
+          primary key (token, visit_day)
+        )
+        """);
+    jdbc.execute(
+        """
+        create table if not exists loyalty_samples (
+          slug varchar(40) not null,
+          venue_label varchar(80) not null,
+          reward_cost_cents int not null,
+          margin_cents int not null,
+          primary key (slug, venue_label)
+        )
+        """);
   }
 
   private void ensureBillCheckTables() {

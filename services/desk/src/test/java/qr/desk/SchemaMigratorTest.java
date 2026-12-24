@@ -93,6 +93,19 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v33UpgradeAddsLoyalty() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 33 where singleton = 1");
+    jdbc.execute("drop table loyalty_samples");
+    jdbc.execute("drop table loyalty_days");
+    jdbc.execute("drop table loyalty_wallets");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from loyalty_wallets", Integer.class));
+  }
+
+  @Test
   void v32UpgradeAddsBillCheck() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 32 where singleton = 1");

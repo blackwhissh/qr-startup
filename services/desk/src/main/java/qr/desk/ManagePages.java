@@ -181,6 +181,7 @@ final class ManagePages {
               <a href="/manage/offer?slug=%s">Offer</a>
               <a href="/manage/network?slug=%s">Discover</a>
               <a href="/manage/bill-check?slug=%s">Bill check</a>
+              <a href="/manage/loyalty?slug=%s">Loyalty</a>
             </div>
           </section>
         </main>
@@ -223,7 +224,73 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String loyaltyDesk(String csrf, String slug, java.util.List<LoyaltyStore.BreakEven> samples) {
+    StringBuilder rows = new StringBuilder();
+    if (samples.isEmpty()) rows.append("<p>No demonstration venues are loaded.</p>");
+    for (LoyaltyStore.BreakEven sample : samples) {
+      rows.append("<p>")
+          .append(esc(sample.venue()))
+          .append(" · reward ")
+          .append(sample.rewardCostCents())
+          .append(" cents · margin ")
+          .append(sample.marginCents())
+          .append(" cents · break-even ")
+          .append(sample.visits())
+          .append(" visits · demonstration sample</p>");
+    }
+    return layout(
+        "Loyalty",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Loyalty demonstration</p>
+            <h1>Break-even visits</h1>
+            <p class="lede">These three rows are demonstration venues, not owner interviews. A guest must opt in. A second visit on the same day does not count. The reward unlocks after 5 visits and can be redeemed once.</p>
+            <form method="post" action="/manage/loyalty/sample">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Load demonstration sample</button>
+            </form>
+            %s
+            <p><a href="/wallet/%s">Open guest wallet</a> · <a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(esc(csrf), esc(slug), rows, esc(slug), esc(slug)));
+  }
+
+  static String loyaltyGuest(String slug, LoyaltyStore.Wallet wallet, String message) {
+    String state = message == null || message.isBlank() ? "" : "<p>" + esc(message) + "</p>";
+    if (wallet != null) {
+      state +=
+          "<p>Token <b>"
+              + esc(wallet.token())
+              + "</b></p><p>Counted visits: "
+              + wallet.visits()
+              + ".</p><p>"
+              + (wallet.redeemed()
+                  ? "Reward already redeemed."
+                  : wallet.rewardReady() ? "Reward ready." : "Reward not ready.")
+              + "</p>";
+    }
+    return layout(
+        "Wallet",
+        "<main class=\"wrap\"><section class=\"card\"><p class=\"kicker\">Demonstration wallet</p><h1>Opt-in visits</h1>"
+            + state
+            + "<form method=\"post\" action=\"/wallet/"
+            + esc(slug)
+            + "/opt-in\"><button type=\"submit\">Opt in</button></form>"
+            + "<form method=\"post\" action=\"/wallet/"
+            + esc(slug)
+            + "/visit\"><label>Token <input name=\"token\" required></label><button type=\"submit\">Record visit</button></form>"
+            + "<form method=\"post\" action=\"/wallet/"
+            + esc(slug)
+            + "/redeem\"><label>Token <input name=\"token\" required></label><button type=\"submit\">Redeem reward</button></form>"
+            + "</section></main>");
   }
 
   static String billDesk(
