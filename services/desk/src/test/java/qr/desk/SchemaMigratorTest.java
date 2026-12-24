@@ -93,6 +93,18 @@ class SchemaMigratorTest {
   }
 
   @Test
+  void v28UpgradeAddsRoster() {
+    migrator.upgradeSchema();
+    jdbc.update("update schema_meta set version = 28 where singleton = 1");
+    jdbc.execute("drop table roster_swaps");
+    jdbc.execute("drop table roster_shifts");
+
+    migrator.upgradeSchema();
+    assertEquals(SchemaMigrator.CURRENT_VERSION, readVersion());
+    assertEquals(0, jdbc.queryForObject("select count(*) from roster_shifts", Integer.class));
+  }
+
+  @Test
   void v27UpgradeAddsReplyState() {
     migrator.upgradeSchema();
     jdbc.update("update schema_meta set version = 27 where singleton = 1");
