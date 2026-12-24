@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(0)
 public class SchemaMigrator implements ApplicationRunner {
-  public static final int CURRENT_VERSION = 30;
+  public static final int CURRENT_VERSION = 31;
 
   private final JdbcTemplate jdbc;
 
@@ -79,6 +79,7 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureReplyState();
       ensureRosterTables();
       ensureRushTable();
+      ensureOfferTable();
       return;
     }
 
@@ -714,7 +715,61 @@ public class SchemaMigrator implements ApplicationRunner {
       ensureRushTable();
       return;
     }
+    if (targetVersion == 31) {
+      ensureAccountsTable();
+      ensureCreateRequestsTable();
+      ensureMembershipTables();
+      backfillLegacyOwners();
+      ensureInviteTables();
+      ensureRecoveryTables();
+      ensureInboxTable();
+      ensureCommitmentColumns();
+      ensureHandoverTable();
+      ensureCarryColumns();
+      ensurePlanTable();
+      backfillPilotPlans();
+      ensureSubscriptionColumns();
+      ensureSubscriptionEvents();
+      ensureInvoiceTable();
+      ensureInvoiceInterval();
+      ensureOnboardingTable();
+      ensureAccountCloseTables();
+      ensureReputationTables();
+      ensureKnowledgeTable();
+      ensureChecklistTables();
+      ensureEquipmentTables();
+      ensureContinuityTables();
+      ensureQueueTable();
+      ensureSupplierTables();
+      ensureRecipeTable();
+      ensurePosTable();
+      ensureWasteTable();
+      ensureGroupTables();
+      ensurePromotionTables();
+      ensureReplyState();
+      ensureRosterTables();
+      ensureRushTable();
+      ensureOfferTable();
+      return;
+    }
     throw new IllegalStateException("No desk upgrade path to version " + targetVersion);
+  }
+
+  private void ensureOfferTable() {
+    jdbc.execute(
+        """
+        create table if not exists surplus_offers (
+          slug varchar(40) primary key,
+          title varchar(120) not null,
+          price_cents int not null,
+          cost_cents int not null,
+          safety_reviewed boolean not null,
+          cancelled boolean not null,
+          claims int not null,
+          cancellations int not null,
+          sample boolean not null
+        )
+        """);
   }
 
   private void ensureRushTable() {

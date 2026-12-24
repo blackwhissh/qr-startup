@@ -178,6 +178,7 @@ final class ManagePages {
               <a href="/manage/promotion?slug=%s">Promotion</a>
               <a href="/manage/roster?slug=%s">Roster</a>
               <a href="/manage/rush?slug=%s">Rush</a>
+              <a href="/manage/offer?slug=%s">Offer</a>
             </div>
           </section>
         </main>
@@ -217,7 +218,90 @@ final class ManagePages {
                 esc(slug),
                 esc(slug),
                 esc(slug),
+                esc(slug),
                 esc(slug)));
+  }
+
+  static String offerDesk(String csrf, String slug, OfferStore.Offer offer, Integer marginCents) {
+    String state =
+        offer == null
+            ? "<p>No offer is saved.</p>"
+            : "<p>"
+                + esc(offer.title())
+                + (offer.sample() ? " · demonstration sample" : "")
+                + " · safety "
+                + (offer.safetyReviewed() ? "reviewed" : "not reviewed")
+                + " · "
+                + (offer.cancelled() ? "cancelled" : "open")
+                + "</p><p>Claims: "
+                + offer.claims()
+                + ". Cancellations: "
+                + offer.cancellations()
+                + ". Estimated margin: "
+                + (marginCents == null ? "unknown" : marginCents + " cents")
+                + ".</p>";
+    return layout(
+        "Offer",
+        """
+        <main class="wrap">
+          <section class="card">
+            <p class="kicker">Single-venue surplus demonstration</p>
+            <h1>One surplus offer</h1>
+            <p class="lede">This is a demonstration for one location. It is not a public marketplace. The guest page stays hidden until food safety is reviewed. Margin is an estimate, not paid revenue.</p>
+            %s
+            <form method="post" action="/manage/offer/sample">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Load demonstration sample</button>
+            </form>
+            <form method="post" action="/manage/offer/review">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Record food-safety review</button>
+            </form>
+            <form method="post" action="/manage/offer/cancel-claim">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Record a cancelled claim</button>
+            </form>
+            <form method="post" action="/manage/offer/cancel">
+              <input type="hidden" name="csrf" value="%s">
+              <input type="hidden" name="slug" value="%s">
+              <button type="submit">Cancel offer</button>
+            </form>
+            <p><a href="/offer/%s">Open guest offer</a> · <a href="/manage?slug=%s">Back</a></p>
+          </section>
+        </main>
+        """
+            .formatted(
+                state,
+                esc(csrf),
+                esc(slug),
+                esc(csrf),
+                esc(slug),
+                esc(csrf),
+                esc(slug),
+                esc(csrf),
+                esc(slug),
+                esc(slug),
+                esc(slug)));
+  }
+
+  static String offerGuest(String slug, OfferStore.Offer offer) {
+    if (offer == null) {
+      return layout(
+          "Offer",
+          "<main class=\"wrap\"><section class=\"card\"><h1>No offer is open</h1><p>This location has no surplus offer.</p></section></main>");
+    }
+    return layout(
+        offer.title(),
+        "<main class=\"wrap\"><section class=\"card\"><p class=\"kicker\">Demonstration offer</p><h1>"
+            + esc(offer.title())
+            + "</h1><p>Sample price: "
+            + offer.priceCents()
+            + " cents. This is one venue only.</p><form method=\"post\" action=\"/offer/"
+            + esc(slug)
+            + "/claim\"><button type=\"submit\">Claim this offer</button></form></section></main>");
   }
 
   static String rushDesk(String csrf, String slug, RushStore.Result result, int rows) {
