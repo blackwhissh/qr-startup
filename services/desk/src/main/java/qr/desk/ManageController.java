@@ -58,6 +58,7 @@ public class ManageController {
   private final OfferStore offers;
   private final NetworkStore network;
   private final BillCheckStore bills;
+  private final LoyaltyStore loyalty;
   private final ReviewReplyWriter replies;
   private final String publicOrigin;
 
@@ -95,6 +96,7 @@ public class ManageController {
       OfferStore offers,
       NetworkStore network,
       BillCheckStore bills,
+      LoyaltyStore loyalty,
       ReviewReplyWriter replies,
       @org.springframework.beans.factory.annotation.Value("${karte.public-origin:}") String publicOrigin) {
     this.auth = auth;
@@ -130,6 +132,7 @@ public class ManageController {
     this.offers = offers;
     this.network = network;
     this.bills = bills;
+    this.loyalty = loyalty;
     this.replies = replies;
     this.publicOrigin = publicOrigin == null ? "" : publicOrigin.trim();
   }
@@ -1259,6 +1262,70 @@ public class ManageController {
     }
     String code = promotions.open(slug, placement);
     return page(ManagePages.promotionGuest(campaign, code));
+  }
+
+  @GetMapping("/manage/loyalty")
+  public ResponseEntity<String> loyaltyDesk(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      return page(ManagePages.loyaltyDesk(auth.csrf(request), chosen, loyalty.samples(chosen)));
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @PostMapping("/manage/loyalty/sample")
+  public ResponseEntity<String> loyaltySample(
+      HttpServletRequest request, @RequestParam(defaultValue = "") String slug) {
+    try {
+      String chosen = supplierSlug(request, slug);
+      if (auth.csrfOk(request)) loyalty.loadSample(chosen);
+      return ResponseEntity.status(303)
+          .header("Location", "/manage/loyalty?slug=" + chosen)
+          .cacheControl(CacheControl.noStore())
+          .build();
+    } catch (ResponseStatusException error) {
+      throw error;
+    } catch (BusinessService.ManageException error) {
+      return page(ManagePages.note(error.getMessage(), auth.csrf(request)));
+    }
+  }
+
+  @GetMapping("/wallet/{slug}")
+  public ResponseEntity<String> walletGuest(@PathVariable String slug) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    return page(ManagePages.loyaltyGuest(slug, null, ""));
+  }
+
+  @PostMapping("/wallet/{slug}/opt-in")
+  public ResponseEntity<String> walletOptIn(@PathVariable String slug) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    String token = loyalty.optIn(slug);
+    return page(ManagePages.loyaltyGuest(slug, loyalty.wallet(slug, token), "Wallet opened."));
+  }
+
+  @PostMapping("/wallet/{slug}/visit")
+  public ResponseEntity<String> walletVisit(
+      @PathVariable String slug, @RequestParam(defaultValue = "") String token) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    boolean counted = loyalty.visit(slug, token);
+    LoyaltyStore.Wallet wallet = loyalty.wallet(slug, token);
+    return page(
+        ManagePages.loyaltyGuest(
+            slug, wallet, counted ? "Visit counted." : "Visit not counted."));
+  }
+
+  @PostMapping("/wallet/{slug}/redeem")
+  public ResponseEntity<String> walletRedeem(
+      @PathVariable String slug, @RequestParam(defaultValue = "") String token) {
+    if (!slug.matches("[a-z0-9-]{2,40}")) return ResponseEntity.status(404).build();
+    boolean redeemed = loyalty.redeem(slug, token);
+    return page(
+        ManagePages.loyaltyGuest(
+            slug, loyalty.wallet(slug, token), redeemed ? "Reward redeemed." : "Reward not redeemed."));
   }
 
   @GetMapping("/manage/bill-check")
