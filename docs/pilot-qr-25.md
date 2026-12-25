@@ -3,7 +3,7 @@
 **Ticket:** [QR-25](https://github.com/blackwhissh/qr-startup/issues/40) · Cycle 03 Trusted access and measurement  
 **Depends on:** [QR-9](pilot-qr-9.md) (pilot city **Gori**)  
 **Mode:** Manual · **Blocker:** Qualified privacy review  
-**Status:** Inventory drafted — owner + qualified reviewer fill decisions below. Mark **Review** on Relay after go/stop.
+**Status:** Owner accepted the retention window on 2026-12-25 (Europe/Berlin). Contact and qualified review are still open. Mark **Review** on Relay after go/stop.
 
 This ticket does **not** ship engineering. QR-26 applies whatever you approve here.
 
@@ -57,11 +57,14 @@ Operator/owner email, bcrypt password hash, role, company slug/name. Session coo
 | GitHub / GHCR / CI | Build & deploy | No guest PII in normal flow | Secrets in Actions / host `.env` |
 | Caddy / TLS | Edge | Connection metadata at reverse proxy | _confirm logging policy_ |
 
-## Retention proposal (draft — approve or change)
+## Retention (owner decision, 2026-12-25, Europe/Berlin)
 
-| Dataset | Proposed retention | Deletion / export (QR-26) |
+The owner accepted this window for identifiable visit data in the Gori pilot.
+
+| Dataset | Retention | Deletion / export (QR-26) |
 | --- | --- | --- |
-| Guest `events` | **90 days** rolling for pilot | Per-tenant purge + expiry job |
+| Guest `events` | **90 days** rolling. Identifiable rows, including the visitor id, are deleted after that | Per-tenant purge + expiry job |
+| Browser `qr-visitor` | **90 days**. A decline removes the stored id | Guest page rotates or clears the id |
 | `demo_events` | **30 days** | Operator purge / restart-safe |
 | Reviews | While Google connection active; drop on disconnect/export | Tenant-scoped |
 | Desk accounts | While business active | Export + delete with last-owner rules |

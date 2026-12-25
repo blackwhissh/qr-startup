@@ -5,7 +5,7 @@
 
 ## Assumptions
 
-- QR-25 go/stop is still unsigned. Retention uses the QR-26 draft default of 90 days.
+- QR-25 go/stop is still unsigned. The owner accepted 90-day identifiable event retention on 2026-12-25.
 - Legal hold is an operator flag on one location slug.
 - Closure removes the requesting owner's membership and sign-in. Desk rows stay until the retention window ends. A later close after that window marks the closure purged.
 - Transfer needs a verified member of the same location. The previous owner becomes an admin.
