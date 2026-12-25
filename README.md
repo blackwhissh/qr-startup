@@ -165,8 +165,8 @@ Set values in your shell or a local env file that is **not** committed. Names on
 | `INTERNAL_TOKEN` | content, analytics, desk | Shared service-to-service token |
 | `ANALYTICS_GOOGLE_ACCESS_TOKEN` | analytics | Optional Google reviews; empty → reconnect (no fabricated reviews) |
 | `ANALYTICS_DEMO_FIXTURES` | analytics | Optional. `true` enables Linden sample visits + fixture review sync for local demos (default off) |
-| `ANALYTICS_EVENT_RETENTION_DAYS` | analytics | Guest event retention (default **90**, QR-26 draft) |
-| `ANALYTICS_DEMO_RETENTION_DAYS` | analytics | Demo observation retention (default **30**, QR-26 draft) |
+| `ANALYTICS_EVENT_RETENTION_DAYS` | analytics | Guest event retention (default **90**, owner-accepted pilot window) |
+| `ANALYTICS_DEMO_RETENTION_DAYS` | analytics | Demo observation retention (default **30**) |
 | `KARTE_PUBLIC_CONTACT` | content | Public operator contact on `/contact` (falls back to `hello@karte.local`) |
 | `KARTE_PUBLIC_ORIGIN` | desk | Optional public origin printed on placement cards. Empty uses the desk request host |
 | `SPRING_DATASOURCE_URL` | each service | JDBC URL (H2 default if unset) |

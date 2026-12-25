@@ -1203,6 +1203,7 @@ function trackingAllowed() {
 function setTrackingChoice(value) {
   try {
     localStorage.setItem("qr-tracking", value);
+    if (value !== "allow") localStorage.removeItem("qr-visitor");
   } catch (error) {
     /* Menu stays usable without storage. */
   }
@@ -1441,20 +1442,43 @@ function deviceKind() {
   return window.matchMedia("(pointer: coarse)").matches ? "phone" : "desk";
 }
 
+const VISITOR_ID_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+
 function visitorId() {
   if (!trackingAllowed()) return "anonymous";
   const requested = params.get("visitor");
   if (requested && /^[A-Za-z0-9-]{8,64}$/.test(requested)) return requested;
   const key = "qr-visitor";
   try {
-    const existing = localStorage.getItem(key);
-    if (existing) return existing;
-    const created = crypto.randomUUID();
-    localStorage.setItem(key, created);
-    return created;
+    const now = Date.now();
+    const stored = readVisitorRecord(localStorage.getItem(key));
+    const fresh =
+      stored &&
+      /^[A-Za-z0-9-]{8,64}$/.test(stored.id) &&
+      stored.created <= now &&
+      now - stored.created < VISITOR_ID_MAX_AGE_MS;
+    const record = fresh ? stored : { id: crypto.randomUUID(), created: now };
+    localStorage.setItem(key, JSON.stringify(record));
+    return record.id;
   } catch (error) {
     return "anonymous";
   }
+}
+
+function readVisitorRecord(raw) {
+  if (!raw) return null;
+  if (raw.startsWith("{")) {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.id !== "string") return null;
+    const created = Number(parsed.created);
+    if (!Number.isFinite(created)) return null;
+    return { id: parsed.id, created };
+  }
+  if (/^[A-Za-z0-9-]{8,64}$/.test(raw)) {
+    // Older browsers kept a bare id with no expiry. Start the 90-day clock now.
+    return { id: raw, created: Date.now() };
+  }
+  return null;
 }
 
 function findAction(brand, id) {

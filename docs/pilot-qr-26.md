@@ -5,12 +5,13 @@
 
 ## Overnight assumption (owner asleep)
 
-QR-25 go/stop was **not** signed. QR-26 still shipped against the **draft defaults** in [`pilot-qr-25.md`](pilot-qr-25.md):
+QR-25 go/stop was **not** signed. On 2026-12-25 (Europe/Berlin) the owner accepted the retention window below. Contact and qualified review are still open.
 
 | Choice | Value used |
 | --- | --- |
 | Guest events | Optional; decline keeps the menu usable; no events until **Allow** |
-| Event retention | 90 days |
+| Event retention | 90 days, then identifiable rows are deleted |
+| Browser visitor id | 90 days; decline removes the stored id |
 | Demo retention | 30 days |
 | Contact | `KARTE_PUBLIC_CONTACT`, else marketing placeholder `hello@karte.local` |
 | Notices | `/privacy`, `/contact` linked from guest, place, and marketing pages |
